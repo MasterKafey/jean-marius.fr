@@ -1,5 +1,6 @@
 # Surcharge e2e : base jetable (tmpfs), API en APP_ENV=test (horloge figee au
-# 2026-12-10, comptes e2e), front en build de production.
+# 2026-12-10, comptes e2e et contenu de demonstration du blog), front en build
+# de production.
 #
 #   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait
 #   (cd web && pnpm e2e)
@@ -33,6 +34,7 @@ services:
         php bin/console doctrine:database:create --if-not-exists --no-interaction &&
         php bin/console doctrine:migrations:migrate --no-interaction &&
         php bin/console app:e2e:seed --no-interaction &&
+        php bin/console app:e2e:seed-blog --no-interaction &&
         exec frankenphp run --config /etc/caddy/Caddyfile --adapter caddyfile
     healthcheck:
       test: ["CMD", "php", "-r", "exit(false === @file_get_contents('http://localhost:8080/api/health') ? 1 : 0);"]
