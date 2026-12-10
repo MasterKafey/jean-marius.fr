@@ -18,3 +18,7 @@ parameters:
             identifier: property.onlyWritten
             path: src/Availability/Domain/Availability.php
             count: 1
+        -
+            identifier: property.onlyWritten
+            path: src/Settings/Domain/SiteSettings.php
+            count: 1

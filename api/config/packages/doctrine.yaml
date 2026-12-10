@@ -27,6 +27,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/AuditLog/Infrastructure/Doctrine/mapping'
                 prefix: 'App\AuditLog\Domain'
+            Settings:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Settings/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Settings\Domain'
             Identity:
                 type: xml
                 is_bundle: false

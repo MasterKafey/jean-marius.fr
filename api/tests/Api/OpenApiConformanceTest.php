@@ -82,6 +82,59 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/availability', 'put', 401);
     }
 
+    public function testGetSettingsMatchesContract(): void
+    {
+        $this->client->request('GET', '/api/admin/settings', server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $this->token()]);
+
+        $this->assertMatchesContract('/api/admin/settings', 'get');
+    }
+
+    public function testGetSettingsWithoutTokenMatchesContract(): void
+    {
+        $this->client->request('GET', '/api/admin/settings');
+
+        $this->assertMatchesContract('/api/admin/settings', 'get', 401);
+    }
+
+    public function testChangeSettingsSuccessMatchesContract(): void
+    {
+        $this->putSettings('{"agentCanPublish":true}', $this->token());
+
+        $this->assertMatchesContract('/api/admin/settings', 'put');
+    }
+
+    public function testChangeSettingsViolationsMatchContract(): void
+    {
+        $this->putSettings('{"agentCanPublish":"oui"}', $this->token());
+
+        $this->assertMatchesContract('/api/admin/settings', 'put', 422);
+    }
+
+    public function testChangeSettingsMalformedBodyMatchesContract(): void
+    {
+        $this->putSettings('{', $this->token());
+
+        $this->assertMatchesContract('/api/admin/settings', 'put', 400);
+    }
+
+    public function testChangeSettingsWithoutTokenMatchesContract(): void
+    {
+        $this->putSettings('{"agentCanPublish":true}', null);
+
+        $this->assertMatchesContract('/api/admin/settings', 'put', 401);
+    }
+
+    public function testChangeSettingsAsAgentMatchesContract(): void
+    {
+        $create = self::getContainer()->get(CreateAccount::class);
+        $create($this->email, self::PASSWORD, ActorRole::Agent);
+        $login = self::getContainer()->get(Login::class);
+
+        $this->putSettings('{"agentCanPublish":true}', $login($this->email, self::PASSWORD)->token);
+
+        $this->assertMatchesContract('/api/admin/settings', 'put', 403);
+    }
+
     public function testLoginSuccessMatchesContract(): void
     {
         $this->createAccount();
@@ -172,6 +225,12 @@ final class OpenApiConformanceTest extends WebTestCase
     private function login(string $email, string $password): void
     {
         $this->client->request('POST', '/api/auth/login', content: json_encode(['email' => $email, 'password' => $password], \JSON_THROW_ON_ERROR));
+    }
+
+    private function putSettings(string $raw, ?string $token): void
+    {
+        $server = null === $token ? [] : ['HTTP_AUTHORIZATION' => 'Bearer ' . $token];
+        $this->client->request('PUT', '/api/admin/settings', server: $server, content: $raw);
     }
 
     /**
