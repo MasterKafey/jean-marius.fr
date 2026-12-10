@@ -1,0 +1,7 @@
+services:
+    Symfony\Component\Clock\MockClock:
+        public: true
+        arguments: ['2026-12-10 12:00:00', 'UTC']
+
+    Psr\Clock\ClockInterface: '@Symfony\Component\Clock\MockClock'
+    Symfony\Component\Clock\ClockInterface: '@Symfony\Component\Clock\MockClock'
