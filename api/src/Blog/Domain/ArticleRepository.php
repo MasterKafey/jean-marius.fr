@@ -13,6 +13,11 @@ interface ArticleRepository
 
     public function save(Article $article): void;
 
+    /**
+     * Supprime l'article seulement s'il est encore à la version chargée.
+     *
+     * @throws StaleVersion
+     */
     public function remove(Article $article): void;
 
     /** Vrai si un autre article (hors $exceptArticleId) utilise ce slug, courant ou ancien. */

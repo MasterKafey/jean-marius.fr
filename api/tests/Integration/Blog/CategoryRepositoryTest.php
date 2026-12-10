@@ -6,6 +6,7 @@ namespace App\Tests\Integration\Blog;
 
 use App\Blog\Domain\Category;
 use App\Blog\Domain\CategoryNotFound;
+use App\Blog\Domain\InvalidArticle;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
@@ -49,6 +50,35 @@ final class CategoryRepositoryTest extends KernelTestCase
         $this->expectException(CategoryNotFound::class);
 
         $this->categories()->get('pas-un-uuid');
+    }
+
+    public function testSavingASecondCategoryWithTheSameSlugIsRefused(): void
+    {
+        $this->newCategory('Technique');
+        $twin = Category::create(Uuid::v7()->toRfc4122(), 'technique', $this->owner(), self::at('2026-12-02 09:00:00'));
+
+        try {
+            $this->categories()->save($twin);
+            self::fail('Deux catégories de même slug acceptées.');
+        } catch (InvalidArticle $exception) {
+            self::assertSame([['field' => 'name', 'message' => 'Cette catégorie existe déjà.']], $exception->violations);
+        }
+    }
+
+    public function testArticleCountsCountLiveContentOfAnyStatus(): void
+    {
+        $tech = $this->newCategory('Technique');
+        $craft = $this->newCategory('Métier');
+        $empty = $this->newCategory('Vide');
+        $this->draft('brouillon', $tech->id());
+        $this->published('en-ligne', $tech->id());
+        $proposed = $this->published('autre', $craft->id());
+        // Une révision en attente ne compte pas : le contenu en ligne reste dans « Métier ».
+        $proposed->edit(['categoryId' => $empty->id()], $proposed->version(), $this->agent(), false, self::at('2026-12-03 09:00:00'));
+        $this->articles()->save($proposed);
+
+        // assertEquals : l'ordre des clés (GROUP BY) n'est pas garanti.
+        self::assertEquals([$tech->id() => 2, $craft->id() => 1], $this->categories()->articleCounts());
     }
 
     public function testRemoveDeletesAnUnusedCategory(): void

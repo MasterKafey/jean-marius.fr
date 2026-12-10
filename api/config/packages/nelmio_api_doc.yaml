@@ -27,6 +27,16 @@ when@dev:
                 - { alias: SettingsView, type: App\Settings\Infrastructure\Http\Schema\SettingsViewSchema }
                 - { alias: ChangeSettingsRequest, type: App\Settings\Infrastructure\Http\Schema\ChangeSettingsRequestSchema }
                 - { alias: MediaView, type: App\Media\Infrastructure\Http\Schema\MediaViewSchema }
+                - { alias: ArticleAdminView, type: App\Blog\Infrastructure\Http\Admin\Schema\ArticleAdminViewSchema }
+                - { alias: ArticleAdminSummary, type: App\Blog\Infrastructure\Http\Admin\Schema\ArticleAdminSummarySchema }
+                - { alias: EditArticleResult, type: App\Blog\Infrastructure\Http\Admin\Schema\EditArticleResultSchema }
+                - { alias: CategoryView, type: App\Blog\Infrastructure\Http\Admin\Schema\CategoryViewSchema }
+                - { alias: ArticleContentInput, type: App\Blog\Infrastructure\Http\Admin\Schema\ArticleContentInputSchema }
+                - { alias: ArticleContentChanges, type: App\Blog\Infrastructure\Http\Admin\Schema\ArticleContentChangesSchema }
+                - { alias: EditArticleRequest, type: App\Blog\Infrastructure\Http\Admin\Schema\EditArticleRequestSchema }
+                - { alias: VersionRequest, type: App\Blog\Infrastructure\Http\Admin\Schema\VersionRequestSchema }
+                - { alias: PublishArticleRequest, type: App\Blog\Infrastructure\Http\Admin\Schema\PublishArticleRequestSchema }
+                - { alias: CategoryNameRequest, type: App\Blog\Infrastructure\Http\Admin\Schema\CategoryNameRequestSchema }
                 - { alias: Error, type: App\Shared\Infrastructure\Http\Schema\ErrorSchema }
                 - { alias: Violation, type: App\Shared\Infrastructure\Http\Schema\ViolationSchema }
                 - { alias: Violations, type: App\Shared\Infrastructure\Http\Schema\ViolationsSchema }

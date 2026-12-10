@@ -415,6 +415,44 @@ final class ArticleLifecycleTest extends TestCase
         $this->assertRefused(fn(Article $a) => $a->unpublish($this->owner, $this->now), $this->draft());
     }
 
+    public function testCreatedAtIsFixedAndUpdatedAtFollowsEveryChange(): void
+    {
+        $article = Article::create('art-1', $this->complete(), $this->agent, $this->now);
+        self::assertSame($this->now, $article->createdAt());
+        self::assertSame($this->now, $article->updatedAt());
+
+        $steps = [
+            fn(\DateTimeImmutable $at) => $article->submitForReview($this->agent, $at),
+            fn(\DateTimeImmutable $at) => $article->backToDraft($this->owner, $at),
+            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['body' => 'Autre corps'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at) => $article->publish($this->owner, false, null, $at),
+            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at) => $article->rejectRevision($article->version(), $this->owner, $at),
+            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['title' => 'Mon titre'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at) => $article->approveRevision($article->version(), $this->owner, $at),
+            fn(\DateTimeImmutable $at) => $article->unpublish($this->owner, $at),
+        ];
+        foreach ($steps as $minutes => $step) {
+            $at = $this->now->modify(\sprintf('+%d minutes', $minutes + 1));
+            $step($at);
+            self::assertSame($at, $article->updatedAt(), \sprintf('Étape %d', $minutes));
+        }
+        self::assertSame($this->now, $article->createdAt());
+    }
+
+    public function testNoChangeAndDeletionLeaveUpdatedAt(): void
+    {
+        $article = $this->draft();
+        $later = $this->now->modify('+1 hour');
+
+        $article->edit(['title' => 'Mon titre'], $article->version(), $this->agent, false, $later);
+        $article->markDeleted($this->owner, $later);
+
+        self::assertSame($this->now, $article->updatedAt());
+    }
+
     public function testStatusLabels(): void
     {
         self::assertSame('Brouillon', ArticleStatus::Draft->label());

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Support;
 
 use PHPUnit\Framework\Assert;
+use PHPUnit\Framework\AssertionFailedError;
 
 /**
  * Valide des reponses reelles contre api/openapi.json (le fichier commite) : detecte
@@ -38,11 +39,26 @@ final class OpenApiContract
     {
         $schema = self::resolve($schema);
 
+        if (isset($schema['oneOf']) && \is_array($schema['oneOf'])) {
+            $matches = 0;
+            foreach ($schema['oneOf'] as $branch) {
+                Assert::assertIsArray($branch);
+                try {
+                    self::validate($value, $branch, $where);
+                    ++$matches;
+                } catch (AssertionFailedError) {
+                }
+            }
+            Assert::assertSame(1, $matches, $where . ' : la valeur doit correspondre à exactement une branche de oneOf.');
+        }
+
         if (isset($schema['type'])) {
             $allowed = \is_array($schema['type']) ? $schema['type'] : [$schema['type']];
             $actual = self::jsonType($value);
+            // json_decode ne distingue pas [] de {} : vide, l'un vaut l'autre.
+            $emptyContainer = [] === $value && (\in_array('array', $allowed, true) || \in_array('object', $allowed, true));
             Assert::assertTrue(
-                \in_array($actual, $allowed, true) || ('integer' === $actual && \in_array('number', $allowed, true)),
+                \in_array($actual, $allowed, true) || ('integer' === $actual && \in_array('number', $allowed, true)) || $emptyContainer,
                 \sprintf('%s : type "%s" non autorise (%s).', $where, $actual, json_encode($allowed)),
             );
         }

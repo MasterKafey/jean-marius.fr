@@ -6,6 +6,7 @@ namespace App\Settings\Infrastructure\Http;
 
 use App\Settings\Application\GetSettings;
 use App\Settings\Infrastructure\Http\Schema\SettingsViewSchema;
+use App\Shared\Infrastructure\Http\JsonResponses;
 use App\Shared\Infrastructure\Http\Schema\ErrorSchema;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -27,9 +28,6 @@ final readonly class GetSettingsController
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     public function __invoke(): JsonResponse
     {
-        $response = new JsonResponse(($this->getSettings)());
-        $response->headers->set('Cache-Control', 'no-store');
-
-        return $response;
+        return JsonResponses::ok(($this->getSettings)());
     }
 }

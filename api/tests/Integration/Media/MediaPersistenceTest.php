@@ -101,6 +101,7 @@ final class MediaPersistenceTest extends KernelTestCase
         $connection->insert('articles', [
             'id' => Uuid::v7()->toRfc4122(), 'status' => 'draft', 'title' => 'T', 'slug' => 's', 'description' => 'd', 'body' => 'b',
             'category_id' => $category, 'cover_media_id' => Uuid::v7()->toRfc4122(),
+            'created_at' => '2026-12-01 09:00:00+00', 'updated_at' => '2026-12-01 09:00:00+00',
         ]);
     }
 
@@ -125,7 +126,7 @@ final class MediaPersistenceTest extends KernelTestCase
         $connection->insert('categories', ['id' => $category, 'name' => 'Technique', 'slug' => 'technique']);
         $article = Uuid::v7()->toRfc4122();
         $content = ['title' => 'T', 'slug' => 's', 'description' => 'd', 'body' => 'b', 'category_id' => $category, 'cover_media_id' => $media->id()];
-        $connection->insert('articles', ['id' => $article, 'status' => 'draft', ...$content]);
+        $connection->insert('articles', ['id' => $article, 'status' => 'draft', ...$content, 'created_at' => '2026-12-01 09:00:00+00', 'updated_at' => '2026-12-01 09:00:00+00']);
         if ('article_revisions' === $table) {
             $connection->insert('article_revisions', ['article_id' => $article, ...$content, 'slug' => 's-rev', 'author_id' => Uuid::v7()->toRfc4122(), 'author_role' => 'agent', 'created_at' => '2026-12-01 09:00:00+00']);
             $connection->update('articles', ['cover_media_id' => null], ['id' => $article]);

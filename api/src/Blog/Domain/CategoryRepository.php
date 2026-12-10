@@ -16,6 +16,9 @@ interface CategoryRepository
     /** @return list<Category> */
     public function all(): array;
 
+    /**
+     * @throws InvalidArticle « Cette catégorie existe déjà. » (slug déjà pris, course comprise)
+     */
     public function save(Category $category): void;
 
     public function remove(Category $category): void;
@@ -25,4 +28,12 @@ interface CategoryRepository
 
     /** Vrai si au moins un article, quel que soit son statut, utilise la catégorie. */
     public function hasArticles(string $categoryId): bool;
+
+    /**
+     * Nombre d'articles (contenu en ligne, tout statut) par identifiant de
+     * catégorie ; une catégorie vide n'y figure pas.
+     *
+     * @return array<string, int>
+     */
+    public function articleCounts(): array;
 }

@@ -8,6 +8,15 @@ framework:
     #esi: true
     #fragments: true
 
+    # Erreurs attendues du client, traduites en JSON par JsonErrorListener :
+    # journalisées en info, pas en critical (le journal reste celui des pannes).
+    exceptions:
+        App\Shared\Infrastructure\Http\InvalidJsonBody: { log_level: info, status_code: 400 }
+        App\Shared\Domain\Forbidden: { log_level: info, status_code: 403 }
+        App\Shared\Domain\NotFound: { log_level: info, status_code: 404 }
+        App\Shared\Domain\Conflict: { log_level: info, status_code: 409 }
+        App\Shared\Domain\ValidationFailed: { log_level: info, status_code: 422 }
+
 when@test:
     framework:
         test: true

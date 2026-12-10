@@ -7,6 +7,8 @@ namespace App\Blog\Infrastructure\Doctrine;
 use App\Blog\Domain\Category;
 use App\Blog\Domain\CategoryNotFound;
 use App\Blog\Domain\CategoryRepository;
+use App\Blog\Domain\InvalidArticle;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -34,11 +36,19 @@ final readonly class DoctrineCategoryRepository implements CategoryRepository
         return $this->entityManager->getRepository(Category::class)->findBy([], ['name' => 'ASC']);
     }
 
+    /**
+     * L'application vérifie findBySlug avant de créer ; l'index unique tranche
+     * une création concurrente (le seul index unique porte sur le slug).
+     */
     #[\Override]
     public function save(Category $category): void
     {
-        $this->entityManager->persist($category);
-        $this->entityManager->flush();
+        try {
+            $this->entityManager->persist($category);
+            $this->entityManager->flush();
+        } catch (UniqueConstraintViolationException) {
+            throw InvalidArticle::because('name', 'Cette catégorie existe déjà.');
+        }
     }
 
     /**
@@ -81,5 +91,17 @@ final readonly class DoctrineCategoryRepository implements CategoryRepository
             )',
             ['category' => $categoryId],
         );
+    }
+
+    #[\Override]
+    public function articleCounts(): array
+    {
+        $counts = [];
+        foreach ($this->entityManager->getConnection()->fetchAllKeyValue('SELECT category_id, COUNT(*) FROM articles WHERE category_id IS NOT NULL GROUP BY category_id') as $id => $count) {
+            \assert(\is_string($id) && \is_int($count));
+            $counts[$id] = $count;
+        }
+
+        return $counts;
     }
 }

@@ -392,6 +392,46 @@ final class ArticleRepositoryTest extends KernelTestCase
         $this->articles()->get($article->id());
     }
 
+    public function testRemovingAStaleArticleThrowsStaleVersionAndKeepsIt(): void
+    {
+        $category = $this->newCategory('Technique');
+        $article = $this->draft('brouillon', $category->id());
+        // Modification concurrente : la ligne n'est plus à la version chargée.
+        $this->entityManager()->getConnection()->executeStatement('UPDATE articles SET version = version + 1 WHERE id = ?', [$article->id()]);
+
+        try {
+            $this->articles()->remove($article);
+            self::fail('Suppression d\'un article modifié entre-temps acceptée.');
+        } catch (StaleVersion) {
+        }
+
+        self::assertSame(2, $this->storedVersion($article));
+    }
+
+    public function testRemovedArticleIsNoLongerManaged(): void
+    {
+        $category = $this->newCategory('Technique');
+        $article = $this->draft('brouillon', $category->id());
+
+        $this->articles()->remove($article);
+        $this->entityManager()->flush();
+
+        self::assertFalse($this->entityManager()->contains($article));
+        self::assertFalse($this->entityManager()->getConnection()->fetchOne('SELECT 1 FROM articles WHERE id = ?', [$article->id()]));
+    }
+
+    public function testCreatedAndUpdatedDatesRoundTrip(): void
+    {
+        $category = $this->newCategory('Technique');
+        $article = $this->published('dates', $category->id());
+        $this->entityManager()->clear();
+
+        $reloaded = $this->articles()->get($article->id());
+
+        self::assertEquals(self::at('2026-12-01 10:00:00'), $reloaded->createdAt());
+        self::assertEquals(self::at('2026-12-02 08:00:00'), $reloaded->updatedAt());
+    }
+
     public function testFindForAdminFiltersByStatusNewestFirst(): void
     {
         $category = $this->newCategory('Technique');
