@@ -20,6 +20,11 @@ services:
   api:
     environment:
       APP_ENV: test
+      # Sans mode debug : le conteneur Symfony n'est pas revalide a chaque
+      # requete. Sur un montage de fichiers lent (Docker Desktop sous Windows),
+      # cette revalidation coute ~1 s par requete et fait expirer les appels du
+      # front. Le code ne change pas pendant un passage e2e.
+      APP_DEBUG: "0"
     # Images jetables comme la base : tmpfs à la place du volume api_media (accessible en écriture, 1777).
     volumes: !override
       - ./api:/app

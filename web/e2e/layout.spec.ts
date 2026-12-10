@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import {
   apiToken,
   api,
@@ -12,8 +12,6 @@ import {
 
 // Pas de `networkidle` : chaque page est attendue sur un repere visible (titre)
 // et, pour les formulaires d'administration, sur leur marqueur d'hydratation.
-// Chaque page est mesuree a deux largeurs, avec connexion : delai elargi.
-test.describe.configure({ timeout: 60_000 });
 
 test.describe("no horizontal scroll", () => {
   test("on /", async ({ page }) => {
@@ -70,6 +68,7 @@ test.describe("no horizontal scroll", () => {
   test("on the edit and revision pages, with a long unbroken line", async ({
     page,
     request,
+    createdArticles,
   }, testInfo) => {
     // Une ligne sans espace (URL longue) : le cas qui deborde le plus souvent.
     const id = unique(testInfo);
@@ -79,6 +78,7 @@ test.describe("no horizontal scroll", () => {
       slug: `mise-en-page-${id}`,
       body: `Premier paragraphe.\n\n${longLine}`,
     });
+    createdArticles.track(article.id);
     const agent = await apiToken(request, "agent");
     await api(request, agent, "PUT", `/api/admin/articles/${article.id}`, {
       version: article.version,

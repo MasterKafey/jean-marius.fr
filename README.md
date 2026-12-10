@@ -78,9 +78,17 @@ cd ..
 docker compose -f compose.yaml -f compose.e2e.yaml down -v
 ```
 
-Si le port 3000 est occupé : `WEB_PORT=3100` au démarrage de la stack, puis `E2E_BASE_URL=http://localhost:3100 pnpm e2e` (et, pour Lighthouse, une option `--collect.url=` par page de `lighthouserc.json`, port changé). La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y lancer `composer qa`, qui partage ses données de test avec elle.
+Si le port 3000 est occupé : `WEB_PORT=3100` au démarrage de la stack, puis `E2E_BASE_URL=http://localhost:3100 pnpm e2e` et, pour Lighthouse, une option `--collect.url=` par page de `lighthouserc.json`, avec le port changé :
 
-Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`) puis le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie et un article publié dont le slug a changé), que Lighthouse audite aussi. Les deux commandes refusent de tourner hors `APP_ENV=test`. Les scénarios Playwright préparent chacun leurs propres articles par l'API (port 8080, ou `E2E_API_URL`), avec des slugs uniques : ils ne dépendent ni de leur ordre ni d'une exécution précédente.
+```bash
+pnpm lhci --collect.url=http://localhost:3100/ \
+  --collect.url=http://localhost:3100/articles \
+  --collect.url=http://localhost:3100/articles/article-de-demonstration
+```
+
+La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y lancer `composer qa`, qui partage ses données de test avec elle.
+
+Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`) puis le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie et un article publié dont le slug a changé), que Lighthouse audite aussi. Les deux commandes refusent de tourner hors `APP_ENV=test`. Les scénarios Playwright préparent chacun leurs propres articles par l'API (port 8080, ou `E2E_API_URL`), avec des slugs uniques, et les suppriment à la fin (réussite ou échec) : ils ne dépendent ni de leur ordre ni d'une exécution précédente, et une stack réutilisée ne garde pas leurs articles.
 
 ## Piloter le site avec un agent
 
@@ -132,9 +140,11 @@ Le contrat complet est dans [`api/openapi.json`](api/openapi.json), versionné e
 | `GET /api/admin/articles/{id}` | lit un article, sa `version` et sa révision en attente |
 | `PUT /api/admin/articles/{id}` | modifie : `{"version": n, "changes": {…}}` |
 | `POST /api/admin/articles/{id}/submit-for-review` | envoie en relecture : `{"version": n}` |
+| `POST /api/admin/articles/{id}/back-to-draft` | renvoie en brouillon : `{"version": n}` |
 | `POST /api/admin/articles/{id}/publish` | publie (si le réglage l'autorise) : `{"version": n}` |
 | `GET` / `POST /api/admin/categories` | liste ou crée une catégorie : `{"name": "…"}` |
 | `POST /api/admin/media` | téléverse une image (multipart, champ `file`) |
+| `PUT /api/admin/availability` | change la disponibilité affichée sur l'accueil |
 
 Exemple minimal (le jeton est un exemple, à remplacer par celui émis plus haut) :
 

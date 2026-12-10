@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import {
+  AFTER_ACTION,
   articleFormStatus,
   DEMO,
   lifecycleForm,
@@ -9,11 +10,20 @@ import {
   waitForArticleForm,
 } from "./helpers";
 
-// Parcours longs contre la stack complete (televersement, plusieurs pages).
-test.describe.configure({ timeout: 90_000 });
+const EDIT_URL = /\/admin\/articles\/([0-9a-f-]{36})(\?.*)?$/;
+
+/** Identifiant de l'article dont la page d'edition est ouverte. */
+function articleIdOf(url: string): string {
+  const match = EDIT_URL.exec(new URL(url).pathname);
+  if (match?.[1] === undefined) {
+    throw new Error(`Pas une page d'édition d'article : ${url}`);
+  }
+  return match[1];
+}
 
 test("owner writes, schedules then publishes an article and it appears on /articles", async ({
   page,
+  createdArticles,
 }, testInfo) => {
   const id = unique(testInfo);
   const title = `Article e2e ${id}`;
@@ -36,15 +46,19 @@ test("owner writes, schedules then publishes an article and it appears on /artic
   });
   await expect(
     page.getByAltText("Aperçu de l'image de couverture"),
-  ).toBeVisible();
+  ).toBeVisible(AFTER_ACTION);
   await page.getByLabel("Texte alternatif").fill("Un carré gris");
   await page
     .getByLabel("Contenu (Markdown)")
     .fill(`## Introduction\n\nCorps de l'article ${id}.`);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
 
-  await expect(page).toHaveURL(/\/admin\/articles\/[0-9a-f-]{36}$/);
-  await expect(articleFormStatus(page)).toHaveText("Article enregistré.");
+  await expect(page).toHaveURL(EDIT_URL, AFTER_ACTION);
+  createdArticles.track(articleIdOf(page.url()));
+  await expect(articleFormStatus(page)).toHaveText(
+    "Article enregistré.",
+    AFTER_ACTION,
+  );
   await expect(
     page.getByRole("heading", { level: 1, name: title }),
   ).toBeVisible();
@@ -54,7 +68,10 @@ test("owner writes, schedules then publishes an article and it appears on /artic
   const lifecycle = lifecycleForm(page);
   await lifecycle.getByLabel("Date de publication").fill("2027-01-15T09:00");
   await lifecycle.getByRole("button", { name: "Publier" }).click();
-  await expect(lifecycle.getByRole("status")).toHaveText("Article programmé.");
+  await expect(lifecycle.getByRole("status")).toHaveText(
+    "Article programmé.",
+    AFTER_ACTION,
+  );
   await expect(page.getByText("Programmé", { exact: true })).toBeVisible();
 
   await page.goto("/articles");
@@ -65,10 +82,16 @@ test("owner writes, schedules then publishes an article and it appears on /artic
   await page.goto(editUrl);
   await waitForArticleForm(page);
   await lifecycle.getByRole("button", { name: "Dépublier" }).click();
-  await expect(lifecycle.getByRole("status")).toHaveText("Article dépublié.");
+  await expect(lifecycle.getByRole("status")).toHaveText(
+    "Article dépublié.",
+    AFTER_ACTION,
+  );
   await lifecycle.getByLabel("Date de publication").fill("");
   await lifecycle.getByRole("button", { name: "Publier" }).click();
-  await expect(lifecycle.getByRole("status")).toHaveText("Article publié.");
+  await expect(lifecycle.getByRole("status")).toHaveText(
+    "Article publié.",
+    AFTER_ACTION,
+  );
 
   await page.goto("/articles");
   await page.getByRole("link", { name: title }).click();
@@ -79,13 +102,15 @@ test("owner writes, schedules then publishes an article and it appears on /artic
   await expect(page.getByText(`Corps de l'article ${id}.`)).toBeVisible();
   const cover = page.getByRole("img", { name: "Un carré gris" });
   await expect(cover).toBeVisible();
-  expect(
-    await cover.evaluate((img: HTMLImageElement) => img.naturalWidth),
-  ).toBeGreaterThan(0);
+  // L'image est reellement servie (relais /media), pas seulement inseree.
+  await expect
+    .poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
 });
 
 test("flash message does not reappear after a reload", async ({
   page,
+  createdArticles,
 }, testInfo) => {
   await login(page, "owner");
   await page.goto("/admin/articles/nouveau");
@@ -95,7 +120,11 @@ test("flash message does not reappear after a reload", async ({
     .fill(`Brouillon ${unique(testInfo)}`);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
 
-  await expect(articleFormStatus(page)).toHaveText("Article enregistré.");
+  await expect(articleFormStatus(page)).toHaveText(
+    "Article enregistré.",
+    AFTER_ACTION,
+  );
+  createdArticles.track(articleIdOf(page.url()));
   // Le drapeau `?cree=1` est retire de l'URL une fois le message affiche.
   await expect(page).toHaveURL(/\/admin\/articles\/[0-9a-f-]{36}$/);
 

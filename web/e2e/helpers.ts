@@ -21,9 +21,16 @@ export async function login(page: Page, role: Role): Promise<void> {
   await page.getByLabel("E-mail").fill(ACCOUNTS[role].email);
   await page.getByLabel("Mot de passe").fill(PASSWORD);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page).toHaveURL(/\/admin(\/|$)/);
-  await expect(page).not.toHaveURL(/\/admin\/login/);
+  await expect(page).toHaveURL(/\/admin(\/|$)/, AFTER_ACTION);
+  await expect(page).not.toHaveURL(/\/admin\/login/, AFTER_ACTION);
 }
+
+/**
+ * Delai des attentes qui suivent une action serveur (enregistrement, cycle de
+ * vie, validation) : elle traverse Next, l'API et la base, puis la page est
+ * relue. Les autres attentes gardent le delai par defaut (5 s).
+ */
+export const AFTER_ACTION = { timeout: 15_000 };
 
 /** Change de compte dans le meme onglet : la session tient dans un cookie. */
 export async function switchTo(page: Page, role: Role): Promise<void> {
@@ -216,6 +223,42 @@ export async function publishedArticle(
     token,
     await createArticle(request, token, fields),
   );
+}
+
+/**
+ * Retire un article cree par un test (compte de Jean) : depublie s'il est en
+ * ligne, puis supprime. Deja supprime : rien a faire.
+ */
+export async function deleteArticle(
+  request: APIRequestContext,
+  token: string,
+  id: string,
+): Promise<void> {
+  const path = `/api/admin/articles/${id}`;
+  const read = await request.get(`${API_URL}${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (read.status() === 404) {
+    return;
+  }
+  expect(read.ok(), `GET ${path} : ${read.status()}`).toBe(true);
+  let article = (await read.json()) as ArticleView;
+  if (article.status === "published") {
+    article = await api<ArticleView>(
+      request,
+      token,
+      "POST",
+      `${path}/unpublish`,
+      {
+        version: article.version,
+      },
+    );
+  }
+  const response = await request.delete(`${API_URL}${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { version: article.version },
+  });
+  expect(response.status(), `DELETE ${path}`).toBe(204);
 }
 
 /** Reglage « L'agent peut publier directement » (compte de Jean). */
