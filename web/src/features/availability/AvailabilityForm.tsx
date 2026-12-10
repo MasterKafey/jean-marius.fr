@@ -1,6 +1,12 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { saveAvailability, type FormState } from "./actions";
 import styles from "./AvailabilityForm.module.css";
 
@@ -36,6 +42,13 @@ export function AvailabilityForm({
   const [availableFrom, setAvailableFrom] = useState(initial.availableFrom);
   const [message, setMessage] = useState(initial.message);
 
+  // Signal d'hydratation deterministe pour les tests e2e : avant lui, un envoi
+  // natif retomberait sur un GET.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    formRef.current?.setAttribute("data-hydrated", "true");
+  }, []);
+
   const { errors } = state;
   const overLimit = message.length > MAX_MESSAGE;
   const messageDescribedBy = [
@@ -49,6 +62,7 @@ export function AvailabilityForm({
     // Pas de prop `action` : React 19 reinitialiserait le formulaire apres
     // l'action (les radios controles retomberaient sur leur valeur initiale).
     <form
+      ref={formRef}
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);

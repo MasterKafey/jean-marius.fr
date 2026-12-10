@@ -21,11 +21,11 @@ export async function login(page: Page, role: Role): Promise<void> {
 
 /**
  * Le formulaire de disponibilite n'a pas d'`action` native : avant
- * l'hydratation, un envoi retombe sur un GET natif. On attend donc que le
- * reseau soit au repos avant d'interagir.
+ * l'hydratation, un envoi retombe sur un GET natif. Il pose `data-hydrated`
+ * une fois interactif ; on l'attend avant d'agir.
  */
 export async function openAvailabilityForm(page: Page): Promise<void> {
   await page.goto("/admin/disponibilite");
-  await page.waitForLoadState("networkidle");
+  await expect(page.locator("form[data-hydrated]")).toBeAttached();
   await expect(page.getByRole("button", { name: "Enregistrer" })).toBeEnabled();
 }

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AvailabilityBadge } from "./AvailabilityBadge";
 import { getAvailability, type AvailabilityView } from "./getAvailability";
 
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("./getAvailability", () => ({ getAvailability: vi.fn() }));
 
 function view(partial: Partial<AvailabilityView>): AvailabilityView {

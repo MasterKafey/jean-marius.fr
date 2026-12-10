@@ -12,7 +12,6 @@ test("redirects to login when not authenticated", async ({ page }) => {
 
 test("wrong password shows error", async ({ page }) => {
   await page.goto("/admin/login");
-  await page.waitForLoadState("networkidle");
   await page.getByLabel("E-mail").fill(ACCOUNTS.owner.email);
   await page.getByLabel("Mot de passe").fill("not-the-right-password");
   await page.getByRole("button", { name: "Se connecter" }).click();
