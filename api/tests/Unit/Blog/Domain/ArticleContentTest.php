@@ -203,6 +203,22 @@ final class ArticleContentTest extends TestCase
         }
     }
 
+    public function testRebaseCarriesUntouchedFieldsAndKeepsConflicts(): void
+    {
+        $all = ['title' => 'x', 'seoTitle' => 'x', 'slug' => 'x', 'description' => 'x', 'body' => 'x', 'categoryId' => 'x', 'coverMediaId' => 'x', 'coverAlt' => 'x'];
+        $newBase = $this->complete()->withChanges($all);
+
+        self::assertTrue($newBase->equals($this->complete()->rebase($this->complete(), $newBase)));
+
+        $revision = $this->complete()->withChanges(['title' => 'Titre agent', 'body' => 'Corps agent']);
+        $rebased = $revision->rebase($this->complete(), $newBase);
+
+        self::assertSame(['body', 'title'], $newBase->changedFields($rebased));
+        self::assertSame('Titre agent', $rebased->title);
+        self::assertSame('Corps agent', $rebased->body);
+        self::assertTrue($revision->equals($revision->rebase($this->complete(), $this->complete())));
+    }
+
     public function testChangedFieldsAreSortedAlphabetically(): void
     {
         $all = ['title' => 'x', 'seoTitle' => 'x', 'slug' => 'x', 'description' => 'x', 'body' => 'x', 'categoryId' => 'x', 'coverMediaId' => 'x', 'coverAlt' => 'x'];

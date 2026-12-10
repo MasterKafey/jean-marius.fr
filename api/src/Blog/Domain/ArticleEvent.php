@@ -87,6 +87,14 @@ final readonly class ArticleEvent implements AuditableEvent
         return new self('article.revision_rejected', $article->id(), ['fields' => $fields], $actor, $at);
     }
 
+    /**
+     * La révision en attente rejoint le contenu en ligne : elle est retirée.
+     */
+    public static function revisionWithdrawn(Article $article, Actor $actor, \DateTimeImmutable $at): self
+    {
+        return new self('article.revision_withdrawn', $article->id(), ['authorRole' => $actor->role->value], $actor, $at);
+    }
+
     #[\Override]
     public function occurredAt(): \DateTimeImmutable
     {
