@@ -34,6 +34,22 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBeNull();
   });
 
+  it("forwards the requested path to the server, overriding any client value", () => {
+    const incoming = new NextRequest(
+      "http://localhost:3000/admin/articles?status=draft",
+      { headers: { cookie: "jm_session=abc", "x-admin-path": "//evil.com" } },
+    );
+
+    const response = proxy(incoming);
+
+    expect(response.headers.get("x-middleware-override-headers")).toContain(
+      "x-admin-path",
+    );
+    expect(response.headers.get("x-middleware-request-x-admin-path")).toBe(
+      "/admin/articles?status=draft",
+    );
+  });
+
   it("only matches /admin", () => {
     expect(config.matcher).toEqual(["/admin", "/admin/:path*"]);
   });

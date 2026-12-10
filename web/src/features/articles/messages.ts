@@ -1,0 +1,56 @@
+/** Textes et etats partages par les actions serveur et les formulaires des articles. */
+
+export const CONFLICT_MESSAGE =
+  "Le contenu a été modifié entre-temps. Rechargez la page.";
+export const FORBIDDEN_MESSAGE = "Action réservée au compte de Jean.";
+export const GENERIC_ERROR = "Erreur serveur, réessayez.";
+export const NOT_FOUND_MESSAGE = "Cet article n'existe plus.";
+export const INVALID_DATE = "Date invalide.";
+
+export const SAVED_MESSAGE = "Article enregistré.";
+export const REVISION_SAVED_MESSAGE =
+  "Modification enregistrée comme révision : Jean doit la valider.";
+export const UNCHANGED_MESSAGE = "Aucune modification.";
+export const DELETED_MESSAGE = "Article supprimé.";
+
+export const ARTICLE_FIELDS = [
+  "title",
+  "seoTitle",
+  "slug",
+  "description",
+  "categoryId",
+  "coverMediaId",
+  "coverAlt",
+  "body",
+] as const;
+export type ArticleField = (typeof ARTICLE_FIELDS)[number];
+
+/** Resultat d'une action : message de succes, erreurs par champ, alerte du formulaire. */
+export type ActionState<Field extends string> = {
+  message: string | null;
+  errors: Partial<Record<Field, string>>;
+  /** Erreur non rattachee a un champ du formulaire (409, 403, 5xx, violation hors formulaire). */
+  formError: string | null;
+  /** 409 : l'alerte propose « Recharger », jamais de nouvel essai automatique. */
+  conflict: boolean;
+};
+
+export type ArticleFormState = ActionState<ArticleField>;
+export type LifecycleState = ActionState<"publishedAt">;
+
+export const INITIAL_FORM_STATE: ArticleFormState = {
+  message: null,
+  errors: {},
+  formError: null,
+  conflict: false,
+};
+
+export const INITIAL_LIFECYCLE_STATE: LifecycleState = {
+  message: null,
+  errors: {},
+  formError: null,
+  conflict: false,
+};
+
+export type CoverUploadResult =
+  { media: { id: string; url: string } } | { error: string };

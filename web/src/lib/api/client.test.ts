@@ -44,6 +44,35 @@ describe("api client", () => {
     expect(request.headers.has("Authorization")).toBe(false);
   });
 
+  it("publicApi then is undefined", async () => {
+    expect(Reflect.get(publicApi, "then")).toBeUndefined();
+    // Sans `then`, attendre le Proxy ne bloque pas : il se resout en lui-meme.
+    await expect(
+      Promise.race([
+        (async () => (await publicApi) === publicApi)(),
+        new Promise((resolve) => setTimeout(() => resolve("blocked"), 100)),
+      ]),
+    ).resolves.toBe(true);
+  });
+
+  it("publicApi only exposes the HTTP verbs", () => {
+    for (const verb of [
+      "GET",
+      "POST",
+      "PUT",
+      "DELETE",
+      "PATCH",
+      "HEAD",
+      "OPTIONS",
+    ]) {
+      expect(typeof Reflect.get(publicApi, verb)).toBe("function");
+    }
+    for (const other of ["TRACE", "use", "eject", "toJSON", "constructor"]) {
+      expect(Reflect.get(publicApi, other)).toBeUndefined();
+    }
+    expect(Reflect.get(publicApi, Symbol.toPrimitive)).toBeUndefined();
+  });
+
   it("fails clearly when API_INTERNAL_URL is unset", async () => {
     vi.stubEnv("API_INTERNAL_URL", "");
     stubFetch();

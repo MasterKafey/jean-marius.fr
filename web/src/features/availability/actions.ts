@@ -1,12 +1,8 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import {
-  clearSessionCookie,
-  LOGIN_PATH,
-  SESSION_COOKIE,
-} from "@/features/auth/session";
+import { loginUrl, requireSession } from "@/features/auth/requireSession";
+import { clearSessionCookie } from "@/features/auth/session";
 import { adminApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
@@ -25,6 +21,7 @@ export type FormState = {
 };
 
 const GENERIC_ERROR = "Erreur serveur, réessayez.";
+const PATH = "/admin/disponibilite";
 
 function text(data: FormData, key: string): string {
   const value = data.get(key);
@@ -35,11 +32,7 @@ export async function saveAvailability(
   _prev: FormState,
   data: FormData,
 ): Promise<FormState> {
-  const jar = await cookies();
-  const token = jar.get(SESSION_COOKIE)?.value;
-  if (!token) {
-    redirect(LOGIN_PATH);
-  }
+  const { token } = await requireSession(PATH);
 
   const status = text(
     data,
@@ -67,7 +60,7 @@ export async function saveAvailability(
   const { data: saved, error, response } = result;
   if (response.status === 401) {
     await clearSessionCookie();
-    redirect(LOGIN_PATH);
+    redirect(loginUrl(PATH));
   }
   if (response.status === 422) {
     const violations =
