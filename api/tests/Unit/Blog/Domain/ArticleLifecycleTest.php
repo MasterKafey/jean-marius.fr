@@ -206,14 +206,124 @@ final class ArticleLifecycleTest extends TestCase
         self::assertSame(ArticleStatus::Unpublished, $article->status());
     }
 
-    public function testBackToDraftFromUnpublished(): void
+    public function testBackToDraftFromUnpublishedIsRefused(): void
+    {
+        $article = $this->published();
+        $article->unpublish($this->owner, $this->now);
+        $article->pullEvents();
+
+        $this->assertRefused(fn(Article $a) => $a->backToDraft($this->owner, $this->now), $article);
+    }
+
+    public function testAgentCannotRepublishUnpublishedArticle(): void
     {
         $article = $this->published();
         $article->unpublish($this->owner, $this->now);
 
-        $article->backToDraft($this->agent, $this->now);
+        try {
+            $article->publish($this->agent, true, null, $this->now);
+            self::fail('Forbidden attendue.');
+        } catch (Forbidden $e) {
+            self::assertSame('Action réservée au compte de Jean.', $e->getMessage());
+        }
+        self::assertSame(ArticleStatus::Unpublished, $article->status());
+    }
 
-        self::assertSame(ArticleStatus::Draft, $article->status());
+    public function testRepublishIgnoresPreviousDateInTheFuture(): void
+    {
+        $article = $this->draft();
+        $article->publish($this->owner, false, $this->now->modify('+1 week'), $this->now);
+        $article->unpublish($this->owner, $this->now);
+
+        $article->publish($this->owner, false, null, $this->now);
+
+        self::assertEquals($this->now, $article->publishedAt());
+    }
+
+    public function testRepublishReusesPreviousDateEqualToNow(): void
+    {
+        $article = $this->draft();
+        $article->publish($this->owner, false, $this->now, $this->now);
+        $article->unpublish($this->owner, $this->now);
+
+        $article->publish($this->owner, false, null, $this->now);
+
+        self::assertEquals($this->now, $article->publishedAt());
+        self::assertSame(ArticleStatus::Published, $article->status());
+    }
+
+    /**
+     * @return iterable<string, array{string, string, string}>
+     */
+    public static function transitionTable(): iterable
+    {
+        $ok = 'ok';
+        $bad = 'illegal';
+        $owner = 'Action réservée au compte de Jean.';
+        $noPublish = "L'agent n'a pas le droit de publier directement.";
+        $table = [
+            'draft' => ['submit' => $ok, 'back' => $bad, 'publishOwner' => $ok, 'publishAgent' => $ok, 'publishAgentOff' => $noPublish, 'unpublishOwner' => $bad, 'unpublishAgent' => $owner],
+            'in_review' => ['submit' => $bad, 'back' => $ok, 'publishOwner' => $ok, 'publishAgent' => $ok, 'publishAgentOff' => $noPublish, 'unpublishOwner' => $bad, 'unpublishAgent' => $owner],
+            'published' => ['submit' => $bad, 'back' => $bad, 'publishOwner' => $bad, 'publishAgent' => $bad, 'publishAgentOff' => $noPublish, 'unpublishOwner' => $ok, 'unpublishAgent' => $owner],
+            'unpublished' => ['submit' => $bad, 'back' => $bad, 'publishOwner' => $ok, 'publishAgent' => $owner, 'publishAgentOff' => $noPublish, 'unpublishOwner' => $bad, 'unpublishAgent' => $owner],
+        ];
+        foreach ($table as $status => $actions) {
+            foreach ($actions as $action => $expected) {
+                yield $status . ' / ' . $action => [$status, $action, $expected];
+            }
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('transitionTable')]
+    public function testTransitionTable(string $status, string $action, string $expected): void
+    {
+        $article = $this->inStatus($status);
+        $before = $article->status();
+        $call = match ($action) {
+            default => throw new \LogicException('Action inconnue : ' . $action),
+            'submit' => fn() => $article->submitForReview($this->agent, $this->now),
+            'back' => fn() => $article->backToDraft($this->owner, $this->now),
+            'publishOwner' => fn() => $article->publish($this->owner, false, null, $this->now),
+            'publishAgent' => fn() => $article->publish($this->agent, true, null, $this->now),
+            'publishAgentOff' => fn() => $article->publish($this->agent, false, null, $this->now),
+            'unpublishOwner' => fn() => $article->unpublish($this->owner, $this->now),
+            'unpublishAgent' => fn() => $article->unpublish($this->agent, $this->now),
+        };
+
+        if ('ok' === $expected) {
+            $call();
+            self::assertNotSame($before, $article->status());
+            self::assertCount(1, $article->pullEvents());
+
+            return;
+        }
+        try {
+            $call();
+            self::fail('Exception attendue.');
+        } catch (InvalidArticle $e) {
+            self::assertSame('illegal', $expected);
+            self::assertSame('status', $e->violations[0]['field']);
+        } catch (Forbidden $e) {
+            self::assertSame($expected, $e->getMessage());
+        }
+        self::assertSame($before, $article->status());
+        self::assertSame([], $article->pullEvents());
+    }
+
+    private function inStatus(string $status): Article
+    {
+        $article = $this->draft();
+        if ('in_review' === $status) {
+            $article->submitForReview($this->agent, $this->now);
+        } elseif ('published' === $status || 'unpublished' === $status) {
+            $article->publish($this->owner, false, null, $this->now);
+        }
+        if ('unpublished' === $status) {
+            $article->unpublish($this->owner, $this->now);
+        }
+        $article->pullEvents();
+
+        return $article;
     }
 
     public function testDeletePublishedArticleIsRefused(): void

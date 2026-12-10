@@ -29,7 +29,12 @@ final class Category
     public static function create(string $id, string $name, Actor $actor, \DateTimeImmutable $at): self
     {
         $name = self::validName($name);
-        $category = new self($id, $name, Slug::fromTitle($name));
+        try {
+            $slug = Slug::fromTitle($name);
+        } catch (InvalidArticle) {
+            throw InvalidArticle::because('name', 'Le nom doit contenir au moins une lettre ou un chiffre.');
+        }
+        $category = new self($id, $name, $slug);
         $category->record(CategoryEvent::created($category, $actor, $at));
 
         return $category;

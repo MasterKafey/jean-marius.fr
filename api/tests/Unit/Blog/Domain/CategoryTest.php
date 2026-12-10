@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Blog\Domain;
 
+use App\Blog\Domain\ArticleNotFound;
 use App\Blog\Domain\Category;
+use App\Blog\Domain\CategoryNotFound;
 use App\Blog\Domain\InvalidArticle;
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
@@ -68,8 +70,14 @@ final class CategoryTest extends TestCase
 
     public function testNameWithoutSluggableCharactersIsRefused(): void
     {
-        $this->expectException(InvalidArticle::class);
-        Category::create('c', '!!!', $this->agent, $this->now);
+        $this->assertNameRefused('!!!', 'Le nom doit contenir au moins une lettre ou un chiffre.');
+        $this->assertNameRefused('😀', 'Le nom doit contenir au moins une lettre ou un chiffre.');
+    }
+
+    public function testNotFoundMessages(): void
+    {
+        self::assertSame('Catégorie introuvable : c-1.', CategoryNotFound::withId('c-1')->getMessage());
+        self::assertSame('Article introuvable : a-1.', ArticleNotFound::withId('a-1')->getMessage());
     }
 
     public function testOnlyOwnerDeletes(): void
