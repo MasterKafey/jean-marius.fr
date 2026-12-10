@@ -3,12 +3,13 @@
 import styles from "./error.module.css";
 
 export default function ArticlesError({
-  reset,
-}: Readonly<{ error: Error & { digest?: string }; reset: () => void }>) {
+  retry,
+}: Readonly<{ error: Error & { digest?: string }; retry: () => void }>) {
   return (
     <main className={styles.main}>
+      <h1>Articles indisponibles</h1>
       <p role="alert">Les articles sont momentanément indisponibles.</p>
-      <button type="button" className={styles.retry} onClick={() => reset()}>
+      <button type="button" className={styles.retry} onClick={() => retry()}>
         Réessayer
       </button>
     </main>

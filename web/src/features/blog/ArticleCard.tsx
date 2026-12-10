@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
 import type { ArticleSummary } from "./getArticles";
 import styles from "./ArticleCard.module.css";
@@ -19,18 +20,18 @@ export function ArticleCard({
       ) : null}
       <div className={styles.body}>
         <p className={styles.meta}>
-          <a
+          <Link
             className={styles.category}
             href={`/articles/categorie/${article.category.slug}`}
           >
             {article.category.name}
-          </a>{" "}
+          </Link>{" "}
           <time dateTime={article.publishedAt}>
             {formatFrenchDate(article.publishedAt)}
           </time>
         </p>
         <h2 className={styles.title}>
-          <a href={`/articles/${article.slug}`}>{article.title}</a>
+          <Link href={`/articles/${article.slug}`}>{article.title}</Link>
         </h2>
         <p className={styles.description}>{article.description}</p>
       </div>

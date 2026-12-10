@@ -2,7 +2,13 @@ import "server-only";
 import { publicApi } from "@/lib/api/client";
 import { API_READ_TIMEOUT_MS } from "@/lib/api/timeout";
 import type { components } from "@/lib/api/schema";
-import { readPublic, type NotFound } from "./readPublic";
+import {
+  isCover,
+  isParsableDate,
+  isSlug,
+  readPublic,
+  type NotFound,
+} from "./readPublic";
 
 export type ArticlePage = components["schemas"]["PublicArticlePage"];
 export type ArticleSummary = components["schemas"]["PublicArticleSummary"];
@@ -16,10 +22,13 @@ function isArticlePage(data: ArticlePage): boolean {
     Number.isInteger(data.total) &&
     data.items.every(
       (item) =>
-        typeof item?.slug === "string" &&
+        isSlug(item?.slug) &&
         typeof item.title === "string" &&
-        typeof item.publishedAt === "string" &&
-        typeof item.category?.slug === "string",
+        isParsableDate(item.publishedAt) &&
+        isCover(item.cover) &&
+        typeof item.description === "string" &&
+        isSlug(item.category?.slug) &&
+        typeof item.category.name === "string",
     )
   );
 }

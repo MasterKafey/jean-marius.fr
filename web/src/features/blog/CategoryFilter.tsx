@@ -26,13 +26,13 @@ export function CategoryFilter({ categories, current }: Props) {
         </li>
         {categories.map((category) => (
           <li key={category.slug}>
-            <a
+            <Link
               className={styles.link}
               href={`/articles/categorie/${category.slug}`}
               aria-current={category.slug === current ? "page" : undefined}
             >
               {category.name} ({category.articleCount})
-            </a>
+            </Link>
           </li>
         ))}
       </ul>

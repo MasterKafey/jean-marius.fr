@@ -89,6 +89,47 @@ describe.each(cases)("%s", (_name, call, ok) => {
   });
 });
 
+describe("response validation", () => {
+  const bad = (over: object) => ({ ...article, ...over });
+  const serve = (body: unknown) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(body)),
+    );
+
+  it.each([
+    ["an unparsable publishedAt", { publishedAt: "pas une date" }],
+    ["a cover without alt", { cover: { url: "/media/x.png" } }],
+    [
+      "a cover outside /media/",
+      { cover: { url: "https://x.test/a.png", alt: "a" } },
+    ],
+    ["a non-slug article slug", { slug: "../evil" }],
+    ["a non-slug category slug", { category: { slug: "A B", name: "x" } }],
+  ])("getArticle returns null for %s", async (_label, over) => {
+    serve(bad(over));
+    await expect(getArticle("a")).resolves.toBeNull();
+  });
+
+  it.each([
+    ["an unparsable publishedAt", { publishedAt: "nope" }],
+    ["a malformed cover", { cover: "x" }],
+    ["a non-slug slug", { slug: "a/b" }],
+  ])("getArticles returns null for %s", async (_label, over) => {
+    serve({ ...page, items: [{ ...summary, ...over }] });
+    await expect(getArticles({ page: 1 })).resolves.toBeNull();
+  });
+
+  it("accepts a well-formed cover", async () => {
+    const cover = {
+      url: "/media/0123456789abcdef0123456789abcdef.png",
+      alt: "a",
+    };
+    serve(bad({ cover }));
+    await expect(getArticle("a")).resolves.toMatchObject({ cover });
+  });
+});
+
 describe("getArticle", () => {
   it("returns the not_found marker on a 404", async () => {
     vi.stubGlobal(

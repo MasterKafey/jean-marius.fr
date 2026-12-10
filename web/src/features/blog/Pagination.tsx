@@ -1,3 +1,4 @@
+import Link from "next/link";
 import styles from "./Pagination.module.css";
 
 type Props = Readonly<{
@@ -18,28 +19,28 @@ export function Pagination({ page, pageCount, hrefFor }: Props) {
       <ul className={styles.list}>
         {page > 1 ? (
           <li>
-            <a className={styles.link} href={hrefFor(page - 1)} rel="prev">
+            <Link className={styles.link} href={hrefFor(page - 1)} rel="prev">
               Précédent
-            </a>
+            </Link>
           </li>
         ) : null}
         {pages.map((n) => (
           <li key={n}>
-            <a
+            <Link
               className={styles.link}
               href={hrefFor(n)}
               aria-current={n === page ? "page" : undefined}
               aria-label={`Page ${n}`}
             >
               {n}
-            </a>
+            </Link>
           </li>
         ))}
         {page < pageCount ? (
           <li>
-            <a className={styles.link} href={hrefFor(page + 1)} rel="next">
+            <Link className={styles.link} href={hrefFor(page + 1)} rel="next">
               Suivant
-            </a>
+            </Link>
           </li>
         ) : null}
       </ul>
