@@ -3,3 +3,5 @@ var
 .env.local
 .env.*.local
 .phpunit.cache
+.env
+.env.test

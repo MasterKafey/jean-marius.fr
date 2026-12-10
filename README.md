@@ -21,6 +21,22 @@ docker compose up
 - API : http://localhost:8080 (sante : `curl localhost:8080/api/health` renvoie `{"status":"ok"}`)
 - PostgreSQL 17 : `localhost:5432`
 
+Si le port 5432 est deja pris sur votre machine : `DB_PORT=5433 docker compose up`.
+
+### Dependances PHP
+
+Les dependances sont installees a la construction de l'image et conservees dans le volume nomme `api_vendor`. Apres une modification de `composer.lock`, les rafraichir avec :
+
+```bash
+docker compose run --rm api composer install
+# ou, depuis zero
+docker compose build api && docker compose down && docker volume rm <projet>_api_vendor
+```
+
+### Production
+
+L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET` et `DATABASE_URL` **doivent** etre injectes en variables d'environnement reelles ; s'ils manquent, l'application refuse de demarrer au lieu d'utiliser des valeurs de developpement.
+
 ## Qualite
 
 Tests de l'API :
