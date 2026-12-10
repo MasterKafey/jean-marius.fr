@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { updateTag } from "next/cache";
 import { saveAvailability } from "./actions";
 
 vi.mock("next/headers", () => ({ cookies: vi.fn() }));
-vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
@@ -71,7 +69,6 @@ describe("saveAvailability", () => {
       availableFrom: null,
       message: null,
     });
-    expect(updateTag).toHaveBeenCalledWith("availability");
   });
 
   it("sends the date for available_from and the message untrimmed", async () => {
@@ -129,7 +126,6 @@ describe("saveAvailability", () => {
         message: "140 caractères maximum.",
       },
     });
-    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("deletes the cookie and redirects to the login on 401", async () => {
@@ -165,7 +161,6 @@ describe("saveAvailability", () => {
       errors: {},
       formError: "Erreur serveur, réessayez.",
     });
-    expect(updateTag).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledTimes(1);
   });
 

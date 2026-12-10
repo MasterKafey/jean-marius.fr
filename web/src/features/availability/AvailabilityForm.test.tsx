@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AvailabilityForm,
@@ -126,5 +127,18 @@ describe("AvailabilityForm", () => {
 
     await screen.findByText("140 caractères maximum.");
     expect(screen.getByLabelText("Message (optionnel)")).toHaveValue("Bonjour");
+  });
+
+  it("renders the save button disabled on the server render", () => {
+    const html = renderToString(
+      <AvailabilityForm initial={initial} minDate="2026-12-11" />,
+    );
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Enregistrer<\/button>/);
+  });
+
+  it("enables the save button once mounted and posts natively at worst", () => {
+    renderForm();
+    expect(screen.getByRole("button", { name: "Enregistrer" })).toBeEnabled();
+    expect(document.querySelector("form")).toHaveAttribute("method", "post");
   });
 });

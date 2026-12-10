@@ -62,7 +62,7 @@ describe("getAvailability", () => {
     expect(error).toHaveBeenCalledTimes(1);
   });
 
-  it("asks Next to cache for 60 seconds with the availability tag", async () => {
+  it("reads fresh data on every call (no Next data cache)", async () => {
     const fetchMock = vi.fn<(request: Request) => Promise<Response>>(async () =>
       okResponse(),
     );
@@ -70,10 +70,39 @@ describe("getAvailability", () => {
 
     await getAvailability();
 
-    // openapi-fetch copie les options inconnues (`next`) sur la Request ;
-    // le fetch patche de Next les relit a cet endroit (patch-fetch.js).
     const request = fetchMock.mock.calls[0]?.[0] as
       (Request & { next?: unknown }) | undefined;
-    expect(request?.next).toEqual({ revalidate: 60, tags: ["availability"] });
+    expect(request?.cache).toBe("no-store");
+    expect(request?.next).toBeUndefined();
+  });
+
+  it("gives up after 2 seconds: returns null and logs once", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() =>
+        AbortSignal.abort(new DOMException("timed out", "TimeoutError")),
+      );
+    // fetch qui ne se resout jamais, sauf si son signal est interrompu.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (request: Request) =>
+          new Promise<Response>((_resolve, reject) => {
+            if (request.signal.aborted) {
+              reject(request.signal.reason);
+              return;
+            }
+            request.signal.addEventListener("abort", () =>
+              reject(request.signal.reason),
+            );
+          }),
+      ),
+    );
+
+    await expect(getAvailability()).resolves.toBeNull();
+
+    expect(timeout).toHaveBeenCalledWith(2000);
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });

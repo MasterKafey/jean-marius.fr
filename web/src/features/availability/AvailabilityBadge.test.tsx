@@ -18,7 +18,10 @@ function view(partial: Partial<AvailabilityView>): AvailabilityView {
   };
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("AvailabilityBadge", () => {
   it("renders nothing when the availability is unavailable", async () => {
@@ -54,5 +57,23 @@ describe("AvailabilityBadge", () => {
     vi.mocked(getAvailability).mockResolvedValue(view({}));
     const { container } = render(await AvailabilityBadge());
     expect(container.querySelectorAll("p, span")).toHaveLength(1);
+  });
+
+  it("derives Disponible when the date is reached but the data is stale", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-04T23:00:00Z")); // 00:00 Paris, le jour J
+    vi.mocked(getAvailability).mockResolvedValue(
+      view({
+        status: "available_from",
+        effectiveStatus: "available_from",
+        availableFrom: "2027-01-05",
+      }),
+    );
+    const { getByText, container } = render(await AvailabilityBadge());
+    expect(getByText("Disponible")).toBeInTheDocument();
+    expect(container.querySelector("[data-status]")).toHaveAttribute(
+      "data-status",
+      "available",
+    );
   });
 });
