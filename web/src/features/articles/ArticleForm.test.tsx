@@ -168,6 +168,17 @@ describe("ArticleForm", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Article enregistré.");
   });
 
+  it("fills the flash after mount so it is announced: the server HTML has an empty status", () => {
+    const html = renderToString(
+      <ArticleForm {...props} initialMessage="Révision validée." />,
+    );
+    expect(html).toMatch(/<p role="status"[^>]*><\/p>/);
+    expect(html).not.toContain("Révision validée.");
+
+    renderForm({ initialMessage: "Révision validée." });
+    expect(screen.getByRole("status")).toHaveTextContent("Révision validée.");
+  });
+
   it("409 shows the reload message", async () => {
     resolveWith({ conflict: true, formError: CONFLICT_MESSAGE });
     renderForm();

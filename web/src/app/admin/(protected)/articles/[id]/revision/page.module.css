@@ -27,10 +27,26 @@
 .summary {
   display: flex;
   align-items: center;
+  gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0 0.75rem;
   font-weight: 600;
   cursor: pointer;
+  list-style: none;
+}
+
+/* `display: flex` supprime le triangle natif : repere ▸/▾ explicite, lie a [open]. */
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::before {
+  content: "▸" / "";
+  flex: none;
+}
+
+details[open] > .summary::before {
+  content: "▾" / "";
 }
 
 .rendered {

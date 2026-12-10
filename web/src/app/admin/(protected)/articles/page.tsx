@@ -6,7 +6,8 @@ import {
   statusLabel,
 } from "@/features/articles/statusLabel";
 import { requireSession } from "@/features/auth/requireSession";
-import { ClearFlash } from "@/lib/ClearFlash";
+import { DELETED_MESSAGE } from "@/features/articles/messages";
+import { FlashStatus } from "@/lib/FlashStatus";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
 import styles from "./page.module.css";
 
@@ -39,10 +40,11 @@ export default async function ArticlesPage({
         </Link>
       </div>
 
-      <p role="status" className={styles.status}>
-        {params.supprime === "1" ? "Article supprimé." : null}
-      </p>
-      <ClearFlash params={FLASH_PARAMS} />
+      <FlashStatus
+        message={params.supprime === "1" ? DELETED_MESSAGE : null}
+        params={FLASH_PARAMS}
+        className={styles.status}
+      />
 
       <nav aria-label="Filtrer par statut" className={styles.filters}>
         <ul className={styles.filterList}>

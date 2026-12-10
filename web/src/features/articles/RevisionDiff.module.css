@@ -117,6 +117,33 @@
   cursor: pointer;
 }
 
+/* `display: flex` supprime le triangle natif : repere ▸/▾ explicite, lie a [open]. */
+.summary {
+  list-style: none;
+  gap: 0.5rem;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::before {
+  content: "▸" / "";
+  flex: none;
+}
+
+details[open] > .summary::before {
+  content: "▾" / "";
+}
+
+/* Repere d'un blanc invisible (⍽, →, ·) : encadre pour ne pas le confondre avec du texte. */
+.blank {
+  padding: 0 0.125rem;
+  border: 1px dotted currentColor;
+  border-radius: 0.125rem;
+  font-weight: 700;
+}
+
 .covers {
   display: grid;
   grid-template-columns: 1fr;

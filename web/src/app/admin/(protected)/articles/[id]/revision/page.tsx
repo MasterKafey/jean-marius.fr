@@ -111,7 +111,14 @@ export default async function RevisionPage({
         <summary className={revisionStyles.summary}>
           Aperçu de la révision
         </summary>
-        <div className={revisionStyles.rendered}>{preview}</div>
+        {/* Contenu autonome : ses titres (deja decales d'un niveau par
+            <Markdown>) restent dans cet article, hors du plan de la page. */}
+        <article
+          aria-label="Aperçu de la révision"
+          className={revisionStyles.rendered}
+        >
+          {preview}
+        </article>
       </details>
 
       {session.role === "owner" ? (

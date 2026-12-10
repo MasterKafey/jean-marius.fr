@@ -241,9 +241,12 @@ function ArticleFormBody({
       setValues((current) => ({ ...current, [key]: value }));
 
   const { errors } = state;
+  // Message apres redirection (`?cree=1`, `?revision=…`) : la region
+  // `role="status"` est rendue vide, puis remplie apres l'hydratation, pour que
+  // le lecteur d'ecran l'annonce (un texte present au chargement ne l'est pas).
   const shown =
     state === INITIAL_FORM_STATE
-      ? { ...state, message: initialMessage ?? null }
+      ? { ...state, message: mounted ? (initialMessage ?? null) : null }
       : state;
   const isNew = article === null;
   const canProposeRevision =

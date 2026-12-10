@@ -1,4 +1,4 @@
-import { diffLines, diffWords } from "diff";
+import { diffLines, diffWordsWithSpace } from "diff";
 import type { components } from "@/lib/api/schema";
 import { ARTICLE_FIELDS, type ArticleField } from "./messages";
 
@@ -7,7 +7,11 @@ export type ContentView = components["schemas"]["ArticleContentView"];
 /** Morceau d'un champ compare : ajoute, retire, ou commun aux deux versions. */
 export type DiffPart = { value: string; added?: boolean; removed?: boolean };
 
-export type CoverSide = { url: string; alt: string } | null;
+/**
+ * Une miniature : `null` sans image ; `url: null` quand une image est choisie
+ * mais introuvable (pas d'URL, ou une URL qui n'est pas un fichier `/media`).
+ */
+export type CoverSide = { url: string | null; alt: string } | null;
 
 export type FieldDiff = {
   field: ArticleField;
@@ -50,10 +54,40 @@ function textOf(content: ContentView, field: TextField): string {
   return content[field] ?? "";
 }
 
+/** Seuls les fichiers servis par `/media` (nom = empreinte) deviennent un `src`. */
+const MEDIA_URL = /^\/media\/[a-f0-9]{32}\.(?:jpg|png|webp)$/;
+
+export function safeMediaUrl(url: string | null): string | null {
+  return url !== null && MEDIA_URL.test(url) ? url : null;
+}
+
 function coverOf(content: ContentView): CoverSide {
-  return content.coverMediaId === null || content.coverUrl === null
+  return content.coverMediaId === null
     ? null
-    : { url: content.coverUrl, alt: content.coverAlt ?? "" };
+    : { url: safeMediaUrl(content.coverUrl), alt: content.coverAlt ?? "" };
+}
+
+const isMarked = (part: DiffPart) =>
+  part.added === true || part.removed === true;
+
+/**
+ * Filet de securite : un champ different dont le diff ne marque rien (ex. un
+ * changement que l'algorithme jugerait neutre) est montre en entier, ancienne
+ * valeur retiree puis nouvelle ajoutee. Jean ne valide jamais un changement
+ * invisible.
+ */
+export function ensureMarked(
+  parts: DiffPart[],
+  before: string,
+  after: string,
+): DiffPart[] {
+  if (parts.some(isMarked)) {
+    return parts;
+  }
+  return clean([
+    { value: before, removed: true },
+    { value: after, added: true },
+  ]);
 }
 
 /**
@@ -121,8 +155,14 @@ export function diffContent(
       field,
       label,
       kind: "changed",
-      parts: clean(
-        field === "body" ? diffLines(before, after) : diffWords(before, after),
+      parts: ensureMarked(
+        clean(
+          field === "body"
+            ? diffLines(before, after)
+            : diffWordsWithSpace(before, after),
+        ),
+        before,
+        after,
       ),
     };
   });
@@ -159,7 +199,8 @@ export type BodySegment = {
 /**
  * Regroupe les lignes en blocs : chaque changement garde `context` lignes
  * inchangees avant et apres ; les autres suites de lignes inchangees sont
- * repliees.
+ * repliees, sauf une suite d'une seule ligne, montree telle quelle (replier
+ * une ligne cache autant qu'il montre).
  */
 export function bodySegments(
   lines: readonly BodyLine[],
@@ -168,8 +209,15 @@ export function bodySegments(
   const changed = lines.flatMap((line, index) =>
     line.kind === "unchanged" ? [] : [index],
   );
-  const visible = lines.map((_, index) =>
+  const near = lines.map((_, index) =>
     changed.some((at) => Math.abs(at - index) <= context),
+  );
+  const visible = near.map(
+    (shown, index) =>
+      shown ||
+      (changed.length > 0 &&
+        near[index - 1] !== false &&
+        near[index + 1] !== false),
   );
 
   const segments: BodySegment[] = [];
@@ -183,6 +231,53 @@ export function bodySegments(
     }
   });
   return segments;
+}
+
+/** Morceau de texte a afficher : texte brut, ou repere visible d'un blanc invisible. */
+export type Token = { text: string } | { marker: string; spoken: string };
+
+const SPECIAL: Record<string, { marker: string; spoken: string }> = {
+  " ": { marker: "⍽", spoken: "espace insécable" },
+  " ": { marker: "⍽", spoken: "espace fine insécable" },
+  "\t": { marker: "→", spoken: "tabulation" },
+};
+
+/**
+ * Rend visibles les blancs qu'on ne voit pas dans un ajout ou un retrait :
+ * espace insecable (fine ou non) et tabulation toujours ; espaces ordinaires
+ * quand ils sont plusieurs a la suite, ou tous si `allSpaces` (morceau fait
+ * seulement de blancs, fin de ligne). Chaque repere a son texte lu par les
+ * lecteurs d'ecran.
+ */
+export function revealWhitespace(text: string, allSpaces = false): Token[] {
+  const tokens: Token[] = [];
+  for (const [chunk] of text.matchAll(/ +|[  \t]|[^   \t]+/g)) {
+    const special = SPECIAL[chunk];
+    if (special) {
+      tokens.push(special);
+    } else if (chunk.startsWith(" ") && (allSpaces || chunk.length > 1)) {
+      tokens.push({
+        marker: "·".repeat(chunk.length),
+        spoken: chunk.length === 1 ? "espace" : `${chunk.length} espaces`,
+      });
+    } else {
+      tokens.push({ text: chunk });
+    }
+  }
+  return tokens;
+}
+
+const TRAILING_BLANKS = /[   \t]+$/;
+
+/** Coupe une ligne en texte et blancs de fin (a montrer explicitement). */
+export function splitTrailingBlanks(line: string): [string, string] {
+  const match = TRAILING_BLANKS.exec(line);
+  return match === null ? [line, ""] : [line.slice(0, match.index), match[0]];
+}
+
+/** Vrai si le texte n'est fait que de blancs (espaces, insecables, tabulations). */
+export function onlyBlanks(text: string): boolean {
+  return /^[   \t]+$/.test(text);
 }
 
 /** « 1 ligne inchangée », « 12 lignes inchangées ». */
