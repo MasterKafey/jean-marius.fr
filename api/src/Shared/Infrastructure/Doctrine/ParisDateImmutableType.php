@@ -12,8 +12,6 @@ use Doctrine\DBAL\Types\DateImmutableType;
  */
 final class ParisDateImmutableType extends DateImmutableType
 {
-    public const string NAME = 'paris_date_immutable';
-
     #[\Override]
     public function convertToPHPValue(mixed $value, AbstractPlatform $platform): ?\DateTimeImmutable
     {

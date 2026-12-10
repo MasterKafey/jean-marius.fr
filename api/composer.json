@@ -89,8 +89,8 @@
         "qa:infection": "@php bin/run-infection.php",
         "qa:audit": "@composer audit",
         "qa:doctrine": [
-            "@php bin/console doctrine:migrations:migrate --no-interaction --quiet",
-            "@php bin/console doctrine:schema:validate"
+            "@qa:test-db",
+            "@php bin/console doctrine:schema:validate --env=test"
         ],
         "qa": [
             "@qa:phpstan",
