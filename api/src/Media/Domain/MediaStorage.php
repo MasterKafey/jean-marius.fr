@@ -11,12 +11,12 @@ namespace App\Media\Domain;
 interface MediaStorage
 {
     /**
-     * Copie le fichier $sourcePath sous le nom $file. Sans effet si $file existe déjà.
+     * Écrit $contents sous le nom $file. Sans effet si $file existe déjà.
      *
      * @throws \InvalidArgumentException si $file n'est pas un nom de média valide
      * @throws \RuntimeException         si l'écriture échoue
      */
-    public function store(string $file, string $sourcePath): void;
+    public function store(string $file, string $contents): void;
 
     /** Chemin local du fichier, ou null s'il est absent ou si le nom n'est pas valide. */
     public function pathOf(string $file): ?string;

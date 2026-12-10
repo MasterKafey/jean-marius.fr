@@ -26,7 +26,7 @@ final readonly class LocalMediaStorage implements MediaStorage
     }
 
     #[\Override]
-    public function store(string $file, string $sourcePath): void
+    public function store(string $file, string $contents): void
     {
         if (1 !== preg_match(Media::FILE_PATTERN, $file)) {
             throw new \InvalidArgumentException(\sprintf('Nom de média invalide : %s.', $file));
@@ -55,7 +55,7 @@ final readonly class LocalMediaStorage implements MediaStorage
             throw new \RuntimeException(\sprintf('Fichier temporaire créé hors du dossier des médias : %s.', $this->directory));
         }
         try {
-            if (!copy($sourcePath, $temporary) || !chmod($temporary, 0o644) || !rename($temporary, $target)) {
+            if (\strlen($contents) !== file_put_contents($temporary, $contents) || !chmod($temporary, 0o644) || !rename($temporary, $target)) {
                 throw new \RuntimeException(\sprintf('Écriture impossible : %s.', $file));
             }
         } finally {

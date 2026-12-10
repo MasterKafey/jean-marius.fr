@@ -12,6 +12,7 @@ use App\Media\Domain\MediaNotFound;
 use App\Media\Domain\MediaRepository;
 use App\Media\Domain\MediaStorage;
 use App\Media\Domain\MediaUploaded;
+use App\Media\Infrastructure\GdImageSanitizer;
 use App\Shared\Application\EventPublisher;
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
@@ -27,6 +28,8 @@ final class UploadMediaHandlerTest extends TestCase
     private array $medias = [];
     /** @var list<string> */
     private array $stored = [];
+    /** @var array<string, string> contenu écrit, par nom de fichier */
+    private array $contents = [];
     /** @var list<DomainEvent> */
     private array $published = [];
     /** @var list<string> */
@@ -44,17 +47,19 @@ final class UploadMediaHandlerTest extends TestCase
 
         $view = $this->handler()(new UploadMedia($this->file($bytes), $actor));
 
-        $sha = hash('sha256', $bytes);
+        $stored = ImageFixtures::sanitized($bytes, 'image/png');
+        $sha = hash('sha256', $stored);
         self::assertTrue($view->created);
         self::assertSame(substr($sha, 0, 32) . '.png', $view->file);
         self::assertSame('/media/' . substr($sha, 0, 32) . '.png', $view->url);
         self::assertSame(4, $view->width);
         self::assertSame(3, $view->height);
         self::assertSame([$view->file], $this->stored);
+        self::assertSame($stored, $this->contents[$view->file], 'Le fichier écrit est le réencodage, nommé selon son empreinte.');
         self::assertCount(1, $this->medias);
         $media = $this->medias[$view->id];
         self::assertSame($sha, $media->sha256());
-        self::assertSame(\strlen($bytes), $media->bytes());
+        self::assertSame(\strlen($stored), $media->bytes());
         self::assertSame('image/png', $media->mimeType());
         self::assertCount(1, $this->published);
         self::assertInstanceOf(MediaUploaded::class, $this->published[0]);
@@ -71,6 +76,41 @@ final class UploadMediaHandlerTest extends TestCase
         self::assertStringEndsWith('.webp', $webp->file);
         self::assertSame([1, 1], [$jpeg->width, $jpeg->height]);
         self::assertSame([1, 1], [$webp->width, $webp->height]);
+    }
+
+    public function testJpegIsStoredWithoutItsExifAndGpsBlock(): void
+    {
+        $view = $this->handler()(new UploadMedia($this->file(ImageFixtures::jpegWithExif(8, 8)), $this->actor()));
+
+        $stored = $this->contents[$view->file];
+        self::assertStringStartsWith("\xFF\xD8", $stored);
+        self::assertStringNotContainsString("\xFF\xE1", $stored);
+        self::assertStringNotContainsString('Exif', $stored);
+        self::assertStringNotContainsString('GPS', $stored);
+        self::assertSame(substr(hash('sha256', $stored), 0, 32) . '.jpg', $view->file);
+    }
+
+    public function testPortraitPhotoGetsItsDimensionsAfterExifRotation(): void
+    {
+        $view = $this->handler()(new UploadMedia($this->file(ImageFixtures::jpegWithExif(16, 8, 6, false)), $this->actor()));
+
+        self::assertSame([8, 16], [$view->width, $view->height]);
+        $media = $this->medias[$view->id];
+        self::assertSame([8, 16], [$media->width(), $media->height()]);
+    }
+
+    public function testSameImageWithDifferentMetadataIsOneMedia(): void
+    {
+        $png = ImageFixtures::transparentPng();
+        $handler = $this->handler();
+        $first = $handler(new UploadMedia($this->file($png), $this->actor()));
+
+        $second = $handler(new UploadMedia($this->file(ImageFixtures::withPngText($png, 'Comment', 'Lieu : 48.8583 N')), $this->actor()));
+
+        self::assertFalse($second->created);
+        self::assertSame($first->id, $second->id);
+        self::assertCount(1, $this->stored);
+        self::assertStringNotContainsString('tEXt', $this->contents[$first->file]);
     }
 
     public function testSameFileTwiceReturnsExistingMediaWithoutNewEventOrWrite(): void
@@ -130,6 +170,18 @@ final class UploadMediaHandlerTest extends TestCase
     {
         $this->assertRefused($this->file(ImageFixtures::png(8001, 1)), 'Format accepté : JPEG, PNG ou WebP.');
         $this->assertRefused($this->file(ImageFixtures::png(1, 8001)), 'Format accepté : JPEG, PNG ou WebP.');
+    }
+
+    public function testImageOverFortyMegapixelsIsRefusedBeforeDecoding(): void
+    {
+        // 8000 x 5001 : aucun côté ne dépasse 8000, mais la surface dépasse 40 mégapixels.
+        $this->assertRefused($this->file(ImageFixtures::pngHeaderOnly(8000, 5001)), 'Format accepté : JPEG, PNG ou WebP.');
+        $this->assertRefused($this->file(ImageFixtures::pngHeaderOnly(5001, 8000)), 'Format accepté : JPEG, PNG ou WebP.');
+    }
+
+    public function testImageThatDoesNotDecodeIsRefused(): void
+    {
+        $this->assertRefused($this->file(ImageFixtures::pngHeaderOnly(4, 4)), 'Format accepté : JPEG, PNG ou WebP.');
     }
 
     public function testImageWithAZeroSideIsRefused(): void
@@ -211,13 +263,17 @@ final class UploadMediaHandlerTest extends TestCase
                 $this->medias[$media->id()] = $media;
             }
         };
-        $storage = new class ($this->stored) implements MediaStorage {
-            /** @param list<string> $stored */
-            public function __construct(private array &$stored) {}
+        $storage = new class ($this->stored, $this->contents) implements MediaStorage {
+            /**
+             * @param list<string>          $stored
+             * @param array<string, string> $contents
+             */
+            public function __construct(private array &$stored, private array &$contents) {}
 
-            public function store(string $file, string $sourcePath): void
+            public function store(string $file, string $contents): void
             {
                 $this->stored[] = $file;
+                $this->contents[$file] = $contents;
             }
 
             public function pathOf(string $file): ?string
@@ -235,6 +291,6 @@ final class UploadMediaHandlerTest extends TestCase
             }
         };
 
-        return $this->handler = new UploadMediaHandler($repository, $storage, $events, new MockClock('2026-12-10 12:00:00', 'UTC'));
+        return $this->handler = new UploadMediaHandler($repository, $storage, new GdImageSanitizer(), $events, new MockClock('2026-12-10 12:00:00', 'UTC'));
     }
 }

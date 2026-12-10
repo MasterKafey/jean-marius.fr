@@ -13,7 +13,9 @@ use Psr\Clock\ClockInterface;
 
 /**
  * Contrôle le contenu réel du fichier avant toute écriture sur le disque : le
- * type client et le nom du fichier ne servent à rien.
+ * type client et le nom du fichier ne servent à rien. L'image est ensuite
+ * réencodée sans ses métadonnées (EXIF, GPS…) : seul ce réencodage est stocké,
+ * et le nom du fichier est l'empreinte de ce qui est servi.
  */
 final readonly class UploadMediaHandler
 {
@@ -22,9 +24,13 @@ final readonly class UploadMediaHandler
     /** Au-delà, l'image pèse trop en mémoire une fois décodée (bombe de décompression). */
     public const int MAX_PIXELS_PER_SIDE = 8000;
 
+    /** Plafond de la surface décodée (40 mégapixels), contrôlé sur l'en-tête avant tout décodage. */
+    public const int MAX_PIXELS = 40_000_000;
+
     public function __construct(
         private MediaRepository $repository,
         private MediaStorage $storage,
+        private ImageSanitizer $sanitizer,
         private EventPublisher $events,
         private ClockInterface $clock,
     ) {}
@@ -43,13 +49,11 @@ final readonly class UploadMediaHandler
             throw InvalidUpload::tooLarge();
         }
 
-        [$mimeType, $width, $height] = $this->inspect($path);
+        $mimeType = $this->inspect($path);
         $extension = Media::extensionFor($mimeType) ?? throw InvalidUpload::unsupportedFormat();
 
-        $sha256 = hash_file('sha256', $path);
-        if (false === $sha256) {
-            throw InvalidUpload::unsupportedFormat();
-        }
+        $image = $this->sanitizer->sanitize($path, $mimeType);
+        $sha256 = hash('sha256', $image->bytes);
 
         $existing = $this->repository->findBySha256($sha256);
         if ($existing instanceof Media) {
@@ -57,10 +61,10 @@ final readonly class UploadMediaHandler
         }
 
         $now = $this->clock->now();
-        $media = Media::upload(UuidV7::generate($now), $sha256, $extension, $mimeType, $width, $height, $bytes, $command->actor, $now);
+        $media = Media::upload(UuidV7::generate($now), $sha256, $extension, $mimeType, $image->width, $image->height, \strlen($image->bytes), $command->actor, $now);
 
         // Fichier d'abord : un échec de la base laisse au pire un fichier orphelin, jamais une ligne sans image.
-        $this->storage->store($media->file(), $path);
+        $this->storage->store($media->file(), $image->bytes);
         $this->repository->save($media);
         $this->events->publish(...$media->pullEvents());
 
@@ -68,11 +72,11 @@ final readonly class UploadMediaHandler
     }
 
     /**
-     * @return array{string, int, int} type MIME, largeur, hauteur
+     * @return string type MIME détecté
      *
      * @throws InvalidUpload
      */
-    private function inspect(string $path): array
+    private function inspect(string $path): string
     {
         $finfo = new \finfo(\FILEINFO_MIME_TYPE);
         $detected = $finfo->file($path);
@@ -84,7 +88,10 @@ final readonly class UploadMediaHandler
         if ($width < 1 || $height < 1 || $width > self::MAX_PIXELS_PER_SIDE || $height > self::MAX_PIXELS_PER_SIDE) {
             throw InvalidUpload::unsupportedFormat();
         }
+        if ($width * $height > self::MAX_PIXELS) {
+            throw InvalidUpload::unsupportedFormat();
+        }
 
-        return [$detected, $width, $height];
+        return $detected;
     }
 }

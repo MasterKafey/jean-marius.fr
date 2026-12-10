@@ -1702,7 +1702,7 @@
                                 ],
                                 "properties": {
                                     "file": {
-                                        "description": "L'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px au plus par côté.",
+                                        "description": "L'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px et 40 mégapixels au plus. Elle est réencodée : ses métadonnées (EXIF, GPS…) ne sont jamais publiées.",
                                         "type": "string",
                                         "format": "binary"
                                     }

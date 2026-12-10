@@ -75,7 +75,8 @@ final class MediaTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(201);
         $body = $this->json();
-        $file = substr(hash('sha256', $bytes), 0, 32) . '.png';
+        $served = ImageFixtures::sanitized($bytes, 'image/png');
+        $file = substr(hash('sha256', $served), 0, 32) . '.png';
         self::assertSame(['height', 'id', 'url', 'width'], $this->sorted($body));
         self::assertSame('/media/' . $file, $body['url']);
         self::assertSame(6, $body['width']);
@@ -94,7 +95,34 @@ final class MediaTest extends WebTestCase
         self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
         self::assertSame("default-src 'none'; sandbox", $response->headers->get('Content-Security-Policy'));
         self::assertNotEmpty($response->headers->get('ETag'));
-        self::assertSame($bytes, $this->downloaded());
+        self::assertSame($served, $this->downloaded());
+    }
+
+    public function testGeotaggedJpegIsServedWithoutItsMetadata(): void
+    {
+        $this->signIn(ActorRole::Agent);
+
+        $this->upload(ImageFixtures::jpegWithExif(16, 8, 6), 'telephone.jpg', 'image/jpeg');
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame([8, 16], [$this->json()['width'], $this->json()['height']]);
+        $this->client->request('GET', '/api/media/' . basename($this->url()));
+        self::assertResponseStatusCodeSame(200);
+        $served = $this->downloaded();
+        self::assertStringStartsWith("\xFF\xD8", $served);
+        self::assertStringNotContainsString("\xFF\xE1", $served, 'Aucun segment APP1 (EXIF, XMP).');
+        self::assertStringNotContainsString('Exif', $served);
+        self::assertStringNotContainsString('GPS', $served);
+    }
+
+    public function testImageOverFortyMegapixelsIsRefused(): void
+    {
+        $this->signIn(ActorRole::Owner);
+
+        $this->upload(ImageFixtures::pngHeaderOnly(8000, 5001), 'bombe.png');
+
+        $this->assertViolation(self::FORMAT_MESSAGE);
+        self::assertSame([], $this->files());
     }
 
     public function testAgentUploadIsAuditedAndStoresRow(): void
@@ -247,7 +275,7 @@ final class MediaTest extends WebTestCase
     public function testConcurrentUploadOfTheSameFileReturnsTheWinnerWith200(): void
     {
         $bytes = ImageFixtures::png(5, 5);
-        $sha = hash('sha256', $bytes);
+        $sha = hash('sha256', ImageFixtures::sanitized($bytes, 'image/png'));
         $winner = Uuid::v7()->toRfc4122();
         // La « seconde requête » enregistre le même fichier après la recherche par empreinte, avant
         // l'insertion. Elle a sa propre connexion et sa propre transaction validée : sur la connexion

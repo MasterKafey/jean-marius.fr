@@ -38,28 +38,26 @@ final class LocalMediaStorageTest extends TestCase
 
     public function testStoresFileWith0644AndNoLeftoverTempFile(): void
     {
-        $source = $this->source('contenu');
         $storage = new LocalMediaStorage($this->dir);
 
-        $storage->store('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png', $source);
+        $storage->store('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png', 'contenu');
 
         $path = $this->dir . '/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png';
         self::assertSame('contenu', file_get_contents($path));
         self::assertSame('0644', substr(\sprintf('%o', fileperms($path)), -4));
         self::assertSame($path, $storage->pathOf('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png'));
         self::assertSame(['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png'], $this->entries());
-        self::assertFileExists($source);
     }
 
     public function testSkipsWriteWhenFinalFileAlreadyExists(): void
     {
         $storage = new LocalMediaStorage($this->dir);
-        $storage->store('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg', $this->source('premier'));
+        $storage->store('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg', 'premier');
         $path = $this->dir . '/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg';
         touch($path, 1_000_000_000);
         clearstatcache();
 
-        $storage->store('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg', $this->source('autre'));
+        $storage->store('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg', 'autre');
 
         clearstatcache();
         self::assertSame('premier', file_get_contents($path));
@@ -82,7 +80,7 @@ final class LocalMediaStorageTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
 
-        $storage->store('../evil.png', $this->source('x'));
+        $storage->store('../evil.png', 'x');
     }
 
     public function testFailsWhenDirectoryCannotBeCreated(): void
@@ -91,7 +89,7 @@ final class LocalMediaStorageTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
 
-        @$storage->store('dddddddddddddddddddddddddddddddd.png', $this->source('x'));
+        @$storage->store('dddddddddddddddddddddddddddddddd.png', 'x');
     }
 
     /**
@@ -130,7 +128,7 @@ final class LocalMediaStorageTest extends TestCase
         $storage = new LocalMediaStorage('/sys');
 
         try {
-            $storage->store('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.png', $this->source('x'));
+            $storage->store('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.png', 'x');
             self::fail('Un dossier non inscriptible doit lever une exception.');
         } catch (\RuntimeException $e) {
             self::assertStringContainsString('inaccessible en écriture', $e->getMessage());
