@@ -10,6 +10,8 @@ use App\Identity\Application\IssuedToken;
 use App\Identity\Application\Login;
 use App\Identity\Application\RevokeToken;
 use App\Shared\Domain\ActorRole;
+use Doctrine\DBAL\Connection;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\MockClock;
@@ -51,6 +53,19 @@ final class TokenAccessTest extends WebTestCase
         self::assertResponseStatusCodeSame(200);
         self::assertSame(['id' => $accountId, 'email' => $this->email, 'role' => 'owner'], $this->json());
         self::assertStringContainsString('no-store', (string) $this->client->getResponse()->headers->get('Cache-Control'));
+    }
+
+    public function testTokenOfADeletedAccount401(): void
+    {
+        $accountId = $this->createAccount(ActorRole::Owner);
+        $issued = $this->sessionToken();
+        self::getContainer()->get(Connection::class)->delete('accounts', ['id' => $accountId]);
+        // Le compte ne doit pas rester servi par la carte d'identité de l'ORM.
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        $this->me($issued->token);
+
+        $this->assertUnauthorized();
     }
 
     public function testAgentReachesAdminArea(): void

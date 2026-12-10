@@ -11,9 +11,9 @@ final class IdentityError extends \RuntimeException
         return new self(\sprintf('Un compte existe déjà pour l\'adresse "%s".', $email));
     }
 
-    public static function emptyPassword(): self
+    public static function passwordTooShort(int $minLength): self
     {
-        return new self('Le mot de passe ne peut pas être vide.');
+        return new self(\sprintf('Le mot de passe doit contenir au moins %d caractères.', $minLength));
     }
 
     public static function accountNotFound(string $email): self

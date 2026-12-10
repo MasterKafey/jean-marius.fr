@@ -6,11 +6,8 @@ namespace App\Tests\Unit\Identity\Application;
 
 use App\Identity\Application\InvalidCredentials;
 use App\Identity\Application\Login;
-use App\Identity\Application\PasswordHasher;
 use App\Identity\Domain\Account;
-use App\Identity\Domain\AccountRepository;
 use App\Identity\Domain\ApiToken;
-use App\Identity\Domain\ApiTokenRepository;
 use App\Shared\Domain\ActorRole;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Clock\MockClock;
@@ -68,78 +65,5 @@ final class LoginTest extends TestCase
         self::assertSame(ApiToken::hashOf($issued->token), $this->tokens->saved[0]->tokenHash());
         self::assertSame(ActorRole::Agent, $issued->role);
         self::assertSame('2026-12-11T00:00:00+00:00', $issued->expiresAt?->format(\DATE_ATOM));
-    }
-}
-
-final class RecordingHasher implements PasswordHasher
-{
-    /** @var list<array{string, string}> */
-    public array $verified = [];
-
-    #[\Override]
-    public function hash(#[\SensitiveParameter] string $plainPassword): string
-    {
-        return 'hash:' . $plainPassword;
-    }
-
-    #[\Override]
-    public function verify(string $hash, #[\SensitiveParameter] string $plainPassword): bool
-    {
-        $this->verified[] = [$hash, $plainPassword];
-
-        return $hash === 'hash:' . $plainPassword;
-    }
-
-    #[\Override]
-    public function dummyHash(): string
-    {
-        return 'dummy-hash';
-    }
-}
-
-final class InMemoryAccounts implements AccountRepository
-{
-    public ?Account $account = null;
-
-    #[\Override]
-    public function ofEmail(string $email): ?Account
-    {
-        return $this->account?->email() === $email ? $this->account : null;
-    }
-
-    #[\Override]
-    public function ofId(string $id): ?Account
-    {
-        return $this->account?->id() === $id ? $this->account : null;
-    }
-
-    #[\Override]
-    public function save(Account $account): void
-    {
-        $this->account = $account;
-    }
-}
-
-final class InMemoryTokens implements ApiTokenRepository
-{
-    /** @var list<ApiToken> */
-    public array $saved = [];
-
-    #[\Override]
-    public function ofHash(string $tokenHash): ?ApiToken
-    {
-        return null;
-    }
-
-    #[\Override]
-    public function ofId(string $id): ?ApiToken
-    {
-        return null;
-    }
-
-    #[\Override]
-    public function save(ApiToken $token): void
-    {
-        $this->saved[] = $token;
     }
 }
