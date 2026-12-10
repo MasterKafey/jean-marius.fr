@@ -206,6 +206,13 @@ describe("article page", () => {
     ).rejects.toThrow("NEXT_REDIRECT:/articles/mon-article");
   });
 
+  it("encodes the slug in the permanent redirect", async () => {
+    vi.mocked(getArticle).mockResolvedValue({ ...article, slug: "a-b" });
+    await expect(ArticlePage({ params: params("x") })).rejects.toThrow(
+      "NEXT_REDIRECT:/articles/a-b",
+    );
+  });
+
   it("article page renders 404 for missing article", async () => {
     vi.mocked(getArticle).mockResolvedValue("not_found");
     await expect(ArticlePage({ params: params("absent") })).rejects.toThrow(
@@ -245,13 +252,16 @@ describe("article page", () => {
 });
 
 describe("articles error boundary", () => {
-  it("shows the unavailable message and retries", () => {
-    const reset = vi.fn();
-    render(<ArticleError error={new Error("x")} reset={reset} />);
+  it("shows a heading, the unavailable message and calls retry (re-fetch), not reset", () => {
+    const retry = vi.fn();
+    render(<ArticleError error={new Error("x")} retry={retry} />);
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Les articles sont momentanément indisponibles.",
     );
     screen.getByRole("button", { name: "Réessayer" }).click();
-    expect(reset).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Articles indisponibles",
+    );
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

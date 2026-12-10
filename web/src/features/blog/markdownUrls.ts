@@ -44,7 +44,8 @@ export function isExternalUrl(
   url: string,
   siteHosts: readonly string[],
 ): boolean {
-  const compact = url.replace(IGNORED_BY_BROWSERS, "");
+  // Les navigateurs lisent `\` comme `/` : `/\hote` est un lien //hote.
+  const compact = url.replace(IGNORED_BY_BROWSERS, "").replaceAll("\\", "/");
   let absolute: string;
   if (compact.startsWith("//")) {
     absolute = `https:${compact}`;

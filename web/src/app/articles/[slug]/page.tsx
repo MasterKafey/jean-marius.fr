@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { connection } from "next/server";
+import Link from "next/link";
 import { cache } from "react";
 import { getArticle } from "@/features/blog/getArticle";
 import { Markdown } from "@/features/blog/Markdown";
@@ -36,10 +37,13 @@ export default async function ArticlePage({ params }: Props) {
     // Un composant serveur ne peut pas fixer le statut : lever l'erreur laisse
     // `app/articles/error.tsx` afficher le message, avec un statut 5xx tant que
     // la reponse n'a pas commence a etre diffusee (et non un 200 trompeur).
+    // Attention : un `loading.tsx` ou une frontiere Suspense au-dessus de cette
+    // page demarrerait la diffusion avant la lecture de l'API et transformerait
+    // ce 500 en 200 (les robots n'y verraient plus une panne a reessayer).
     throw new Error("Articles API unavailable");
   }
   if (slug !== article.slug) {
-    permanentRedirect(`/articles/${article.slug}`);
+    permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
   }
 
   return (
@@ -47,12 +51,12 @@ export default async function ArticlePage({ params }: Props) {
       <article>
         <header className={styles.header}>
           <p className={styles.meta}>
-            <a
+            <Link
               className={styles.category}
               href={`/articles/categorie/${article.category.slug}`}
             >
               {article.category.name}
-            </a>{" "}
+            </Link>{" "}
             <time dateTime={article.publishedAt}>
               {formatFrenchDate(article.publishedAt)}
             </time>

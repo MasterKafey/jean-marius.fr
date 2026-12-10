@@ -2,6 +2,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Markdown } from "./Markdown";
+import { isExternalUrl, safeLinkUrl } from "./markdownUrls";
 
 afterEach(cleanup);
 
@@ -66,15 +67,18 @@ describe("Markdown", () => {
     ["tel:+33123"],
     ["blob:https://x.test/uuid"],
   ])("neutralises the link scheme %j", (url) => {
-    const c = html(`<${url.replaceAll(" ", "%20")}>\n\n[x](<${url}>)`);
+    const c = html(`[x](<${url}>)`);
+    // Le texte du lien est toujours rendu : le test ne peut pas etre vide.
+    expect(c.textContent).toContain("x");
+    // Soit plus d'ancre, soit une ancre dont la cible, resolue comme le fait un
+    // navigateur (le parseur Markdown encode deja les espaces : `%20java...`
+    // est un chemin relatif), reste sur http(s) : jamais un schema dangereux.
     for (const a of Array.from(c.querySelectorAll("a"))) {
-      const href = (a.getAttribute("href") ?? "").replace(
-        /[\s\u0000-\u001f]/g,
-        "",
+      const resolved = new URL(
+        a.getAttribute("href") ?? "",
+        "https://site.test",
       );
-      expect(href).not.toMatch(
-        /^(javascript|data|vbscript|file|ftp|tel|blob):/i,
-      );
+      expect(["https:", "http:", "mailto:"]).toContain(resolved.protocol);
     }
   });
 
@@ -165,5 +169,50 @@ describe("Markdown", () => {
     expect(c.querySelector("table")?.parentElement?.className).toMatch(
       /table/i,
     );
+  });
+
+  it("treats backslash host tricks as external links", () => {
+    const hosts = ["jean-marius.fr"];
+    for (const url of [
+      "/\\evil.test",
+      "\\\\evil.test",
+      "\\/evil.test",
+      "//evil.test",
+    ]) {
+      expect(isExternalUrl(url, hosts), url).toBe(true);
+    }
+    expect(isExternalUrl("/articles/x", hosts)).toBe(false);
+    expect(
+      isExternalUrl("https://www.jean-marius.fr/x", ["www.jean-marius.fr"]),
+    ).toBe(false);
+  });
+
+  it("safeLinkUrl empties every dangerous scheme variant", () => {
+    for (const url of [
+      "javascript:alert(1)",
+      " JaVaScRiPt:alert(1)",
+      "java\tscript:alert(1)",
+      "java\nscript:alert(1)",
+      "\u0001javascript:x",
+      "data:text/html,x",
+      "vbscript:x",
+      "file:///etc/passwd",
+    ]) {
+      expect(safeLinkUrl(url), url).toBe("");
+    }
+    expect(safeLinkUrl("https://ok.test")).toBe("https://ok.test");
+  });
+
+  it("keeps GFM footnotes accessible, in French", () => {
+    const c = html("Texte[^1]\n\n[^1]: La note.");
+    expect(c.querySelector("section[data-footnotes] h3")).toHaveTextContent(
+      "Notes",
+    );
+    const ref = c.querySelector("a[data-footnote-ref]");
+    expect(ref).toHaveAttribute("id");
+    expect(ref).toHaveAttribute("aria-describedby");
+    const back = c.querySelector("a[data-footnote-backref]");
+    expect(back).toHaveAttribute("aria-label", "Retour à la référence 1");
+    expect(back).not.toHaveAttribute("target");
   });
 });

@@ -2,18 +2,26 @@ import "server-only";
 import { publicApi } from "@/lib/api/client";
 import { API_READ_TIMEOUT_MS } from "@/lib/api/timeout";
 import type { components } from "@/lib/api/schema";
-import { readPublic, type NotFound } from "./readPublic";
+import {
+  isCover,
+  isParsableDate,
+  isSlug,
+  readPublic,
+  type NotFound,
+} from "./readPublic";
 
 export type ArticleView = components["schemas"]["PublicArticleView"];
 
 function isArticle(data: ArticleView): boolean {
   return (
-    typeof data.slug === "string" &&
+    isSlug(data.slug) &&
     typeof data.title === "string" &&
     typeof data.body === "string" &&
     typeof data.description === "string" &&
-    typeof data.publishedAt === "string" &&
-    typeof data.category?.slug === "string"
+    isParsableDate(data.publishedAt) &&
+    isCover(data.cover) &&
+    isSlug(data.category?.slug) &&
+    typeof data.category.name === "string"
   );
 }
 

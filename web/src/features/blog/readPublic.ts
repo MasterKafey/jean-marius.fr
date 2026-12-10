@@ -39,3 +39,28 @@ export async function readPublic<T>(
     return null;
   }
 }
+
+/** Meme motif que l'API : un slug hors motif n'est jamais mis dans une URL. */
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function isSlug(value: unknown): value is string {
+  return typeof value === "string" && SLUG_PATTERN.test(value);
+}
+
+export function isParsableDate(value: unknown): boolean {
+  return typeof value === "string" && !Number.isNaN(Date.parse(value));
+}
+
+/** Couverture : `null`, ou un chemin /media/ et un texte alternatif. */
+export function isCover(value: unknown): boolean {
+  if (value === null) {
+    return true;
+  }
+  const cover = value as { url?: unknown; alt?: unknown } | undefined;
+  return (
+    typeof cover === "object" &&
+    typeof cover.url === "string" &&
+    cover.url.startsWith("/media/") &&
+    typeof cover.alt === "string"
+  );
+}

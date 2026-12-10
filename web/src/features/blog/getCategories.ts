@@ -2,7 +2,7 @@ import "server-only";
 import { publicApi } from "@/lib/api/client";
 import { API_READ_TIMEOUT_MS } from "@/lib/api/timeout";
 import type { components } from "@/lib/api/schema";
-import { readPublic, type NotFound } from "./readPublic";
+import { isSlug, readPublic, type NotFound } from "./readPublic";
 
 export type CategoryView = components["schemas"]["PublicCategoryView"];
 
@@ -11,7 +11,7 @@ function areCategories(data: CategoryView[]): boolean {
     Array.isArray(data) &&
     data.every(
       (c) =>
-        typeof c?.slug === "string" &&
+        isSlug(c?.slug) &&
         typeof c.name === "string" &&
         Number.isInteger(c.articleCount),
     )
