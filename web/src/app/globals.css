@@ -14,6 +14,15 @@
   }
 }
 
+/* Navigation publique : cibles tactiles >= 44 px. */
+.site-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  color: #1d4ed8;
+}
+
 body {
   margin: 0;
   font-family: system-ui, sans-serif;

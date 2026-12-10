@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { AvailabilityBadge } from "@/features/availability/AvailabilityBadge";
 import "./globals.css";
@@ -23,6 +24,9 @@ export default function RootLayout({
       <body>
         <header className="site-header">
           <AvailabilityBadge />
+          <nav aria-label="Principal" className="site-nav">
+            <Link href="/articles">Articles</Link>
+          </nav>
         </header>
         {children}
       </body>

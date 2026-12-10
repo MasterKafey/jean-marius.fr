@@ -1,0 +1,48 @@
+.main {
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.header {
+  margin-bottom: 1.5rem;
+}
+
+.meta {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: #475569;
+}
+
+.category {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 0.5rem;
+  color: #1d4ed8;
+}
+
+.title {
+  margin: 0 0 0.75rem;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.description {
+  margin: 0 0 1rem;
+  max-width: 70ch;
+  font-size: 1.125rem;
+  color: #334155;
+}
+
+.cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  background: #e2e8f0;
+}
