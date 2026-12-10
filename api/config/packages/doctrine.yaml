@@ -22,6 +22,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Availability/Infrastructure/Doctrine/mapping'
                 prefix: 'App\Availability\Domain'
+            Identity:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Identity/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Identity\Domain'
 
 when@test:
     doctrine:

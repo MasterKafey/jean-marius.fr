@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration\Identity\Console;
+
+use App\Identity\Application\PasswordHasher;
+use App\Identity\Domain\Account;
+use App\Identity\Domain\AccountRepository;
+use App\Identity\Domain\ApiToken;
+use App\Identity\Domain\ApiTokenKind;
+use App\Identity\Domain\ApiTokenRepository;
+use App\Shared\Domain\ActorRole;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Helper\QuestionHelper;
+use Symfony\Component\Console\Tester\CommandTester;
+
+final class IdentityCommandsTest extends KernelTestCase
+{
+    private string $email;
+
+    protected function setUp(): void
+    {
+        self::bootKernel();
+        // Les réponses masquées sont lues sur le flux de test, sans stty.
+        QuestionHelper::disableStty();
+        $this->email = \sprintf('cli-%s@example.test', bin2hex(random_bytes(6)));
+    }
+
+    public function testCreateAccountAsksTheHiddenPasswordTwice(): void
+    {
+        $tester = $this->tester('app:account:create');
+        $tester->setInputs(['s3cret pass', 's3cret pass']);
+
+        $tester->execute(['email' => strtoupper($this->email), 'role' => 'owner'], ['interactive' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertStringNotContainsString('s3cret pass', $tester->getDisplay());
+        $account = $this->accounts()->ofEmail($this->email);
+        self::assertInstanceOf(Account::class, $account);
+        self::assertSame(ActorRole::Owner, $account->role());
+        self::assertNotSame('s3cret pass', $account->passwordHash());
+        self::assertTrue($this->passwords()->verify($account->passwordHash(), 's3cret pass'));
+        self::assertStringContainsString($account->id(), $tester->getDisplay());
+    }
+
+    public function testCreateAccountReadsThePasswordFromStdin(): void
+    {
+        $tester = $this->tester('app:account:create');
+        $tester->setInputs([' with spaces ']);
+
+        $tester->execute(['email' => $this->email, 'role' => 'agent', '--password-stdin' => true], ['interactive' => false]);
+
+        $tester->assertCommandIsSuccessful();
+        $account = $this->accounts()->ofEmail($this->email);
+        self::assertInstanceOf(Account::class, $account);
+        self::assertSame(ActorRole::Agent, $account->role());
+        self::assertTrue($this->passwords()->verify($account->passwordHash(), ' with spaces '));
+    }
+
+    public function testCreateAccountRefusesADuplicateEmail(): void
+    {
+        $this->createAccount();
+        $tester = $this->tester('app:account:create');
+        $tester->setInputs(['other password']);
+
+        $status = $tester->execute(['email' => ' ' . strtoupper($this->email), 'role' => 'agent', '--password-stdin' => true], ['interactive' => false]);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('Un compte existe déjà', $tester->getDisplay());
+    }
+
+    public function testCreateAccountRefusesAnEmptyPassword(): void
+    {
+        $tester = $this->tester('app:account:create');
+        $tester->setInputs(['']);
+
+        $status = $tester->execute(['email' => $this->email, 'role' => 'owner', '--password-stdin' => true], ['interactive' => false]);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('Le mot de passe ne peut pas être vide.', $tester->getDisplay());
+        self::assertNull($this->accounts()->ofEmail($this->email));
+    }
+
+    public function testCreateAccountRefusesMismatchingConfirmation(): void
+    {
+        $tester = $this->tester('app:account:create');
+        $tester->setInputs(['first', 'second']);
+
+        $status = $tester->execute(['email' => $this->email, 'role' => 'owner'], ['interactive' => true]);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('ne correspondent pas', $tester->getDisplay());
+        self::assertNull($this->accounts()->ofEmail($this->email));
+    }
+
+    public function testCreateAccountRequiresStdinWhenNotInteractive(): void
+    {
+        $tester = $this->tester('app:account:create');
+
+        $status = $tester->execute(['email' => $this->email, 'role' => 'owner'], ['interactive' => false]);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('--password-stdin', $tester->getDisplay());
+    }
+
+    public function testCreateAccountRefusesAnUnknownRole(): void
+    {
+        $tester = $this->tester('app:account:create');
+
+        $status = $tester->execute(['email' => $this->email, 'role' => 'admin'], ['interactive' => false]);
+
+        self::assertSame(Command::INVALID, $status);
+        self::assertStringContainsString('Rôle invalide', $tester->getDisplay());
+    }
+
+    public function testCreateAccountRefusesAnInvalidEmail(): void
+    {
+        $tester = $this->tester('app:account:create');
+        $tester->setInputs(['password']);
+
+        $status = $tester->execute(['email' => 'not-an-email', 'role' => 'owner', '--password-stdin' => true], ['interactive' => false]);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('Adresse e-mail invalide.', $tester->getDisplay());
+    }
+
+    public function testIssueTokenPrintsThePlainTokenExactlyOnce(): void
+    {
+        $this->createAccount();
+        $tester = $this->tester('app:token:issue');
+
+        $tester->execute(['email' => $this->email, 'name' => 'ci']);
+
+        $tester->assertCommandIsSuccessful();
+        $display = $tester->getDisplay();
+        self::assertSame(1, preg_match_all('/jm_[A-Za-z0-9_-]{43}/', $display, $matches));
+        $plain = $matches[0][0];
+        $token = $this->tokens()->ofHash(ApiToken::hashOf($plain));
+        self::assertInstanceOf(ApiToken::class, $token);
+        self::assertSame(ApiTokenKind::Personal, $token->kind());
+        self::assertSame('ci', $token->name());
+        self::assertStringContainsString($token->id(), $display);
+    }
+
+    public function testIssueTokenFailsForAnUnknownAccount(): void
+    {
+        $tester = $this->tester('app:token:issue');
+
+        $status = $tester->execute(['email' => $this->email, 'name' => 'ci']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('Aucun compte', $tester->getDisplay());
+    }
+
+    public function testIssueTokenRefusesABlankName(): void
+    {
+        $this->createAccount();
+        $tester = $this->tester('app:token:issue');
+
+        $status = $tester->execute(['email' => $this->email, 'name' => ' ']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('Le nom du jeton est obligatoire.', $tester->getDisplay());
+    }
+
+    public function testRevokeTokenRevokesById(): void
+    {
+        $accountId = $this->createAccount();
+        [$token] = ApiToken::issue($accountId, ApiTokenKind::Personal, 'ci', $this->clock()->now());
+        $this->tokens()->save($token);
+        $tester = $this->tester('app:token:revoke');
+
+        $tester->execute(['tokenId' => $token->id()]);
+
+        $tester->assertCommandIsSuccessful();
+        $reloaded = $this->tokens()->ofId($token->id());
+        self::assertInstanceOf(ApiToken::class, $reloaded);
+        self::assertFalse($reloaded->isUsable($this->clock()->now()));
+    }
+
+    public function testRevokeTokenFailsForAnUnknownId(): void
+    {
+        $tester = $this->tester('app:token:revoke');
+
+        $status = $tester->execute(['tokenId' => 'not-a-uuid']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('Aucun jeton', $tester->getDisplay());
+    }
+
+    private function createAccount(): string
+    {
+        $account = Account::register($this->email, $this->passwords()->hash('password'), ActorRole::Owner, $this->clock()->now());
+        $this->accounts()->save($account);
+
+        return $account->id();
+    }
+
+    private function tester(string $name): CommandTester
+    {
+        $kernel = self::$kernel;
+        self::assertNotNull($kernel);
+
+        return new CommandTester(new Application($kernel)->find($name));
+    }
+
+    private function accounts(): AccountRepository
+    {
+        return self::getContainer()->get(AccountRepository::class);
+    }
+
+    private function tokens(): ApiTokenRepository
+    {
+        return self::getContainer()->get(ApiTokenRepository::class);
+    }
+
+    private function passwords(): PasswordHasher
+    {
+        return self::getContainer()->get(PasswordHasher::class);
+    }
+
+    private function clock(): MockClock
+    {
+        $service = self::getContainer()->get(MockClock::class);
+        self::assertInstanceOf(MockClock::class, $service);
+
+        return $service;
+    }
+}
