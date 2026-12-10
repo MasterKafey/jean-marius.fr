@@ -87,8 +87,12 @@ export function AvailabilityForm({
       className={styles.form}
       noValidate
     >
+      {/* Groupe de radios explicite : `aria-invalid` est pris en charge par
+          le role radiogroup, pas par le role radio. */}
       <fieldset
+        role="radiogroup"
         className={styles.fieldset}
+        aria-invalid={errors.status ? true : undefined}
         aria-describedby={errors.status ? "status-error" : undefined}
       >
         <legend className={styles.legend}>Statut</legend>
@@ -100,6 +104,7 @@ export function AvailabilityForm({
               value={option.value}
               checked={status === option.value}
               onChange={() => setStatus(option.value)}
+              aria-describedby={errors.status ? "status-error" : undefined}
             />
             {option.label}
           </label>
@@ -174,8 +179,10 @@ export function AvailabilityForm({
         Enregistrer
       </button>
 
+      {/* Vide pendant l'enregistrement : le message suivant est une nouvelle
+          insertion, annoncee meme s'il est identique au precedent. */}
       <p role="status" className={styles.success}>
-        {state.ok ? "Disponibilité enregistrée." : null}
+        {state.ok && !pending ? "Disponibilité enregistrée." : null}
       </p>
       {state.formError ? (
         <p role="alert" className={styles.error}>

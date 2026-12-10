@@ -78,7 +78,9 @@ cd ..
 docker compose -f compose.yaml -f compose.e2e.yaml down -v
 ```
 
-Si le port 3000 est occupé : `WEB_PORT=3100` au démarrage de la stack, puis `E2E_BASE_URL=http://localhost:3100 pnpm e2e` (et, pour Lighthouse, `pnpm lhci --collect.url=http://localhost:3100/`). La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y lancer `composer qa`, qui partage ses données de test avec elle.
+Si le port 3000 est occupé : `WEB_PORT=3100` au démarrage de la stack, puis `E2E_BASE_URL=http://localhost:3100 pnpm e2e` (et, pour Lighthouse, une option `--collect.url=` par page de `lighthouserc.json`, port changé). La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y lancer `composer qa`, qui partage ses données de test avec elle.
+
+Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`) puis le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie et un article publié dont le slug a changé), que Lighthouse audite aussi. Les deux commandes refusent de tourner hors `APP_ENV=test`. Les scénarios Playwright préparent chacun leurs propres articles par l'API (port 8080, ou `E2E_API_URL`), avec des slugs uniques : ils ne dépendent ni de leur ordre ni d'une exécution précédente.
 
 ## Piloter le site avec un agent
 
@@ -105,6 +107,63 @@ Le site est pensé pour être administré par un agent IA (navigateur ou API) so
 4. **Profil Chrome dédié** : pour qu'un agent pilote l'administration (`/admin`) dans un navigateur, créer un profil Chrome réservé à cet usage et s'y connecter avec le compte agent. Ne jamais utiliser le profil, la session ni les mots de passe enregistrés du propriétaire : l'agent ne doit voir et pouvoir faire que ce que son rôle autorise.
 
 Toute action d'un agent est enregistrée dans le journal d'audit, avec l'acteur et le moment de l'action.
+
+### Ce que l'agent peut faire
+
+- écrire et modifier des brouillons d'articles, les envoyer en relecture ou les renvoyer en brouillon ;
+- publier un article **pas encore en ligne**, seulement si le propriétaire a coché « L'agent peut publier directement » dans `/admin/reglages` (désactivé par défaut) ;
+- proposer des modifications sur un article **déjà en ligne** : elles deviennent une révision en attente, et la page publique ne change pas tant que le propriétaire ne l'a pas validée. Le réglage ci-dessus n'y change rien ;
+- créer des catégories ;
+- téléverser des images de couverture (JPEG, PNG ou WebP, 5 Mo maximum) ;
+- mettre à jour la disponibilité affichée sur l'accueil.
+
+### Ce que seul le propriétaire peut faire
+
+Dépublier ou supprimer un article, valider ou rejeter une révision, changer les réglages, renommer ou supprimer une catégorie. L'API refuse ces actions au compte agent (403, « Action réservée au compte de Jean. ») et l'administration ne les lui propose pas.
+
+### Par l'API
+
+Le contrat complet est dans [`api/openapi.json`](api/openapi.json), versionné et vérifié en CI (aucune page de documentation n'est servie par l'API). Les routes d'administration sont sous `/api/admin/` et attendent l'en-tête `Authorization: Bearer <jeton>` :
+
+| Méthode et route | Rôle |
+| --- | --- |
+| `GET /api/admin/articles` | liste, filtrable par `?status=` (`draft`, `in_review`, `published`, `unpublished`) |
+| `POST /api/admin/articles` | crée un brouillon (201) |
+| `GET /api/admin/articles/{id}` | lit un article, sa `version` et sa révision en attente |
+| `PUT /api/admin/articles/{id}` | modifie : `{"version": n, "changes": {…}}` |
+| `POST /api/admin/articles/{id}/submit-for-review` | envoie en relecture : `{"version": n}` |
+| `POST /api/admin/articles/{id}/publish` | publie (si le réglage l'autorise) : `{"version": n}` |
+| `GET` / `POST /api/admin/categories` | liste ou crée une catégorie : `{"name": "…"}` |
+| `POST /api/admin/media` | téléverse une image (multipart, champ `file`) |
+
+Exemple minimal (le jeton est un exemple, à remplacer par celui émis plus haut) :
+
+```bash
+TOKEN='<jeton-personnel-de-l-agent>'
+
+# Brouillon : seul le titre est obligatoire à ce stade.
+curl -sS -X POST http://localhost:8080/api/admin/articles \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"title": "Mon article", "description": "En une phrase.", "body": "## Introduction\n\nTexte en Markdown."}'
+
+# Modification : renvoyer la version lue (ici 1), puis envoyer en relecture.
+curl -sS -X PUT http://localhost:8080/api/admin/articles/<id> \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"version": 1, "changes": {"categoryId": "<id-de-categorie>"}}'
+curl -sS -X POST http://localhost:8080/api/admin/articles/<id>/submit-for-review \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"version": 2}'
+```
+
+La réponse d'un `PUT` indique son effet dans `outcome` : `applied` (appliquée), `revision_saved` (article en ligne : révision en attente de validation) ou `unchanged` (rien de nouveau).
+
+### Versions et conflits (409)
+
+Chaque écriture sur un article (modification, envoi en relecture, publication…) porte la `version` lue juste avant. Si l'article a changé entre-temps (autre onglet, autre compte), l'API répond **409** (`{"error": "conflict"}`) et n'écrit rien. Il faut alors relire l'article (`GET`), reporter sa modification sur ce nouvel état, et renvoyer avec la nouvelle version ; jamais de nouvel essai à l'aveugle avec une version devinée. Dans l'administration, le même cas affiche « Le contenu a été modifié entre-temps. Rechargez la page. ».
+
+### Dans le navigateur
+
+L'administration n'ouvre **aucune boîte de dialogue** (`alert`, `confirm`, `prompt`) : un agent qui pilote Chrome y resterait bloqué. Les confirmations sont dans la page (« Supprimer », puis « Confirmer la suppression ») et chaque résultat s'affiche dans une zone `role="status"` (succès) ou `role="alert"` (erreur). Les boutons d'envoi restent désactivés tant que la page n'est pas prête.
 
 ## Qualité : lancer les gates en local
 
