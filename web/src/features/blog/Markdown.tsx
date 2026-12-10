@@ -29,15 +29,17 @@ function withoutNode<T extends { node?: unknown }>(props: T): Omit<T, "node"> {
  * Markdown public, sans HTML brut (`skipHtml`, pas de `rehype-raw`) et avec une
  * liste blanche d'URL : un texte hostile ecrit par l'agent ne s'execute jamais.
  * Composant pur, sans import serveur : reutilise par l'apercu de l'admin.
- * Les titres sont decales d'un niveau : le titre de l'article reste le seul h1.
+ * Le titre de l'article reste le seul h1 : un `#` du corps devient h2, les
+ * autres niveaux sont gardes tels quels (`##` pour les sections donne h2,
+ * directement sous le h1, sans niveau saute).
  */
 export function Markdown({ source, siteHosts = DEFAULT_SITE_HOSTS }: Props) {
   const components: Components = {
     h1: (props) => <h2 {...withoutNode(props)} />,
-    h2: (props) => <h3 {...withoutNode(props)} />,
-    h3: (props) => <h4 {...withoutNode(props)} />,
-    h4: (props) => <h5 {...withoutNode(props)} />,
-    h5: (props) => <h6 {...withoutNode(props)} />,
+    h2: (props) => <h2 {...withoutNode(props)} />,
+    h3: (props) => <h3 {...withoutNode(props)} />,
+    h4: (props) => <h4 {...withoutNode(props)} />,
+    h5: (props) => <h5 {...withoutNode(props)} />,
     h6: (props) => <h6 {...withoutNode(props)} />,
     a: (props) => {
       const { href, children, ...rest } = withoutNode(props);
