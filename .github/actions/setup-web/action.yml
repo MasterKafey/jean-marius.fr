@@ -1,0 +1,22 @@
+name: Setup web
+description: Node 24, pnpm 10 (version lue dans web/package.json), store pnpm en cache (cle pnpm-lock.yaml) et installation des dependances de web/.
+
+runs:
+  using: composite
+  steps:
+    - name: Installer pnpm
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        package_json_file: web/package.json
+
+    - name: Installer Node
+      uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      with:
+        node-version: "24"
+        cache: pnpm
+        cache-dependency-path: web/pnpm-lock.yaml
+
+    - name: Installer les dependances Node
+      shell: bash
+      working-directory: web
+      run: pnpm install --frozen-lockfile

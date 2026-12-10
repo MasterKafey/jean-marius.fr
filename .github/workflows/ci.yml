@@ -1,0 +1,334 @@
+# Pipeline CI : chaque job est une gate bloquante. Les noms de jobs ci-dessous
+# sont EXACTEMENT ceux a declarer comme "required status checks" dans la
+# protection de la branche main. Le job deploy arrive au plan 6.
+#
+# Aucun secret n'est utilise (les PR de forks tournent donc normalement).
+# Toutes les actions tierces sont epinglees par SHA de commit, version en commentaire.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Service postgres des jobs api-* (voir "services"). Valeurs jetables de CI.
+  DATABASE_URL: postgresql://app:app@localhost:5432/app?serverVersion=17&charset=utf8
+
+jobs:
+  api-static:
+    name: api-static
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: app
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-api
+      - name: phpstan
+        working-directory: api
+        run: composer qa:phpstan
+      - name: deptrac
+        working-directory: api
+        run: composer qa:deptrac
+      - name: rector (dry-run)
+        working-directory: api
+        run: composer qa:rector
+      - name: php-cs-fixer
+        working-directory: api
+        run: composer qa:cs
+      - name: Schema doctrine
+        working-directory: api
+        run: composer qa:doctrine
+      - name: Demarrage du noyau prod sans base
+        working-directory: api
+        run: composer qa:prod-boot
+
+  api-tests:
+    name: api-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: app
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-api
+        with:
+          coverage: pcov
+      - name: Preparer les bases de test (une par worker)
+        working-directory: api
+        run: composer qa:test-db
+      # Equivalent de "composer qa:tests", avec en plus le rapport JUnit.
+      - name: Tests (paratest)
+        working-directory: api
+        run: vendor/bin/paratest --processes=4 --log-junit=var/junit/paratest.xml
+      - name: Couverture >= 90 % (Domain + Application)
+        working-directory: api
+        run: composer qa:coverage
+      - name: Publier le rapport JUnit
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-junit
+          path: api/var/junit/paratest.xml
+          if-no-files-found: warn
+
+  api-infection:
+    name: api-infection
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: app
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-api
+        with:
+          coverage: pcov
+      - name: Preparer les bases de test
+        working-directory: api
+        run: composer qa:test-db
+      - name: Mutation testing (MSI >= 85 %)
+        working-directory: api
+        run: composer qa:infection
+      - name: Publier le journal Infection
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api-infection-log
+          path: api/var/infection/
+          if-no-files-found: ignore
+
+  web-static:
+    name: web-static
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - name: ESLint
+        working-directory: web
+        run: pnpm lint
+      - name: TypeScript
+        working-directory: web
+        run: pnpm typecheck
+      - name: Prettier
+        working-directory: web
+        run: pnpm format:check
+
+  web-tests:
+    name: web-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - name: Vitest
+        working-directory: web
+        run: pnpm test
+
+  contract:
+    name: contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-api
+      - uses: ./.github/actions/setup-web
+      - name: openapi.json a jour
+        working-directory: api
+        run: composer qa:openapi
+      - name: Types du front synchronises avec openapi.json
+        working-directory: web
+        run: pnpm qa:api
+
+  commitlint:
+    name: commitlint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Sur push vers main, les commits ont deja ete verifies dans leur PR (et le
+    # message d'un squash ou d'un merge est genere par GitHub) : on ne rejoue
+    # donc la gate que sur les PR. Un job saute compte comme reussi pour la
+    # protection de branche.
+    if: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Commits de la PR (Conventional Commits)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+
+  security:
+    name: security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # gitleaks-action liste les commits de la PR via l'API.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: none
+          tools: composer:v2
+      - name: composer audit
+        working-directory: api
+        run: composer audit --locked
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "24"
+      - name: pnpm audit (web)
+        working-directory: web
+        run: pnpm audit --audit-level high
+      - name: pnpm audit (outillage racine)
+        run: pnpm audit --audit-level high
+      # Depot personnel : aucune licence GITLEAKS_LICENSE requise (elle ne l'est
+      # que pour les comptes "organization"). Si le depot passe sous une
+      # organisation, remplacer cette etape par le binaire gitleaks epingle.
+      - name: gitleaks (historique complet)
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          # Jeton automatique du workflow (lecture seule sur les forks), pas un secret du depot.
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_VERSION: 8.30.0
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  images:
+    name: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Construire l'image api (cible prod)
+        run: docker build --target prod --tag jean-marius-api:ci api
+      - name: Construire l'image web (cible prod)
+        run: docker build --target prod --tag jean-marius-web:ci web
+      - name: Trivy, image api
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: jean-marius-api:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Trivy, image web
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: jean-marius-web:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-web
+      - name: Demarrer la stack e2e (base jetable, API APP_ENV=test, front prod)
+        run: docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait
+      - name: Installer Chromium pour Playwright
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright (mobile et desktop)
+        working-directory: web
+        run: pnpm e2e
+      # Chrome est celui du runner ; --no-sandbox : sandbox indisponible dans le runner.
+      - name: Lighthouse CI (3 passes, seuils de lighthouserc.json)
+        working-directory: web
+        run: pnpm lhci --collect.settings.chromeFlags="--no-sandbox --headless=new"
+      - name: Journaux de la stack
+        if: ${{ failure() }}
+        run: docker compose -f compose.yaml -f compose.e2e.yaml logs --no-color --tail 200
+      - name: Publier rapport Playwright et traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright
+          path: |
+            web/playwright-report
+            web/test-results
+            web/.lighthouseci
+          if-no-files-found: ignore
+      - name: Arreter la stack
+        if: ${{ always() }}
+        run: docker compose -f compose.yaml -f compose.e2e.yaml down -v
