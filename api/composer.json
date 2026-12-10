@@ -6,6 +6,8 @@
     "require": {
         "php": ">=8.4",
         "ext-ctype": "*",
+        "ext-exif": "*",
+        "ext-gd": "*",
         "ext-iconv": "*",
         "ext-intl": "*",
         "doctrine/doctrine-bundle": "^3.4",

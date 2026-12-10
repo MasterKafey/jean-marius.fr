@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Media\Infrastructure\Http;
 
+use App\Media\Application\ImageSanitizer;
 use App\Media\Application\InvalidUpload;
 use App\Media\Application\UploadedMedia;
 use App\Media\Application\UploadMedia;
@@ -28,6 +29,7 @@ final readonly class UploadMediaController
 {
     public function __construct(
         private UploadMediaHandler $handler,
+        private ImageSanitizer $sanitizer,
         private CurrentActor $currentActor,
         private EntityManagerInterface $entityManager,
         private Connection $connection,
@@ -42,7 +44,7 @@ final readonly class UploadMediaController
             mediaType: 'multipart/form-data',
             schema: new OA\Schema(
                 required: ['file'],
-                properties: [new OA\Property(property: 'file', description: 'L\'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px au plus par côté.', type: 'string', format: 'binary')],
+                properties: [new OA\Property(property: 'file', description: 'L\'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px et 40 mégapixels au plus. Elle est réencodée : ses métadonnées (EXIF, GPS…) ne sont jamais publiées.', type: 'string', format: 'binary')],
             ),
         ),
     )]
@@ -97,8 +99,11 @@ final readonly class UploadMediaController
 
     private function existing(string $path): ?UploadedMedia
     {
-        $sha256 = hash_file('sha256', $path);
-        if (false === $sha256) {
+        // L'empreinte est celle de l'image réencodée (ce qui est servi), pas celle du fichier reçu.
+        $mimeType = new \finfo(\FILEINFO_MIME_TYPE)->file($path);
+        try {
+            $sha256 = hash('sha256', $this->sanitizer->sanitize($path, (string) $mimeType)->bytes);
+        } catch (InvalidUpload) {
             return null;
         }
         $row = $this->connection->fetchAssociative('SELECT id, file, width, height FROM media WHERE sha256 = ?', [$sha256]);
