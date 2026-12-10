@@ -1,0 +1,41 @@
+.badge {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  color: #1f2937;
+  background: #f3f4f6;
+}
+
+.badge[data-status="available"],
+.badge[data-status="available_from"] {
+  color: #14532d;
+  background: #dcfce7;
+}
+
+.badge[data-status="on_mission"] {
+  color: #7c2d12;
+  background: #ffedd5;
+}
+
+.label {
+  margin: 0;
+  font-weight: 600;
+}
+
+.message {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 40rem) {
+  .badge {
+    padding: 0.5rem 1rem;
+  }
+
+  .message {
+    font-size: 1rem;
+  }
+}

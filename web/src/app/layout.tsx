@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { AvailabilityBadge } from "@/features/availability/AvailabilityBadge";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Jean-Marius",
-  description: "Site de Jean-Marius.",
+  title:
+    "Jean Marius — Architecte et techlead, ingénierie assistée par agents IA",
+  description:
+    "Jean Marius, architecte et techlead : j'installe l'ingénierie assistée par agents dans les équipes produit, avec une qualité outillée et non promise.",
 };
 
 export const viewport: Viewport = {
@@ -17,7 +20,12 @@ export default function RootLayout({
 }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body>
+        <header className="site-header">
+          <AvailabilityBadge />
+        </header>
+        {children}
+      </body>
     </html>
   );
 }

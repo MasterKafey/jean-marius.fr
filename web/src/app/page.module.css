@@ -1,0 +1,49 @@
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.name {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.tagline {
+  margin: 0;
+  max-width: 40ch;
+  font-size: 1.125rem;
+}
+
+.contact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 1rem;
+  color: #fff;
+  background: #1d4ed8;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+
+@media (min-width: 40rem) {
+  .main {
+    padding: 2rem;
+  }
+
+  .name {
+    font-size: 3rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .main {
+    max-width: 64rem;
+    margin: 0 auto;
+    padding: 4rem 2rem;
+  }
+}
