@@ -14,4 +14,9 @@ final class Forbidden extends \DomainException
     {
         return new self('Action réservée au compte de Jean.');
     }
+
+    public static function agentCannotPublish(): self
+    {
+        return new self("L'agent n'a pas le droit de publier directement.");
+    }
 }
