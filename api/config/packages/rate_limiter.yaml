@@ -1,0 +1,9 @@
+framework:
+    rate_limiter:
+        # Tentatives de connexion : 5 par minute pour un même couple IP + e-mail
+        # (App\Identity\Infrastructure\Http\LoginThrottle). Stockage : pool de
+        # cache "cache.rate_limiter" (par défaut, adossé à cache.app).
+        login:
+            policy: sliding_window
+            limit: 5
+            interval: '1 minute'
