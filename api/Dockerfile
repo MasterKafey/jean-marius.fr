@@ -17,22 +17,27 @@ FROM base AS dev
 
 # APP_ENV non fixe ici : api/.env donne "dev" et phpunit force "test".
 
-# Dependances pre-installees : le volume nomme api_vendor est initialise depuis l'image.
+# Dependances installees a la construction ; le volume nomme api_vendor est initialise depuis l image (voir README pour le rafraichir).
 COPY composer.json composer.lock symfony.lock ./
 RUN composer install --no-interaction --no-scripts
 
-CMD ["sh", "-c", "composer install --no-interaction && exec frankenphp run --config /etc/caddy/Caddyfile --adapter caddyfile"]
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
 
 # --- prod : image autonome ---
 FROM base AS prod
 
-ENV APP_ENV=prod
+# Valeurs non secretes (surchargeables). APP_SECRET et DATABASE_URL doivent etre injectes.
+ENV APP_ENV=prod \
+    DEFAULT_URI=http://localhost \
+    MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0
 
 COPY composer.json composer.lock symfony.lock ./
 RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader
 
 COPY . .
+# .env est exclu de l image (valeurs de dev) ; fichier vide requis par symfony/runtime.
+RUN touch .env
 RUN composer dump-autoload --no-dev --classmap-authoritative \
-    && APP_SECRET=build-time-placeholder php bin/console cache:warmup --env=prod
+    && APP_SECRET=build-time-placeholder DATABASE_URL=postgresql://build:build@localhost:5432/build?serverVersion=17 php bin/console cache:warmup --env=prod
 
 CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
