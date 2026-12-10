@@ -112,3 +112,7 @@ Toute action d'un agent est enregistrée dans le journal d'audit, avec l'acteur 
 docker compose run --rm api composer qa   # back, base de test comprise
 cd web && pnpm qa                          # front
 ```
+
+## Licence
+
+Tous droits réservés. Le code est public pour être consulté et évalué, pas pour être réutilisé : voir [LICENSE](LICENSE).
