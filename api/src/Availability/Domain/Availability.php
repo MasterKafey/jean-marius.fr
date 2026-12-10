@@ -16,6 +16,9 @@ final class Availability
     private const string TIMEZONE = 'Europe/Paris';
     private const int MESSAGE_MAX_LENGTH = 140;
 
+    /** Identifiant de la ligne unique, lu par le mapping de persistance. */
+    private string $id = self::ID;
+
     private function __construct(
         private AvailabilityStatus $status,
         private ?\DateTimeImmutable $availableFrom,

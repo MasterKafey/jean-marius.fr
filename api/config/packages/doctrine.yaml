@@ -7,19 +7,21 @@ doctrine:
         server_version: '17'
 
         profiling_collect_backtrace: '%kernel.debug%'
+        types:
+            paris_date_immutable: App\Shared\Infrastructure\Doctrine\ParisDateImmutableType
     orm:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore
         identity_generation_preferences:
             Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
         auto_mapping: false
-        # Mapping XML par module : ajouter une entree par module, ex.
-        #   Availability:
-        #       type: xml
-        #       is_bundle: false
-        #       dir: '%kernel.project_dir%/src/Availability/Infrastructure/Doctrine/mapping'
-        #       prefix: 'App\Availability\Domain'
-        mappings: {}
+        # Mapping XML par module : ajouter une entree par module.
+        mappings:
+            Availability:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Availability/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Availability\Domain'
 
 when@test:
     doctrine:

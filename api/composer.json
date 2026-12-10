@@ -77,14 +77,21 @@
         "qa:deptrac": "deptrac analyse --no-progress",
         "qa:rector": "rector process --dry-run --no-progress-bar",
         "qa:cs": "php-cs-fixer fix --dry-run --diff --show-progress=none",
-        "qa:tests": "paratest",
+        "qa:test-db": "@php bin/prepare-test-db.php 4",
+        "qa:tests": [
+            "@qa:test-db",
+            "paratest --processes=4"
+        ],
         "qa:coverage": [
             "@putenv XDEBUG_MODE=coverage",
             "@php bin/check-coverage.php 90"
         ],
         "qa:infection": "@php bin/run-infection.php",
         "qa:audit": "@composer audit",
-        "qa:doctrine": "@php bin/console doctrine:schema:validate",
+        "qa:doctrine": [
+            "@php bin/console doctrine:migrations:migrate --no-interaction --quiet",
+            "@php bin/console doctrine:schema:validate"
+        ],
         "qa": [
             "@qa:phpstan",
             "@qa:deptrac",

@@ -12,3 +12,9 @@ parameters:
     tmpDir: var/cache/phpstan
     symfony:
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    ignoreErrors:
+        -
+            # Identifiant lu par le mapping XML Doctrine, pas par le code PHP.
+            identifier: property.onlyWritten
+            path: src/Availability/Domain/Availability.php
+            count: 1
