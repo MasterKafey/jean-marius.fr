@@ -100,6 +100,52 @@ final class AdminArticlesTest extends WebTestCase
         $this->assertViolations([['field' => 'title', 'message' => 'Le titre est obligatoire.']]);
     }
 
+    public function testInvalidSlugDoesNotHideOtherViolationsOnCreate(): void
+    {
+        $this->call(ActorRole::Agent, 'POST', '/articles', ['title' => str_repeat('t', 121), 'slug' => 'Pas Bon', 'description' => str_repeat('d', 161)]);
+
+        $this->assertViolations([
+            ['field' => 'slug', 'message' => 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.'],
+            ['field' => 'title', 'message' => '120 caractères maximum.'],
+            ['field' => 'description', 'message' => '160 caractères maximum.'],
+        ]);
+    }
+
+    public function testInvalidSlugDoesNotHideOtherViolationsOnEdit(): void
+    {
+        $article = $this->create(['title' => 'Brouillon']);
+
+        $this->call(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => 1, 'changes' => [
+            'title' => str_repeat('t', 121), 'slug' => 'Pas Bon', 'description' => str_repeat('d', 161),
+        ]]);
+
+        $this->assertViolations([
+            ['field' => 'slug', 'message' => 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.'],
+            ['field' => 'title', 'message' => '120 caractères maximum.'],
+            ['field' => 'description', 'message' => '160 caractères maximum.'],
+        ]);
+    }
+
+    public function testEmptyTitleDoesNotHideOtherViolations(): void
+    {
+        $this->call(ActorRole::Agent, 'POST', '/articles', ['title' => '  ', 'description' => str_repeat('d', 161)]);
+
+        $this->assertViolations([
+            ['field' => 'title', 'message' => 'Le titre est obligatoire.'],
+            ['field' => 'description', 'message' => '160 caractères maximum.'],
+        ]);
+    }
+
+    public function testTitleWithoutSluggableCharacterAsksForASlug(): void
+    {
+        $this->call(ActorRole::Agent, 'POST', '/articles', ['title' => '!!!', 'description' => str_repeat('d', 161)]);
+
+        $this->assertViolations([
+            ['field' => 'slug', 'message' => 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.'],
+            ['field' => 'description', 'message' => '160 caractères maximum.'],
+        ]);
+    }
+
     public function testCreateWithInvalidSlugGets422(): void
     {
         $this->call(ActorRole::Agent, 'POST', '/articles', ['title' => 'Titre', 'slug' => 'Pas Bon']);
@@ -254,11 +300,29 @@ final class AdminArticlesTest extends WebTestCase
     {
         $article = $this->create(['title' => 'Brouillon']);
         $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => 1, 'changes' => ['body' => 'Texte']]);
+        $before = $this->auditCount();
 
         $this->call(ActorRole::Owner, 'DELETE', '/articles/' . $this->id($article), ['version' => 1]);
 
         self::assertResponseStatusCodeSame(409);
-        $this->ok(ActorRole::Owner, 'GET', '/articles/' . $this->id($article));
+        self::assertSame($before, $this->auditCount());
+        $current = $this->ok(ActorRole::Owner, 'GET', '/articles/' . $this->id($article));
+        self::assertSame('Texte', $this->at($current, 'content', 'body'));
+    }
+
+    public function testAgentRepublishingAnUnpublishedArticleGets403EvenWithTheSetting(): void
+    {
+        $this->enableAgentPublishing();
+        $article = $this->publishedArticle();
+        $unpublished = $this->ok(ActorRole::Owner, 'POST', \sprintf('/articles/%s/unpublish', $this->id($article)), ['version' => $article['version']]);
+        $before = $this->auditCount();
+
+        $refused = $this->call(ActorRole::Agent, 'POST', \sprintf('/articles/%s/publish', $this->id($article)), ['version' => $unpublished['version']]);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(['error' => 'forbidden'], $refused);
+        self::assertSame($before, $this->auditCount());
+        self::assertSame('unpublished', $this->at($this->ok(ActorRole::Owner, 'GET', '/articles/' . $this->id($article)), 'status'));
     }
 
     public function testOwnerDeletesArticleThenItIsGone(): void

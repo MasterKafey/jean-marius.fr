@@ -68,11 +68,12 @@ final readonly class CategoriesController
     }
 
     #[Route('/api/admin/categories/{id}', name: 'api_admin_categories_rename', methods: ['PUT'])]
-    #[OA\Put(operationId: 'renameCategory', description: 'Le slug ne change pas : les URLs restent stables.', summary: 'Renomme une catégorie.', security: [['bearer' => []]], tags: ['Blog'])]
+    #[OA\Put(operationId: 'renameCategory', description: 'Le slug ne change pas : les URLs restent stables. Le libellé change sur les articles publiés sans validation : réservé à Jean.', summary: 'Renomme une catégorie (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Blog'])]
     #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: CategoryNameRequestSchema::class)))]
     #[OA\Response(response: 200, description: 'Catégorie renommée.', content: new OA\JsonContent(ref: new Model(type: CategoryViewSchema::class)))]
     #[OA\Response(response: 400, description: 'Corps JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 403, description: 'Action réservée au compte de Jean.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 404, description: 'Catégorie introuvable.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 422, description: 'Nom invalide ou déjà pris. Champ possible : name.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
     public function rename(string $id, Request $request, RenameCategoryHandler $handler): JsonResponse
@@ -93,7 +94,7 @@ final readonly class CategoriesController
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 403, description: 'Action réservée au compte de Jean.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 404, description: 'Catégorie introuvable.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
-    #[OA\Response(response: 422, description: 'La catégorie contient des articles (en ligne ou en révision). Champ possible : name.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
+    #[OA\Response(response: 422, description: 'La catégorie contient des articles (en ligne ou en révision), y compris si un article vient d\'y être classé. Champ possible : name.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
     public function delete(string $id, DeleteCategoryHandler $handler): Response
     {
         $command = new DeleteCategory($id, $this->currentActor->get());

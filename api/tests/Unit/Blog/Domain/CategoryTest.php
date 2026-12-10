@@ -45,6 +45,21 @@ final class CategoryTest extends TestCase
         self::assertSame('agents', $category->slug()->value);
     }
 
+    public function testOnlyOwnerRenames(): void
+    {
+        // Renommer change le libellé affiché sur les articles publiés, sans validation : réservé à Jean.
+        $category = Category::create('cat-1', 'Agents', $this->agent, $this->now);
+        $category->pullEvents();
+
+        try {
+            $category->rename('Agents IA', $this->agent, $this->now);
+            self::fail('Forbidden attendue.');
+        } catch (Forbidden) {
+            self::assertSame('Agents', $category->name());
+            self::assertSame([], $category->pullEvents());
+        }
+    }
+
     public function testNameIsRequired(): void
     {
         $this->assertNameRefused('   ', 'Le nom est obligatoire.');
@@ -61,7 +76,7 @@ final class CategoryTest extends TestCase
         $category = Category::create('cat-1', 'Agents', $this->agent, $this->now);
 
         try {
-            $category->rename('', $this->agent, $this->now);
+            $category->rename('', $this->owner, $this->now);
             self::fail('InvalidArticle attendue.');
         } catch (InvalidArticle) {
             self::assertSame('Agents', $category->name());

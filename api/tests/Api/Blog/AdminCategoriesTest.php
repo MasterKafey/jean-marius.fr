@@ -18,7 +18,7 @@ final class AdminCategoriesTest extends WebTestCase
         self::assertSame(['id' => $created['id'], 'name' => 'Écriture technique', 'slug' => 'ecriture-technique', 'articleCount' => 0], $created);
         self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
 
-        $renamed = $this->ok(ActorRole::Agent, 'PUT', '/categories/' . $created['id'], ['name' => 'Rédaction']);
+        $renamed = $this->ok(ActorRole::Owner, 'PUT', '/categories/' . $created['id'], ['name' => 'Rédaction']);
         self::assertSame('Rédaction', $renamed['name']);
         self::assertSame('ecriture-technique', $renamed['slug']);
 
@@ -61,9 +61,40 @@ final class AdminCategoriesTest extends WebTestCase
         $this->category('Architecture');
         $other = $this->category('Agents');
 
-        $this->call(ActorRole::Agent, 'PUT', '/categories/' . $other, ['name' => 'Architecture']);
+        $this->call(ActorRole::Owner, 'PUT', '/categories/' . $other, ['name' => 'Architecture']);
 
         $this->assertViolations([['field' => 'name', 'message' => 'Cette catégorie existe déjà.']]);
+    }
+
+    public function testAgentRenameGets403(): void
+    {
+        $id = $this->category('Agents');
+        $this->newAuditEntries();
+
+        $refused = $this->call(ActorRole::Agent, 'PUT', '/categories/' . $id, ['name' => 'Agents IA']);
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(['error' => 'forbidden'], $refused);
+        self::assertSame([], $this->newAuditEntries());
+        $names = array_column($this->ok(ActorRole::Owner, 'GET', '/categories'), 'name');
+        self::assertContains('Agents', $names);
+        self::assertNotContains('Agents IA', $names);
+    }
+
+    public function testArticleCountIncludesPendingRevisions(): void
+    {
+        $proposed = $this->category('Proposée');
+        $article = $this->publishedArticle();
+        $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => $article['version'], 'changes' => ['categoryId' => $proposed]]);
+
+        $list = $this->ok(ActorRole::Agent, 'GET', '/categories');
+
+        $counts = array_column($list, 'articleCount', 'id');
+        // Même règle que le refus de suppression : la révision en attente utilise « Proposée ».
+        self::assertSame(1, $counts[$proposed] ?? null);
+        $live = $this->at($article, 'content', 'categoryId');
+        self::assertIsString($live);
+        self::assertSame(1, $counts[$live] ?? null);
     }
 
     public function testInvalidNameGets422(): void

@@ -150,7 +150,7 @@ final class Article
         $asRevision = $online && ($asRevision || ActorRole::Agent === $actor->role);
         $base = $asRevision ? ($this->pendingRevision->content ?? $this->content) : $this->content;
 
-        $new = $base->withChanges($changes);
+        $new = $this->contentWith($base, $changes, $online);
         self::assertValid($new, $online);
 
         if ($asRevision && $new->equals($this->content)) {
@@ -353,6 +353,25 @@ final class Article
     {
         if (ActorRole::Owner !== $actor->role) {
             throw Forbidden::ownerOnly();
+        }
+    }
+
+    /**
+     * Un slug mal formé ne masque pas les autres violations : elles sont
+     * calculées sans lui et réunies avec celle du slug.
+     *
+     * @param array<string, mixed> $changes
+     *
+     * @throws InvalidArticle
+     */
+    private function contentWith(ArticleContent $base, array $changes, bool $forPublication): ArticleContent
+    {
+        try {
+            return $base->withChanges($changes);
+        } catch (InvalidArticle $slug) {
+            $others = $base->withChanges(array_diff_key($changes, ['slug' => true]))->violations($forPublication);
+
+            throw InvalidArticle::withViolations([...$slug->violations, ...$others]);
         }
     }
 

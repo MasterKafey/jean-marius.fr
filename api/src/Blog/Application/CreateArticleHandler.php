@@ -13,6 +13,8 @@ use App\Shared\Domain\UuidV7;
 
 final readonly class CreateArticleHandler
 {
+    private const string PLACEHOLDER_SLUG = 'brouillon';
+
     public function __construct(
         private ArticleRepository $articles,
         private ArticleWrites $writes,
@@ -31,13 +33,12 @@ final readonly class CreateArticleHandler
         $violations = $this->references->violations($fields, null);
 
         $slug = \array_key_exists('slug', $fields) ? $this->explicitSlug((string) $fields['slug'], $violations) : $this->derivedSlug($fields['title'] ?? '', $violations);
-        if (!$slug instanceof Slug) {
-            throw InvalidArticle::withViolations($violations);
-        }
 
+        // Sans slug utilisable, les autres champs sont tout de même vérifiés
+        // (sur un slug provisoire) : un slug refusé ne masque aucune violation.
         $content = new ArticleContent(
             title: $fields['title'] ?? '',
-            slug: $slug,
+            slug: $slug ?? Slug::fromString(self::PLACEHOLDER_SLUG),
             seoTitle: $fields['seoTitle'] ?? null,
             description: $fields['description'] ?? '',
             body: $fields['body'] ?? '',
@@ -46,7 +47,7 @@ final readonly class CreateArticleHandler
             coverAlt: $fields['coverAlt'] ?? null,
         );
         $violations = [...$content->violations(false), ...$violations];
-        if ([] !== $violations) {
+        if ([] !== $violations || !$slug instanceof Slug) {
             throw InvalidArticle::withViolations($violations);
         }
 
@@ -82,8 +83,7 @@ final readonly class CreateArticleHandler
     private function derivedSlug(string $title, array &$violations): ?Slug
     {
         if ('' === trim($title)) {
-            $violations[] = ['field' => 'title', 'message' => 'Le titre est obligatoire.'];
-
+            // Le contenu signale « Le titre est obligatoire. ».
             return null;
         }
         try {

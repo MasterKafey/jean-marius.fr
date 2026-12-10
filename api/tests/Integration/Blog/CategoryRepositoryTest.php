@@ -7,7 +7,6 @@ namespace App\Tests\Integration\Blog;
 use App\Blog\Domain\Category;
 use App\Blog\Domain\CategoryNotFound;
 use App\Blog\Domain\InvalidArticle;
-use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -65,20 +64,25 @@ final class CategoryRepositoryTest extends KernelTestCase
         }
     }
 
-    public function testArticleCountsCountLiveContentOfAnyStatus(): void
+    public function testArticleCountsCountLiveAndPendingUsesOfAnyStatus(): void
     {
         $tech = $this->newCategory('Technique');
         $craft = $this->newCategory('Métier');
-        $empty = $this->newCategory('Vide');
+        $proposedOnly = $this->newCategory('Proposée');
+        $this->newCategory('Vide');
         $this->draft('brouillon', $tech->id());
         $this->published('en-ligne', $tech->id());
-        $proposed = $this->published('autre', $craft->id());
-        // Une révision en attente ne compte pas : le contenu en ligne reste dans « Métier ».
-        $proposed->edit(['categoryId' => $empty->id()], $proposed->version(), $this->agent(), false, self::at('2026-12-03 09:00:00'));
-        $this->articles()->save($proposed);
+        $moved = $this->published('autre', $craft->id());
+        // La révision propose « Proposée » : l'article compte dans les deux, comme pour hasArticles.
+        $moved->edit(['categoryId' => $proposedOnly->id()], $moved->version(), $this->agent(), false, self::at('2026-12-03 09:00:00'));
+        $this->articles()->save($moved);
+        // Une révision qui garde la catégorie en ligne ne compte pas l'article deux fois.
+        $sameCategory = $this->published('meme', $tech->id());
+        $sameCategory->edit(['title' => 'Autre titre'], $sameCategory->version(), $this->agent(), false, self::at('2026-12-03 09:00:00'));
+        $this->articles()->save($sameCategory);
 
-        // assertEquals : l'ordre des clés (GROUP BY) n'est pas garanti.
-        self::assertEquals([$tech->id() => 2, $craft->id() => 1], $this->categories()->articleCounts());
+        // assertEquals : l'ordre des clés (GROUP BY) n'est pas garanti ; « Vide » n'y figure pas.
+        self::assertEquals([$tech->id() => 3, $craft->id() => 1, $proposedOnly->id() => 1], $this->categories()->articleCounts());
     }
 
     public function testRemoveDeletesAnUnusedCategory(): void
@@ -129,9 +133,7 @@ final class CategoryRepositoryTest extends KernelTestCase
         $article->edit(['categoryId' => $proposed->id()], $article->version(), $this->agent(), false, self::at('2026-12-03 09:00:00'));
         $this->articles()->save($article);
 
-        $this->expectException(ForeignKeyConstraintViolationException::class);
-
-        $this->categories()->remove($proposed);
+        $this->assertRemovalRefusedAsUsed($proposed);
     }
 
     public function testCategoryUsedByLiveContentCannotBeDeletedAtDatabaseLevel(): void
@@ -139,8 +141,20 @@ final class CategoryRepositoryTest extends KernelTestCase
         $category = $this->newCategory('Technique');
         $this->draft('brouillon', $category->id());
 
-        $this->expectException(ForeignKeyConstraintViolationException::class);
+        $this->assertRemovalRefusedAsUsed($category);
+    }
 
-        $this->categories()->remove($category);
+    /**
+     * La clé étrangère (ON DELETE RESTRICT) tranche la course « suppression
+     * contre classement » : refus métier 422, pas une panne.
+     */
+    private function assertRemovalRefusedAsUsed(Category $category): void
+    {
+        try {
+            $this->categories()->remove($category);
+            self::fail('Suppression d\'une catégorie utilisée acceptée.');
+        } catch (InvalidArticle $exception) {
+            self::assertSame([['field' => 'name', 'message' => 'Cette catégorie contient des articles.']], $exception->violations);
+        }
     }
 }

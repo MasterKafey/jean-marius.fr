@@ -27,8 +27,8 @@ trait BlogFixtures
     private ?Actor $agent = null;
 
     /*
-     * Construits à la main : tant qu'aucun handler ne les injecte (Task 6),
-     * le conteneur compilé retire les alias des interfaces.
+     * Construits à la main sur l'EntityManager du conteneur de test : les
+     * tests appellent les dépôts directement, sans passer par les handlers.
      */
     private function articles(): ArticleRepository
     {

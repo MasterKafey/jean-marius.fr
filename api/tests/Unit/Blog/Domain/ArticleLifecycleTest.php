@@ -442,6 +442,36 @@ final class ArticleLifecycleTest extends TestCase
         self::assertSame($this->now, $article->createdAt());
     }
 
+    public function testMalformedSlugDoesNotHideOtherViolations(): void
+    {
+        $article = $this->published();
+
+        try {
+            $article->edit(['slug' => 'Pas Bon', 'title' => str_repeat('t', 121), 'description' => ''], $article->version(), $this->owner, false, $this->now);
+            self::fail('InvalidArticle attendue.');
+        } catch (InvalidArticle $e) {
+            self::assertSame([
+                ['field' => 'slug', 'message' => 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.'],
+                ['field' => 'title', 'message' => '120 caractères maximum.'],
+                ['field' => 'description', 'message' => 'La description est obligatoire pour publier.'],
+            ], $e->violations);
+        }
+        self::assertSame('Mon titre', $article->content()->title);
+        self::assertSame([], $article->pullEvents());
+    }
+
+    public function testMalformedSlugAloneIsReported(): void
+    {
+        $article = $this->draft();
+
+        try {
+            $article->edit(['slug' => '-'], $article->version(), $this->owner, false, $this->now);
+            self::fail('InvalidArticle attendue.');
+        } catch (InvalidArticle $e) {
+            self::assertSame([['field' => 'slug', 'message' => 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.']], $e->violations);
+        }
+    }
+
     public function testNoChangeAndDeletionLeaveUpdatedAt(): void
     {
         $article = $this->draft();

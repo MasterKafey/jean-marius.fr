@@ -184,7 +184,7 @@ export interface paths {
         post?: never;
         /**
          * Supprime un article (compte de Jean uniquement).
-         * @description Un article publié doit d'abord être dépublié.
+         * @description Le corps {"version": int} est obligatoire (sans corps : 400 invalid_request ; sans version : 422) : Jean supprime exactement l'état qu'il a vu. Un article publié doit d'abord être dépublié.
          */
         delete: operations["deleteArticle"];
         options?: never;
@@ -219,8 +219,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Renomme une catégorie.
-         * @description Le slug ne change pas : les URLs restent stables.
+         * Renomme une catégorie (compte de Jean uniquement).
+         * @description Le slug ne change pas : les URLs restent stables. Le libellé change sur les articles publiés sans validation : réservé à Jean.
          */
         put: operations["renameCategory"];
         post?: never;
@@ -589,7 +589,7 @@ export interface components {
              */
             slug: string;
             /**
-             * @description Articles de la catégorie, tout statut.
+             * @description Articles qui utilisent la catégorie, tout statut, en ligne ou par une révision en attente (comme le refus de suppression).
              * @example 4
              */
             articleCount: number;
@@ -1485,7 +1485,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Corps JSON invalide. */
+            /** @description Corps absent ou JSON invalide. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1663,6 +1663,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description Catégorie introuvable. */
             404: {
                 headers: {
@@ -1728,7 +1737,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description La catégorie contient des articles (en ligne ou en révision). Champ possible : name. */
+            /** @description La catégorie contient des articles (en ligne ou en révision), y compris si un article vient d'y être classé. Champ possible : name. */
             422: {
                 headers: {
                     [name: string]: unknown;

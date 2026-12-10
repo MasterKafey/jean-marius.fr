@@ -41,12 +41,15 @@ final class Category
     }
 
     /**
-     * Renommer ne change pas le slug : les URLs restent stables.
+     * Renommer ne change pas le slug : les URLs restent stables. Réservé à
+     * Jean : le libellé change sur les articles publiés sans validation.
      *
+     * @throws Forbidden
      * @throws InvalidArticle
      */
     public function rename(string $name, Actor $actor, \DateTimeImmutable $at): void
     {
+        $this->assertOwner($actor);
         $this->name = self::validName($name);
         $this->record(CategoryEvent::renamed($this, $actor, $at));
     }
@@ -58,11 +61,19 @@ final class Category
      */
     public function markDeleted(Actor $actor, \DateTimeImmutable $at): void
     {
+        $this->assertOwner($actor);
+
+        $this->record(CategoryEvent::deleted($this, $actor, $at));
+    }
+
+    /**
+     * @throws Forbidden
+     */
+    private function assertOwner(Actor $actor): void
+    {
         if (ActorRole::Owner !== $actor->role) {
             throw Forbidden::ownerOnly();
         }
-
-        $this->record(CategoryEvent::deleted($this, $actor, $at));
     }
 
     public function id(): string

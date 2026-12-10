@@ -8,6 +8,7 @@ use App\Blog\Domain\Category;
 use App\Blog\Domain\CategoryNotFound;
 use App\Blog\Domain\CategoryRepository;
 use App\Blog\Domain\InvalidArticle;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
@@ -53,14 +54,24 @@ final readonly class DoctrineCategoryRepository implements CategoryRepository
 
     /**
      * La base refuse (ON DELETE RESTRICT) une catégorie encore utilisée par le
-     * contenu en ligne ou par une révision en attente : l'application vérifie
-     * hasArticles avant.
+     * contenu en ligne ou par une révision en attente. L'application vérifie
+     * hasArticles avant ; si un article y est classé entre-temps, la violation
+     * de l'une de ces deux clés devient le même refus métier. Toute autre
+     * violation reste une panne.
      */
     #[\Override]
     public function remove(Category $category): void
     {
-        $this->entityManager->remove($category);
-        $this->entityManager->flush();
+        try {
+            $this->entityManager->remove($category);
+            $this->entityManager->flush();
+        } catch (ForeignKeyConstraintViolationException $e) {
+            if (!$this->isArticleCategoryKey($e)) {
+                throw $e;
+            }
+
+            throw InvalidArticle::because('name', 'Cette catégorie contient des articles.');
+        }
     }
 
     #[\Override]
@@ -97,11 +108,25 @@ final readonly class DoctrineCategoryRepository implements CategoryRepository
     public function articleCounts(): array
     {
         $counts = [];
-        foreach ($this->entityManager->getConnection()->fetchAllKeyValue('SELECT category_id, COUNT(*) FROM articles WHERE category_id IS NOT NULL GROUP BY category_id') as $id => $count) {
+        $rows = $this->entityManager->getConnection()->fetchAllKeyValue(
+            'SELECT category_id, COUNT(DISTINCT article_id) FROM (
+                SELECT id AS article_id, category_id FROM articles
+                UNION ALL
+                SELECT article_id, category_id FROM article_revisions
+            ) used WHERE category_id IS NOT NULL GROUP BY category_id',
+        );
+        foreach ($rows as $id => $count) {
             \assert(\is_string($id) && \is_int($count));
             $counts[$id] = $count;
         }
 
         return $counts;
+    }
+
+    private function isArticleCategoryKey(ForeignKeyConstraintViolationException $e): bool
+    {
+        $message = $e->getMessage();
+
+        return str_contains($message, '"fk_articles_category_id"') || str_contains($message, '"fk_article_revisions_category_id"');
     }
 }

@@ -107,12 +107,27 @@ final class AdminRevisionsTest extends WebTestCase
         $id = $this->id($article);
         $first = $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $id, ['version' => $article['version'], 'changes' => ['title' => 'Vu par Jean']]);
         $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $id, ['version' => $this->at($first, 'article', 'version'), 'changes' => ['title' => 'Changé ensuite']]);
+        $before = $this->auditCount();
 
         $this->call(ActorRole::Owner, 'POST', \sprintf('/articles/%s/revision/approve', $id), ['version' => $this->at($first, 'article', 'version')]);
 
         self::assertResponseStatusCodeSame(409);
+        self::assertSame($before, $this->auditCount());
         $current = $this->ok(ActorRole::Owner, 'GET', '/articles/' . $id);
         self::assertSame($article['content'], $current['content']);
+        // La révision en attente reste R2, celle que Jean n'a pas encore vue.
+        self::assertSame('Changé ensuite', $this->at($current, 'pendingRevision', 'content', 'title'));
+    }
+
+    public function testSlugOfAnotherArticlesPendingRevisionGets422(): void
+    {
+        $other = $this->publishedArticle(['title' => 'Autre', 'slug' => 'autre']);
+        $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $this->id($other), ['version' => $other['version'], 'changes' => ['slug' => 'slug-propose']]);
+        $article = $this->create(['title' => 'Brouillon']);
+
+        $this->call(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => 1, 'changes' => ['slug' => 'slug-propose']]);
+
+        $this->assertViolations([['field' => 'slug', 'message' => 'Ce slug est déjà utilisé.']]);
     }
 
     public function testApprovingWithoutPendingRevisionGets422(): void
