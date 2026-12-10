@@ -4,6 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { publicApi } from "@/lib/api/client";
 import AvailabilityPage from "./page";
 
+vi.mock("@/features/auth/requireSession", () => ({
+  requireSession: vi.fn(async () => ({
+    token: "t",
+    role: "owner",
+    email: "j@x.test",
+  })),
+}));
 vi.mock("@/lib/api/client", () => ({ publicApi: { GET: vi.fn() } }));
 vi.mock("@/features/availability/AvailabilityForm", () => ({
   AvailabilityForm: ({ initial }: { initial: { status: string } }) => (

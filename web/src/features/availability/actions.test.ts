@@ -9,6 +9,23 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT ${url}`);
   }),
 }));
+// La session suit le cookie du test, sans appel a /api/admin/me : `fetchMock`
+// ne voit que l'appel de l'action. `requireSession` reste le vrai.
+vi.mock("@/features/auth/session", async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import("@/features/auth/session")>();
+  return {
+    ...original,
+    getSession: vi.fn(async () => {
+      const token = (await cookies()).get("jm_session")?.value;
+      return token
+        ? { token, role: "owner", email: "jean@example.test" }
+        : null;
+    }),
+  };
+});
+
+const LOGIN_WITH_NEXT = `/admin/login?next=${encodeURIComponent("/admin/disponibilite")}`;
 
 const prev = { ok: false, errors: {} };
 
@@ -138,15 +155,16 @@ describe("saveAvailability", () => {
       name: "jm_session",
       path: "/admin",
     });
-    expect(redirect).toHaveBeenCalledWith("/admin/login");
+    expect(redirect).toHaveBeenCalledWith(LOGIN_WITH_NEXT);
   });
 
-  it("redirects to the login when there is no cookie", async () => {
+  it("redirects to the login when there is no session (requireSession)", async () => {
     jar.get.mockReturnValue(undefined);
 
     await expect(
       saveAvailability(prev, form({ status: "available" })),
     ).rejects.toThrow("NEXT_REDIRECT /admin/login");
+    expect(redirect).toHaveBeenCalledWith(LOGIN_WITH_NEXT);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

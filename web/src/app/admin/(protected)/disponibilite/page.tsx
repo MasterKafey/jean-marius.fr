@@ -1,3 +1,4 @@
+import { requireSession } from "@/features/auth/requireSession";
 import { AvailabilityForm } from "@/features/availability/AvailabilityForm";
 import { tomorrowInParis } from "@/features/availability/tomorrowInParis";
 import { publicApi } from "@/lib/api/client";
@@ -28,6 +29,7 @@ async function currentAvailability() {
 }
 
 export default async function AvailabilityPage() {
+  await requireSession("/admin/disponibilite");
   const current = await currentAvailability();
 
   // Sans lecture fiable, ne pas proposer un formulaire pre-rempli a

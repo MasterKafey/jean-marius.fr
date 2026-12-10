@@ -1,7 +1,7 @@
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { logout } from "@/features/auth/actions";
-import { getSession, LOGIN_PATH } from "@/features/auth/session";
+import { requireSession } from "@/features/auth/requireSession";
+import { AdminNav } from "./AdminNav";
 import styles from "./layout.module.css";
 
 const ROLE_LABELS = { owner: "Jean", agent: "Agent" } as const;
@@ -9,10 +9,9 @@ const ROLE_LABELS = { owner: "Jean", agent: "Agent" } as const;
 export default async function ProtectedLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
-  const session = await getSession();
-  if (session === null) {
-    redirect(LOGIN_PATH);
-  }
+  // Le layout ne connait pas son URL : `requireSession` prend le chemin
+  // transmis par `proxy.ts`. Chaque page et chaque action verifient aussi.
+  const session = await requireSession();
 
   return (
     <>
@@ -26,6 +25,7 @@ export default async function ProtectedLayout({
             Se déconnecter
           </button>
         </form>
+        <AdminNav role={session.role} />
       </header>
       <main className={styles.main}>{children}</main>
     </>
