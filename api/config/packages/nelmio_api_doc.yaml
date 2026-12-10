@@ -1,30 +1,36 @@
 # Contrat OpenAPI : généré en ligne de commande (composer openapi:dump), jamais servi.
+# Le bundle (require-dev) n'existe qu'en dev et test : la configuration est donc limitée à ces
+# environnements, sinon le noyau prod ne démarre pas (voir composer qa:prod-boot).
 # Aucune route de documentation (Swagger UI, /api/doc) n'est importée : voir config/routes.
-nelmio_api_doc:
-    documentation:
-        openapi: '3.1.0'
-        info:
-            title: 'jean-marius.fr API'
-            version: '1.0.0'
-            description: 'API du site jean-marius.fr : disponibilité publique et administration.'
-        components:
-            securitySchemes:
-                bearer:
-                    type: http
-                    scheme: bearer
-                    description: 'Jeton obtenu via POST /api/auth/login.'
-    # Noms des schémas du contrat (les classes *Schema ne servent qu'à les décrire).
-    models:
-        names:
-            - { alias: AvailabilityView, type: App\Availability\Infrastructure\Http\Schema\AvailabilityViewSchema }
-            - { alias: ChangeAvailabilityRequest, type: App\Availability\Infrastructure\Http\Schema\ChangeAvailabilityRequestSchema }
-            - { alias: CurrentUser, type: App\Identity\Infrastructure\Http\Schema\CurrentUserSchema }
-            - { alias: LoginRequest, type: App\Identity\Infrastructure\Http\Schema\LoginRequestSchema }
-            - { alias: LoginResponse, type: App\Identity\Infrastructure\Http\Schema\LoginResponseSchema }
-            - { alias: Error, type: App\Shared\Infrastructure\Http\Schema\ErrorSchema }
-            - { alias: Violation, type: App\Shared\Infrastructure\Http\Schema\ViolationSchema }
-            - { alias: Violations, type: App\Shared\Infrastructure\Http\Schema\ViolationsSchema }
-    areas:
-        default:
-            path_patterns:
-                - ^/api
+when@dev:
+    nelmio_api_doc: &contract
+        documentation:
+            openapi: '3.1.0'
+            info:
+                title: 'jean-marius.fr API'
+                version: '1.0.0'
+                description: 'API du site jean-marius.fr : disponibilité publique et administration.'
+            components:
+                securitySchemes:
+                    bearer:
+                        type: http
+                        scheme: bearer
+                        description: 'Jeton obtenu via POST /api/auth/login.'
+        # Noms des schémas du contrat (les classes *Schema ne servent qu'à les décrire).
+        models:
+            names:
+                - { alias: AvailabilityView, type: App\Availability\Infrastructure\Http\Schema\AvailabilityViewSchema }
+                - { alias: ChangeAvailabilityRequest, type: App\Availability\Infrastructure\Http\Schema\ChangeAvailabilityRequestSchema }
+                - { alias: CurrentUser, type: App\Identity\Infrastructure\Http\Schema\CurrentUserSchema }
+                - { alias: LoginRequest, type: App\Identity\Infrastructure\Http\Schema\LoginRequestSchema }
+                - { alias: LoginResponse, type: App\Identity\Infrastructure\Http\Schema\LoginResponseSchema }
+                - { alias: Error, type: App\Shared\Infrastructure\Http\Schema\ErrorSchema }
+                - { alias: Violation, type: App\Shared\Infrastructure\Http\Schema\ViolationSchema }
+                - { alias: Violations, type: App\Shared\Infrastructure\Http\Schema\ViolationsSchema }
+        areas:
+            default:
+                path_patterns:
+                    - ^/api
+
+when@test:
+    nelmio_api_doc: *contract

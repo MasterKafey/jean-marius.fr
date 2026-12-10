@@ -21,7 +21,8 @@ if (0 !== $exitCode) {
     exit(1);
 }
 
-$spec = json_decode(implode("\n", $output), true, 512, \JSON_THROW_ON_ERROR);
+// Objets (pas de tableaux associatifs) : un "{}" vide reste "{}" apres re-encodage.
+$spec = json_decode(implode("\n", $output), false, 512, \JSON_THROW_ON_ERROR);
 file_put_contents(
     $target,
     json_encode($spec, \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES | \JSON_THROW_ON_ERROR) . "\n",

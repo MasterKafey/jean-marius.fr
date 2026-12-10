@@ -10,7 +10,6 @@
         "doctrine/doctrine-bundle": "^3.4",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.8",
-        "nelmio/api-doc-bundle": "^5.14",
         "phpdocumentor/reflection-docblock": "^6.0",
         "phpstan/phpdoc-parser": "^2.6",
         "symfony/clock": "7.4.*",
@@ -73,6 +72,7 @@
         ],
         "openapi:dump": "@php bin/dump-openapi.php",
         "qa:openapi": "@php bin/check-openapi.php",
+        "qa:prod-boot": "@php bin/check-prod-boot.php",
         "qa:phpstan": [
             "@php bin/console cache:warmup --env=dev --quiet",
             "phpstan analyse --memory-limit=1G --no-progress"
@@ -105,7 +105,8 @@
             "@qa:infection",
             "@qa:audit",
             "@qa:doctrine",
-            "@qa:openapi"
+            "@qa:openapi",
+            "@qa:prod-boot"
         ]
     },
     "conflict": {
@@ -123,6 +124,7 @@
         "deptrac/deptrac": "^4.7",
         "friendsofphp/php-cs-fixer": "^3.95",
         "infection/infection": "^0.35.15",
+        "nelmio/api-doc-bundle": "^5.14",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-doctrine": "^2.1",
         "phpstan/phpstan-phpunit": "^2.1",
