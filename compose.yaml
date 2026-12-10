@@ -31,8 +31,22 @@ services:
       db:
         condition: service_healthy
 
-  # Le service "web" (Next.js, port 3000) est ajoute a la Task 8.
+  web:
+    build:
+      context: ./web
+      target: dev
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./web:/app
+      - web_node_modules:/app/node_modules
+    depends_on:
+      - api
 
 volumes:
   db_data:
   api_vendor:
+  web_node_modules:
