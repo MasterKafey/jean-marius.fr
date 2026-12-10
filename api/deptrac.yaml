@@ -1,29 +1,130 @@
+# Frontières DDD : une couche par module et par niveau (<Module>.<Niveau>).
+#
+# Niveaux : Domain -> rien ; Application -> Domain ; Infrastructure ->
+# Application, Domain, Vendor.
+# Modules : un module ne dépend que de lui-même et de Shared. Exception
+# unique : l'Infrastructure d'un module peut dépendre de l'Application d'un
+# autre module (pour implémenter ou consommer ses ports).
+# Ajouter un module = ajouter ses 3 couches et ses 3 règles, et son
+# <Module>.Application dans la liste de chaque Infrastructure.
 deptrac:
   cache_file: var/cache/.deptrac.cache
   paths:
     - ./src
   layers:
-    - name: Domain
-      collectors:
-        - type: directory
-          value: src/.*/Domain/.*
-    - name: Application
-      collectors:
-        - type: directory
-          value: src/.*/Application/.*
-    - name: Infrastructure
-      collectors:
-        - type: directory
-          value: src/.*/Infrastructure/.*
-    - name: Vendor
-      collectors:
-        - type: classLike
-          value: ^(Symfony|Doctrine)\\
+    - { name: Shared.Domain, collectors: [{ type: directory, value: 'src/Shared/Domain/.*' }] }
+    - { name: Shared.Application, collectors: [{ type: directory, value: 'src/Shared/Application/.*' }] }
+    - { name: Shared.Infrastructure, collectors: [{ type: directory, value: 'src/Shared/Infrastructure/.*' }] }
+    - { name: Availability.Domain, collectors: [{ type: directory, value: 'src/Availability/Domain/.*' }] }
+    - { name: Availability.Application, collectors: [{ type: directory, value: 'src/Availability/Application/.*' }] }
+    - { name: Availability.Infrastructure, collectors: [{ type: directory, value: 'src/Availability/Infrastructure/.*' }] }
+    - { name: Identity.Domain, collectors: [{ type: directory, value: 'src/Identity/Domain/.*' }] }
+    - { name: Identity.Application, collectors: [{ type: directory, value: 'src/Identity/Application/.*' }] }
+    - { name: Identity.Infrastructure, collectors: [{ type: directory, value: 'src/Identity/Infrastructure/.*' }] }
+    - { name: AuditLog.Domain, collectors: [{ type: directory, value: 'src/AuditLog/Domain/.*' }] }
+    - { name: AuditLog.Application, collectors: [{ type: directory, value: 'src/AuditLog/Application/.*' }] }
+    - { name: AuditLog.Infrastructure, collectors: [{ type: directory, value: 'src/AuditLog/Infrastructure/.*' }] }
+    - { name: Blog.Domain, collectors: [{ type: directory, value: 'src/Blog/Domain/.*' }] }
+    - { name: Blog.Application, collectors: [{ type: directory, value: 'src/Blog/Application/.*' }] }
+    - { name: Blog.Infrastructure, collectors: [{ type: directory, value: 'src/Blog/Infrastructure/.*' }] }
+    - { name: Settings.Domain, collectors: [{ type: directory, value: 'src/Settings/Domain/.*' }] }
+    - { name: Settings.Application, collectors: [{ type: directory, value: 'src/Settings/Application/.*' }] }
+    - { name: Settings.Infrastructure, collectors: [{ type: directory, value: 'src/Settings/Infrastructure/.*' }] }
+    - { name: Media.Domain, collectors: [{ type: directory, value: 'src/Media/Domain/.*' }] }
+    - { name: Media.Application, collectors: [{ type: directory, value: 'src/Media/Application/.*' }] }
+    - { name: Media.Infrastructure, collectors: [{ type: directory, value: 'src/Media/Infrastructure/.*' }] }
+    - { name: Vendor, collectors: [{ type: classLike, value: '^(Symfony|Doctrine)\\' }] }
   ruleset:
-    Domain: []
-    Application:
-      - Domain
-    Infrastructure:
-      - Application
-      - Domain
+    Shared.Domain: []
+    Shared.Application: [Shared.Domain]
+    Shared.Infrastructure: [Shared.Application, Shared.Domain, Vendor]
+
+    Availability.Domain: [Shared.Domain]
+    Availability.Application: [Availability.Domain, Shared.Application, Shared.Domain]
+    Availability.Infrastructure:
+      - Availability.Application
+      - Availability.Domain
+      - Shared.Application
+      - Shared.Domain
+      - Shared.Infrastructure
       - Vendor
+      - Identity.Application
+      - AuditLog.Application
+      - Blog.Application
+      - Settings.Application
+      - Media.Application
+
+    Identity.Domain: [Shared.Domain]
+    Identity.Application: [Identity.Domain, Shared.Application, Shared.Domain]
+    Identity.Infrastructure:
+      - Identity.Application
+      - Identity.Domain
+      - Shared.Application
+      - Shared.Domain
+      - Shared.Infrastructure
+      - Vendor
+      - Availability.Application
+      - AuditLog.Application
+      - Blog.Application
+      - Settings.Application
+      - Media.Application
+
+    AuditLog.Domain: [Shared.Domain]
+    AuditLog.Application: [AuditLog.Domain, Shared.Application, Shared.Domain]
+    AuditLog.Infrastructure:
+      - AuditLog.Application
+      - AuditLog.Domain
+      - Shared.Application
+      - Shared.Domain
+      - Shared.Infrastructure
+      - Vendor
+      - Availability.Application
+      - Identity.Application
+      - Blog.Application
+      - Settings.Application
+      - Media.Application
+
+    Blog.Domain: [Shared.Domain]
+    Blog.Application: [Blog.Domain, Shared.Application, Shared.Domain]
+    Blog.Infrastructure:
+      - Blog.Application
+      - Blog.Domain
+      - Shared.Application
+      - Shared.Domain
+      - Shared.Infrastructure
+      - Vendor
+      - Availability.Application
+      - Identity.Application
+      - AuditLog.Application
+      - Settings.Application
+      - Media.Application
+
+    Settings.Domain: [Shared.Domain]
+    Settings.Application: [Settings.Domain, Shared.Application, Shared.Domain]
+    Settings.Infrastructure:
+      - Settings.Application
+      - Settings.Domain
+      - Shared.Application
+      - Shared.Domain
+      - Shared.Infrastructure
+      - Vendor
+      - Availability.Application
+      - Identity.Application
+      - AuditLog.Application
+      - Blog.Application
+      - Media.Application
+
+    Media.Domain: [Shared.Domain]
+    Media.Application: [Media.Domain, Shared.Application, Shared.Domain]
+    Media.Infrastructure:
+      - Media.Application
+      - Media.Domain
+      - Shared.Application
+      - Shared.Domain
+      - Shared.Infrastructure
+      - Vendor
+      - Availability.Application
+      - Identity.Application
+      - AuditLog.Application
+      - Blog.Application
+      - Settings.Application

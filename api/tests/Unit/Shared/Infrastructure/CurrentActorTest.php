@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Identity\Infrastructure;
+namespace App\Tests\Unit\Shared\Infrastructure;
 
-use App\Identity\Infrastructure\Security\CurrentActor;
 use App\Identity\Infrastructure\Security\SecurityUser;
 use App\Shared\Domain\ActorRole;
+use App\Shared\Infrastructure\Security\CurrentActor;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\ServiceLocator;

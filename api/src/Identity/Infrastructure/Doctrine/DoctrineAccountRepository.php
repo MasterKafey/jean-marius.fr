@@ -13,9 +13,6 @@ use Symfony\Component\Uid\Uuid;
 
 final readonly class DoctrineAccountRepository implements AccountRepository
 {
-    /** Nom défini dans mapping/Account.orm.xml et la migration. */
-    private const string EMAIL_UNIQUE_CONSTRAINT = 'uniq_accounts_email';
-
     public function __construct(private EntityManagerInterface $entityManager) {}
 
     #[\Override]
@@ -45,11 +42,10 @@ final readonly class DoctrineAccountRepository implements AccountRepository
         $this->entityManager->persist($account);
         try {
             $this->entityManager->flush();
-        } catch (UniqueConstraintViolationException $e) {
-            if (!str_contains($e->getMessage(), self::EMAIL_UNIQUE_CONSTRAINT)) {
-                throw $e;
-            }
-
+        } catch (UniqueConstraintViolationException) {
+            // DBAL traduit le SQLSTATE 23505 en UniqueConstraintViolationException.
+            // Le seul index unique en jeu à l'insertion est l'e-mail : l'identifiant
+            // est un UUIDv7 généré par le domaine.
             throw IdentityError::emailAlreadyUsed($account->email());
         }
     }

@@ -10,7 +10,12 @@ import {
 import { adminApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
-type Field = "status" | "availableFrom" | "message";
+const FIELDS = ["status", "availableFrom", "message"] as const;
+type Field = (typeof FIELDS)[number];
+
+function isField(value: string): value is Field {
+  return (FIELDS as readonly string[]).includes(value);
+}
 
 export type FormState = {
   ok: boolean;
@@ -70,7 +75,11 @@ export async function saveAvailability(
       [];
     const errors: FormState["errors"] = {};
     for (const violation of violations) {
-      errors[violation.field] ??= violation.message;
+      // `field` est une chaine libre dans le contrat : on ne garde que les
+      // champs du formulaire.
+      if (isField(violation.field)) {
+        errors[violation.field] ??= violation.message;
+      }
     }
     return { ok: false, errors };
   }

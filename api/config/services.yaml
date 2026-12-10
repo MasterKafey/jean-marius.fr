@@ -21,6 +21,8 @@ services:
 
     # Écouteurs d'événements : classes d'Application sans import Symfony, donc
     # branchées sur le bus par étiquette ici plutôt que par #[AsMessageHandler].
-    App\AuditLog\Application\RecordAvailabilityChange:
+    # Un seul écouteur d'audit pour tous les événements : Messenger route par
+    # interface (HandlersLocator::listTypes inclut les interfaces du message).
+    App\AuditLog\Application\RecordAuditEntry:
         tags:
-            - { name: messenger.message_handler, bus: event.bus, handles: App\Availability\Domain\AvailabilityChanged }
+            - { name: messenger.message_handler, bus: event.bus, handles: App\Shared\Domain\AuditableEvent }

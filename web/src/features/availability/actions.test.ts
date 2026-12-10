@@ -177,6 +177,24 @@ describe("saveAvailability", () => {
     expect(JSON.stringify(error.mock.calls)).not.toContain("tok");
   });
 
+  it("ignores violations on fields the form does not have", async () => {
+    fetchMock.mockResolvedValue(
+      json(422, {
+        violations: [
+          { field: "title", message: "Le titre est obligatoire." },
+          { field: "message", message: "140 caractères maximum." },
+        ],
+      }),
+    );
+
+    await expect(
+      saveAvailability(prev, form({ status: "on_mission", message: "x" })),
+    ).resolves.toEqual({
+      ok: false,
+      errors: { message: "140 caractères maximum." },
+    });
+  });
+
   it("lets the API reject an unknown status", async () => {
     fetchMock.mockResolvedValue(
       json(422, {

@@ -59,7 +59,12 @@ final class TokenAccessTest extends WebTestCase
     {
         $accountId = $this->createAccount(ActorRole::Owner);
         $issued = $this->sessionToken();
-        self::getContainer()->get(Connection::class)->delete('accounts', ['id' => $accountId]);
+        $connection = self::getContainer()->get(Connection::class);
+        // La clé étrangère interdit désormais ce cas ; on la lève le temps du
+        // test (DDL transactionnel de PostgreSQL : annulé avec la transaction du test)
+        // pour garder la défense du TokenHandler couverte.
+        $connection->executeStatement('ALTER TABLE api_tokens DROP CONSTRAINT fk_api_tokens_account_id');
+        $connection->delete('accounts', ['id' => $accountId]);
         // Le compte ne doit pas rester servi par la carte d'identité de l'ORM.
         self::getContainer()->get(EntityManagerInterface::class)->clear();
 

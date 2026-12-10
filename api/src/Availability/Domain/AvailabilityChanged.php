@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Availability\Domain;
 
 use App\Shared\Domain\Actor;
-use App\Shared\Domain\DomainEvent;
+use App\Shared\Domain\AuditableEvent;
 
-final readonly class AvailabilityChanged implements DomainEvent
+final readonly class AvailabilityChanged implements AuditableEvent
 {
     public function __construct(
         public Actor $actor,
@@ -17,8 +17,43 @@ final readonly class AvailabilityChanged implements DomainEvent
         private \DateTimeImmutable $occurredAt,
     ) {}
 
+    #[\Override]
     public function occurredAt(): \DateTimeImmutable
     {
         return $this->occurredAt;
+    }
+
+    #[\Override]
+    public function actor(): Actor
+    {
+        return $this->actor;
+    }
+
+    #[\Override]
+    public function auditAction(): string
+    {
+        return 'availability.changed';
+    }
+
+    #[\Override]
+    public function auditSubjectType(): string
+    {
+        return 'availability';
+    }
+
+    #[\Override]
+    public function auditSubjectId(): string
+    {
+        return 'site';
+    }
+
+    #[\Override]
+    public function auditPayload(): array
+    {
+        return [
+            'status' => $this->status->value,
+            'availableFrom' => $this->availableFrom?->format('Y-m-d'),
+            'message' => $this->message,
+        ];
     }
 }
