@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal :** poser le monorepo (API Symfony DDD, front Next.js, Docker, CI GitLab avec toutes les quality gates) et livrer de bout en bout la fonctionnalité **disponibilité** : modifiable dans `/admin` par Jean ou par l'agent, affichée sur le site public.
+**Goal :** poser le monorepo (API Symfony DDD, front Next.js, Docker, CI GitHub Actions avec toutes les quality gates) et livrer de bout en bout la fonctionnalité **disponibilité** : modifiable dans `/admin` par Jean ou par l'agent, affichée sur le site public.
 
 **Architecture :** monorepo avec `api/` (Symfony 7.4, API REST JSON, modules DDD `Availability`, `Identity`, `AuditLog`, `Shared`, chacun découpé en `Domain` / `Application` / `Infrastructure`) et `web/` (Next.js App Router). Le front n'appelle l'API que côté serveur (Server Components et Server Actions). L'authentification se fait par jetons opaques émis par l'API : une session de 12 h pour le login humain ou agent dans l'admin, et des jetons personnels révocables pour l'agent qui passe par l'API. Le contrat d'API est un fichier OpenAPI généré par le back, dont le front tire son client typé.
 
-**Tech Stack :** PHP 8.4, Symfony 7.4 LTS, Doctrine ORM 3, PostgreSQL 17, symfony/messenger, symfony/clock, nelmio/api-doc-bundle ; PHPStan (max + strict-rules), Deptrac, Rector, PHP-CS-Fixer, PHPUnit + paratest, Infection ; Node 24, pnpm, Next.js 16, React 19, TypeScript strict, openapi-typescript + openapi-fetch, Vitest + Testing Library, Playwright, Lighthouse CI ; Docker Compose ; GitLab CI ; commitlint, gitleaks, Trivy.
+**Tech Stack :** PHP 8.4, Symfony 7.4 LTS, Doctrine ORM 3, PostgreSQL 17, symfony/messenger, symfony/clock, nelmio/api-doc-bundle ; PHPStan (max + strict-rules), Deptrac, Rector, PHP-CS-Fixer, PHPUnit + paratest, Infection ; Node 24, pnpm, Next.js 16, React 19, TypeScript strict, openapi-typescript + openapi-fetch, Vitest + Testing Library, Playwright, Lighthouse CI ; Docker Compose ; GitHub Actions (dépôt public) ; commitlint, gitleaks, Trivy.
 
 **Spec :** `docs/superpowers/specs/2026-12-10-refonte-jean-marius-fr-design.md`
 
@@ -33,6 +33,7 @@
 - Gates bloquantes, seuils de départ (ils ne peuvent que monter) : couverture de lignes ≥ **90 %** sur `*/Domain` et `*/Application` ; MSI Infection ≥ **85 %** sur `*/Domain` ; Lighthouse performance ≥ **0.90**, accessibilité ≥ **0.95**, bonnes pratiques ≥ **0.95**, SEO ≥ **0.95**.
 - Commits : Conventional Commits (`feat:`, `fix:`, `chore:`, `test:`, `docs:`, `ci:`), terminés par la ligne `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Aucun tarif n'apparaît sur le site (spec §3).
+- **Mobile first et responsive** (public et admin) : styles de base pour 360 px, puis media queries `min-width` uniquement (`40rem`, `64rem`) ; aucun défilement horizontal de 360 px à 1440 px ; zones tactiles ≥ 44 × 44 px ; `<meta name="viewport" content="width=device-width, initial-scale=1">`. Les e2e tournent sur deux projets Playwright : `mobile` (Pixel 7) et `desktop` (Desktop Chrome, 1280 × 800). Lighthouse en preset mobile (le preset par défaut).
 
 ## Review Focus
 
@@ -301,7 +302,7 @@
 **Files :**
 - Create : `compose.e2e.yaml` (surcharge : base jetable, `APP_ENV=test`, build de production du front)
 - Create : `api/src/Identity/Infrastructure/Console/SeedE2eCommand.php` (`app:e2e:seed`, active seulement en `APP_ENV=test` : crée `owner@e2e.test` et `agent@e2e.test`, mot de passe `e2e-password`)
-- Create : `web/e2e/availability.spec.ts`, `web/e2e/auth.spec.ts`
+- Create : `web/e2e/availability.spec.ts`, `web/e2e/auth.spec.ts`, `web/e2e/layout.spec.ts`
 - Modify : `web/lighthouserc.json`
 
 **Interfaces :**
@@ -310,32 +311,39 @@
 
 - [ ] **Step 1 : écrire les specs Playwright** :
   - `auth.spec.ts` › `redirects to login when not authenticated` (`/admin/disponibilite` → `/admin/login?next=…`) ; `wrong password shows error` (texte « Identifiants invalides. ») ; `logout returns to login`.
+  - Les deux projets `mobile` et `desktop` exécutent toutes les specs. `layout.spec.ts` › `no horizontal scroll` : sur `/`, `/admin/login` et `/admin/disponibilite`, `document.documentElement.scrollWidth <= window.innerWidth`.
   - `availability.spec.ts` › `owner sets on mission and public site shows it` (sélection par libellés accessibles : `getByLabel('En mission')`, `getByRole('button', {name: 'Enregistrer'})`, puis `/` contient `En mission`) ; `agent can change availability` ; `past date shows validation error`.
 - [ ] **Step 2 : lancer** la stack e2e puis `pnpm e2e`. Corriger jusqu'au PASS (les specs décrivent un comportement déjà livré : un échec signale un vrai défaut, pas un test à affaiblir).
 - [ ] **Step 3 : configurer `lighthouserc.json`** (assertions : `categories:performance ≥ 0.9`, `accessibility ≥ 0.95`, `best-practices ≥ 0.95`, `seo ≥ 0.95`) et lancer `pnpm lhci`. Attendu : PASS (ajouter `<title>`, `<meta name="description">`, `lang="fr"` si besoin).
 - [ ] **Step 4 : commit** `test: e2e playwright et seuils lighthouse`.
 
-### Task 12 : Pipeline GitLab CI avec toutes les gates
+### Task 12 : Pipeline GitHub Actions avec toutes les gates
 
 **Files :**
-- Create : `.gitlab-ci.yml`, `commitlint.config.mjs`, `.gitleaks.toml`
-- Modify : `README.md` (section « Quality gates » : liste des gates, commandes locales)
+- Create : `.github/workflows/ci.yml`, `commitlint.config.mjs`, `.gitleaks.toml`, `.github/dependabot.yml` (composer, npm, github-actions, docker ; hebdomadaire)
+- Modify : `README.md` (sections « Quality gates » et « Piloter le site avec un agent »)
 
 **Interfaces :**
 - Consumes : scripts `composer qa:*` (Tasks 2, 7), `pnpm qa`, `pnpm e2e`, `pnpm lhci` (Tasks 8, 11).
-- Produces : pipeline sur chaque merge request et sur `main`, toutes les gates **bloquantes** (`allow_failure: false`) :
-  - stage `lint` : `api:phpstan`, `api:deptrac`, `api:rector` (dry-run), `api:cs`, `api:doctrine-validate`, `web:lint`, `web:typecheck`, `web:format`, `commitlint` (commits de la MR), `contract` (`composer qa:openapi` puis `pnpm qa:api`)
-  - stage `test` : `api:tests` (paratest + couverture ≥ 90 %, service `postgres:17`, rapport JUnit et Cobertura), `api:infection` (MSI ≥ 85 %), `web:test`
-  - stage `security` : `api:composer-audit`, `web:npm-audit` (`pnpm audit --audit-level high`), `gitleaks`, `trivy` (images `api` et `web` construites en `prod`, échec sur les vulnérabilités `HIGH,CRITICAL` corrigeables)
-  - stage `e2e` : `e2e:playwright` et `e2e:lighthouse` (Docker-in-Docker sur la stack `compose.e2e.yaml`, artefacts : rapport Playwright et traces en cas d'échec)
-  - Le stage `deploy` arrive au plan 6.
-  - Caches : `api/vendor` (clé `composer.lock`), `~/.local/share/pnpm/store` (clé `pnpm-lock.yaml`).
+- Produces : workflow `CI` déclenché sur `pull_request` et `push` vers `main`, `permissions: contents: read` par défaut. Chaque job est une gate ; les noms de jobs ci-dessous sont **exactement** ceux à déclarer comme *required status checks* dans la protection de branche de `main` :
+  - `api-static` : phpstan, deptrac, rector (dry-run), cs, doctrine-validate
+  - `api-tests` : paratest + couverture ≥ 90 % (service `postgres:17`), rapport JUnit publié en artefact
+  - `api-infection` : MSI ≥ 85 %
+  - `web-static` : lint, typecheck, format:check
+  - `web-tests` : vitest
+  - `contract` : `composer qa:openapi` puis `pnpm qa:api`
+  - `commitlint` : commits de la PR (`--from base.sha --to head.sha`)
+  - `security` : `composer audit`, `pnpm audit --audit-level high`, gitleaks (`gitleaks/gitleaks-action`, historique complet `fetch-depth: 0`)
+  - `images` : build des images `api` et `web` en cible `prod`, scan Trivy (`aquasecurity/trivy-action`, `severity: HIGH,CRITICAL`, `ignore-unfixed: true`, `exit-code: 1`)
+  - `e2e` : stack `compose.e2e.yaml` sur le runner `ubuntu-latest` (Docker natif), Playwright puis Lighthouse CI ; rapport Playwright et traces en artefacts en cas d'échec
+  - Le job `deploy` arrive au plan 6.
+  - Versions : `shivammathur/setup-php` (PHP 8.4, extensions `pdo_pgsql, intl`, coverage `pcov`), `actions/setup-node` (Node 24) + `pnpm/action-setup` (pnpm 10). Caches : dossier cache de composer (clé `composer.lock`), store pnpm (clé `pnpm-lock.yaml`). Les actions tierces sont **épinglées par SHA de commit**, avec la version en commentaire.
+  - Dépôt public : le workflow n'utilise aucun secret à ce stade ; les PR venant de forks tournent sans secrets.
 
-- [ ] **Step 1 : écrire `.gitlab-ci.yml`**, `commitlint.config.mjs` (`@commitlint/config-conventional`) et `.gitleaks.toml` (règles par défaut + allowlist des fixtures e2e). Dans le README, ajouter aussi une section « Piloter le site avec un agent » : créer le compte agent (`app:account:create <email> agent`), émettre et révoquer un jeton personnel (`app:token:issue` / `app:token:revoke`), et utiliser un **profil Chrome dédié** connecté avec le compte agent, jamais celui de Jean.
-- [ ] **Step 2 : valider la syntaxe** avec l'API de lint de GitLab (`glab ci lint`, ou l'éditeur de pipeline). Attendu : valide.
-- [ ] **Step 3 : prouver que deux gates mordent** sur une branche jetable : un `use Doctrine\…` dans un fichier `Domain` fait échouer `api:deptrac` ; un message de commit `wip` fait échouer `commitlint`. Supprimer la branche.
-- [ ] **Step 4 : pousser sur le GitLab de Jean** (dépôt à créer par Jean ou avec son accord, remote à confirmer) et obtenir un pipeline entièrement vert sur `main`. Si le runner ne permet pas Docker-in-Docker, le signaler à Jean au lieu de désactiver le stage `e2e`.
-- [ ] **Step 5 : commit** `ci: pipeline gitlab avec quality gates bloquantes`.
+- [ ] **Step 1 : écrire `.github/workflows/ci.yml`**, `commitlint.config.mjs` (`@commitlint/config-conventional`), `.gitleaks.toml` (règles par défaut + allowlist des fixtures e2e) et `.github/dependabot.yml`. README : liste des gates avec la commande locale équivalente de chacune ; section « Piloter le site avec un agent » : créer le compte agent (`app:account:create <email> agent`), émettre et révoquer un jeton personnel (`app:token:issue` / `app:token:revoke`), et utiliser un **profil Chrome dédié** connecté avec le compte agent, jamais celui de Jean.
+- [ ] **Step 2 : valider le workflow localement** avec `actionlint` (via `docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest`). Attendu : aucune erreur.
+- [ ] **Step 3 : commit** `ci: workflow github actions avec quality gates bloquantes`.
+- [ ] **Step 4 : publication — ne PAS faire sans accord explicite de Jean.** Créer le dépôt GitHub public, pousser, et activer la protection de `main` avec les checks requis listés ci-dessus. C'est une publication : le contrôleur demande à Jean le nom du dépôt et son feu vert avant toute commande `gh repo create` ou `git push`. Ensuite, prouver que deux gates mordent sur une PR jetable (un `use Doctrine\…` dans un fichier `Domain` fait échouer `api-static` ; un commit `wip` fait échouer `commitlint`), puis fermer la PR et supprimer la branche.
 
 ---
 

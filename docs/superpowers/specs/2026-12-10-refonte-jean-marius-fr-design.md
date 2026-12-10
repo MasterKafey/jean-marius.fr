@@ -64,9 +64,10 @@ Le site est lui-même une preuve du positionnement : un code propre (TDD, DDD), 
 ## 5. Architecture (décidée)
 
 - **Back :** Symfony (version stable courante), API REST JSON, PostgreSQL. Conception DDD (domaine, application, infrastructure) développée en TDD. Le domaine porte les règles, par exemple « un article publié a un titre, un slug unique, une description de référencement ».
+- **Mobile first et responsive (décision de Jean)** : CSS écrit d'abord pour mobile (à partir de 360 px de large), puis enrichi par des media queries `min-width` ; aucun défilement horizontal ; zones tactiles d'au moins 44 × 44 px. Cela vaut pour le site public **et** pour l'admin, afin que Jean puisse valider une révision ou changer sa disponibilité depuis son téléphone. Lighthouse est mesuré en émulation mobile.
 - **Front :** Next.js (App Router), rendu côté serveur ou génération statique avec revalidation pour les pages publiques ; `/admin` protégé.
 - **Hébergement :** un VPS unique avec Docker Compose et Traefik (TLS Let's Encrypt) : PostgreSQL, API et Next.js. Déploiement par la CI. Le fournisseur reste à choisir par le builder (Hetzner ou OVH) ; voir §9.
-- **CI/CD :** voir §8.1. Plateforme : **GitLab CI** sur l'instance GitLab de Jean, puisqu'il l'utilise déjà (**choix de Claude**, GitHub Actions possible si Jean préfère).
+- **Dépôt et CI/CD :** **dépôt GitHub public** pour que les prospects puissent lire le code source (décision de Jean). CI/CD sur **GitHub Actions** (voir §8.1). Comme le dépôt est public, aucun secret ne doit y figurer : les secrets passent par GitHub Secrets, et une détection de secrets est une gate bloquante.
 
 ## 6. Fonctionnalités
 
@@ -121,7 +122,7 @@ Les messages sont enregistrés en base et une notification part par e-mail vers 
 - Dépôt git public ou montrable : README clair, décisions d'architecture notées.
 
 ### 8.1 CI/CD et quality gates (demande de Jean : « plus de quality gates »)
-Toutes les gates sont **bloquantes** sur chaque merge request. Aucune merge sur la branche principale sans pipeline vert. Ce sont les mêmes garde-fous que ceux que Jean vend (voir le dossier de prospection), et la page Offre peut renvoyer vers ce pipeline.
+Toutes les gates sont **bloquantes** sur chaque pull request (checks requis par la protection de branche). Aucune fusion sur la branche principale sans pipeline vert. Ce sont les mêmes garde-fous que ceux que Jean vend (voir le dossier de prospection), et la page Offre peut renvoyer vers ce pipeline.
 
 **Back (Symfony)**
 - PHPStan au niveau max avec strict-rules (et phpstan-symfony et phpstan-doctrine).
