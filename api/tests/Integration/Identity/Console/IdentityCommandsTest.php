@@ -130,7 +130,7 @@ final class IdentityCommandsTest extends KernelTestCase
 
     public function testIssueTokenPrintsThePlainTokenExactlyOnce(): void
     {
-        $this->createAccount();
+        $this->createAccount(ActorRole::Agent);
         $tester = $this->tester('app:token:issue');
 
         $tester->execute(['email' => $this->email, 'name' => 'ci']);
@@ -146,6 +146,18 @@ final class IdentityCommandsTest extends KernelTestCase
         self::assertStringContainsString($token->id(), $display);
     }
 
+    public function testIssueTokenRefusesTheOwnerAccount(): void
+    {
+        $this->createAccount(ActorRole::Owner);
+        $tester = $this->tester('app:token:issue');
+
+        $status = $tester->execute(['email' => $this->email, 'name' => 'ci']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('Les jetons personnels sont réservés au compte agent.', $tester->getDisplay());
+        self::assertDoesNotMatchRegularExpression('/jm_[A-Za-z0-9_-]{43}/', $tester->getDisplay());
+    }
+
     public function testIssueTokenFailsForAnUnknownAccount(): void
     {
         $tester = $this->tester('app:token:issue');
@@ -158,7 +170,7 @@ final class IdentityCommandsTest extends KernelTestCase
 
     public function testIssueTokenRefusesABlankName(): void
     {
-        $this->createAccount();
+        $this->createAccount(ActorRole::Agent);
         $tester = $this->tester('app:token:issue');
 
         $status = $tester->execute(['email' => $this->email, 'name' => ' ']);
@@ -192,9 +204,9 @@ final class IdentityCommandsTest extends KernelTestCase
         self::assertStringContainsString('Aucun jeton', $tester->getDisplay());
     }
 
-    private function createAccount(): string
+    private function createAccount(ActorRole $role = ActorRole::Owner): string
     {
-        $account = Account::register($this->email, $this->passwords()->hash('long enough password'), ActorRole::Owner, $this->clock()->now());
+        $account = Account::register($this->email, $this->passwords()->hash('long enough password'), $role, $this->clock()->now());
         $this->accounts()->save($account);
 
         return $account->id();

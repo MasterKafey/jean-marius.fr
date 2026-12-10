@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Api;
 
 use App\Identity\Application\CreateAccount;
-use App\Identity\Application\IssuePersonalToken;
+use App\Identity\Application\Login;
 use App\Identity\Infrastructure\Http\LoginThrottle;
 use App\Shared\Domain\ActorRole;
 use App\Tests\Support\OpenApiContract;
@@ -164,9 +164,9 @@ final class OpenApiConformanceTest extends WebTestCase
     private function token(): string
     {
         $this->createAccount();
-        $issue = self::getContainer()->get(IssuePersonalToken::class);
+        $login = self::getContainer()->get(Login::class);
 
-        return $issue($this->email, 'test')->token;
+        return $login($this->email, self::PASSWORD)->token;
     }
 
     private function login(string $email, string $password): void
