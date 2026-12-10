@@ -141,6 +141,35 @@ final readonly class ArticleContent
     }
 
     /**
+     * Reporte sur ce contenu (une révision construite sur $oldBase) les champs
+     * que $newBase a changés, sauf ceux que la révision avait elle-même
+     * modifiés : sur un conflit, la valeur de la révision est gardée.
+     */
+    public function rebase(self $oldBase, self $newBase): self
+    {
+        $carried = array_diff($oldBase->changedFields($newBase), $oldBase->changedFields($this));
+
+        return $this->withChanges(array_intersect_key($newBase->values(), array_flip($carried)));
+    }
+
+    /**
+     * @return array<string, Slug|string|null>
+     */
+    private function values(): array
+    {
+        return [
+            'title' => $this->title,
+            'seoTitle' => $this->seoTitle,
+            'slug' => $this->slug,
+            'description' => $this->description,
+            'body' => $this->body,
+            'categoryId' => $this->categoryId,
+            'coverMediaId' => $this->coverMediaId,
+            'coverAlt' => $this->coverAlt,
+        ];
+    }
+
+    /**
      * @param list<array{field: string, message: string}> $violations
      */
     private function checkLength(array &$violations, string $field, string $value, int $max): void

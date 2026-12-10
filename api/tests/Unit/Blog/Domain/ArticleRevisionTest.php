@@ -338,7 +338,7 @@ final class ArticleRevisionTest extends TestCase
         $revised = $this->revision($article)->content;
         $at = $this->now->modify('+1 day');
 
-        $article->approveRevision($this->owner, $at);
+        $article->approveRevision(1, $this->owner, $at);
 
         self::assertSame($revised, $article->content());
         self::assertSame('titre-revise', $article->content()->slug->value);
@@ -358,7 +358,7 @@ final class ArticleRevisionTest extends TestCase
         $article = $this->published();
         $article->edit(['title' => 'Autre'], 1, $this->agent, false, $this->now);
 
-        $article->approveRevision($this->owner, $this->now);
+        $article->approveRevision(1, $this->owner, $this->now);
 
         self::assertSame('Autre', $article->content()->title);
         self::assertSame([], $article->formerSlugs());
@@ -370,7 +370,7 @@ final class ArticleRevisionTest extends TestCase
         $live = $article->content();
         $at = $this->now->modify('+1 day');
 
-        $article->rejectRevision($this->owner, $at);
+        $article->rejectRevision(1, $this->owner, $at);
 
         self::assertNull($article->pendingRevision());
         self::assertSame($live, $article->content());
@@ -389,7 +389,7 @@ final class ArticleRevisionTest extends TestCase
         $live = $article->content();
         $revision = $article->pendingRevision();
 
-        foreach ([fn() => $article->approveRevision($this->agent, $this->now), fn() => $article->rejectRevision($this->agent, $this->now)] as $call) {
+        foreach ([fn() => $article->approveRevision(1, $this->agent, $this->now), fn() => $article->rejectRevision(1, $this->agent, $this->now)] as $call) {
             try {
                 $call();
                 self::fail('Forbidden attendue.');
@@ -406,7 +406,7 @@ final class ArticleRevisionTest extends TestCase
     {
         $article = $this->published();
 
-        foreach ([fn() => $article->approveRevision($this->owner, $this->now), fn() => $article->rejectRevision($this->owner, $this->now)] as $call) {
+        foreach ([fn() => $article->approveRevision(1, $this->owner, $this->now), fn() => $article->rejectRevision(1, $this->owner, $this->now)] as $call) {
             try {
                 $call();
                 self::fail('InvalidArticle attendue.');
@@ -438,7 +438,7 @@ final class ArticleRevisionTest extends TestCase
         $article = $this->withRevision();
         $article->unpublish($this->owner, $this->now);
 
-        $article->approveRevision($this->owner, $this->now);
+        $article->approveRevision(1, $this->owner, $this->now);
 
         self::assertSame('titre-revise', $article->content()->slug->value);
         self::assertSame(['mon-titre'], $article->formerSlugs());
@@ -472,23 +472,174 @@ final class ArticleRevisionTest extends TestCase
         self::assertSame($revision, $article->pendingRevision());
         self::assertSame([], $article->pullEvents());
 
-        self::assertSame(EditOutcome::RevisionSaved, $article->edit(['title' => 'Mon titre', 'slug' => 'mon-titre'], 1, $this->agent, false, $this->now));
-        self::assertSame(['fields' => [], 'authorRole' => 'agent'], $this->only($article)->auditPayload());
     }
 
-    public function testOwnerDirectEditKeepsPendingRevisionAndRecordsFormerSlug(): void
+    public function testRevisionBackToLiveContentWithdrawsThePendingRevision(): void
+    {
+        $article = $this->withRevision();
+        $live = $article->content();
+
+        $outcome = $article->edit(['title' => 'Mon titre', 'slug' => 'mon-titre'], 1, $this->agent, false, $this->now);
+
+        self::assertSame(EditOutcome::Unchanged, $outcome);
+        self::assertNull($article->pendingRevision());
+        self::assertSame($live, $article->content());
+        $event = $this->only($article);
+        self::assertSame('article.revision_withdrawn', $event->auditAction());
+        self::assertSame('agent-1', $event->actor()->accountId);
+        self::assertSame(['authorRole' => 'agent'], $event->auditPayload());
+
+        self::assertSame(EditOutcome::Unchanged, $article->edit(['title' => 'Mon titre'], 1, $this->owner, true, $this->now));
+        self::assertSame([], $article->pullEvents());
+    }
+
+    public function testOwnerDirectEditIsCarriedIntoPendingRevision(): void
+    {
+        $article = $this->published();
+        $at = $this->now->modify('+1 hour');
+        $article->edit(['body' => "Corps de l'agent"], 1, $this->agent, false, $at);
+        $article->pullEvents();
+
+        $outcome = $article->edit(['slug' => 'slug-de-jean', 'title' => 'Titre de Jean'], 1, $this->owner, false, $this->now);
+
+        self::assertSame(EditOutcome::Applied, $outcome);
+        self::assertSame('slug-de-jean', $article->content()->slug->value);
+        self::assertSame('Un corps', $article->content()->body);
+        self::assertSame(['mon-titre'], $article->formerSlugs());
+        self::assertSame(['fields' => ['slug', 'title'], 'slug' => 'slug-de-jean'], $this->only($article)->auditPayload());
+
+        $revision = $this->revision($article);
+        self::assertSame('slug-de-jean', $revision->content->slug->value);
+        self::assertSame('Titre de Jean', $revision->content->title);
+        self::assertSame("Corps de l'agent", $revision->content->body);
+        self::assertSame('agent-1', $revision->authorId);
+        self::assertSame(ActorRole::Agent, $revision->authorRole);
+        self::assertEquals($at, $revision->createdAt);
+
+        $article->approveRevision(1, $this->owner, $this->now);
+
+        self::assertSame('slug-de-jean', $article->content()->slug->value);
+        self::assertSame('Titre de Jean', $article->content()->title);
+        self::assertSame("Corps de l'agent", $article->content()->body);
+        self::assertSame(['mon-titre'], $article->formerSlugs());
+    }
+
+    public function testOwnerDirectEditKeepsAgentValueOnConflictingField(): void
+    {
+        $article = $this->withRevision();
+
+        $article->edit(['slug' => 'slug-de-jean', 'description' => 'Description de Jean'], 1, $this->owner, false, $this->now);
+
+        self::assertSame('slug-de-jean', $article->content()->slug->value);
+        self::assertSame(['mon-titre'], $article->formerSlugs());
+        $revision = $this->revision($article);
+        self::assertSame('titre-revise', $revision->content->slug->value);
+        self::assertSame('Titre révisé', $revision->content->title);
+        self::assertSame('Description de Jean', $revision->content->description);
+
+        $article->approveRevision(1, $this->owner, $this->now);
+
+        self::assertSame('titre-revise', $article->content()->slug->value);
+        self::assertSame('Description de Jean', $article->content()->description);
+        self::assertSame(['mon-titre', 'slug-de-jean'], $article->formerSlugs());
+    }
+
+    public function testOwnerDirectEditMatchingTheRevisionWithdrawsIt(): void
+    {
+        $article = $this->withRevision();
+
+        $article->edit(['title' => 'Titre révisé', 'slug' => 'titre-revise'], 1, $this->owner, false, $this->now);
+
+        self::assertNull($article->pendingRevision());
+        self::assertSame(
+            ['article.edited', 'article.revision_withdrawn'],
+            array_map(static fn(\App\Shared\Domain\DomainEvent $e): string => $e instanceof AuditableEvent ? $e->auditAction() : '', $article->pullEvents()),
+        );
+    }
+
+    public function testApproveRevalidatesARevisionMadeIncompleteByRebase(): void
+    {
+        $article = $this->draft();
+        $article->edit(['coverMediaId' => 'media-1', 'coverAlt' => 'Une image'], 1, $this->owner, false, $this->now);
+        $article->publish($this->owner, false, null, $this->now);
+        $article->edit(['coverMediaId' => 'media-2'], 1, $this->agent, false, $this->now);
+        $article->edit(['coverMediaId' => null, 'coverAlt' => null], 1, $this->owner, false, $this->now);
+        $article->pullEvents();
+        $live = $article->content();
+        $revision = $article->pendingRevision();
+
+        try {
+            $article->approveRevision(1, $this->owner, $this->now);
+            self::fail('InvalidArticle attendue.');
+        } catch (InvalidArticle $e) {
+            self::assertSame([['field' => 'coverAlt', 'message' => "Décrivez l'image de couverture."]], $e->violations);
+        }
+        self::assertSame($live, $article->content());
+        self::assertSame($revision, $article->pendingRevision());
+        self::assertSame([], $article->pullEvents());
+
+        $article->unpublish($this->owner, $this->now);
+        $article->approveRevision(1, $this->owner, $this->now);
+        self::assertSame('media-2', $article->content()->coverMediaId);
+    }
+
+    public function testApproveWithStaleVersionIsRefusedAndChangesNothing(): void
+    {
+        $article = $this->withRevision();
+        $live = $article->content();
+        $revision = $article->pendingRevision();
+
+        foreach ([[2, $this->owner], [0, $this->agent]] as [$stale, $actor]) {
+            try {
+                $article->approveRevision($stale, $actor, $this->now);
+                self::fail('StaleVersion attendue.');
+            } catch (StaleVersion) {
+            }
+        }
+        self::assertSame($live, $article->content());
+        self::assertSame($revision, $article->pendingRevision());
+        self::assertSame([], $article->formerSlugs());
+        self::assertSame([], $article->pullEvents());
+
+        $this->expectException(StaleVersion::class);
+        $this->published()->approveRevision(2, $this->owner, $this->now);
+    }
+
+    public function testRejectWithStaleVersionIsRefused(): void
     {
         $article = $this->withRevision();
         $revision = $article->pendingRevision();
 
-        $outcome = $article->edit(['slug' => 'slug-de-jean'], 1, $this->owner, false, $this->now);
-
-        self::assertSame(EditOutcome::Applied, $outcome);
-        self::assertSame('slug-de-jean', $article->content()->slug->value);
-        self::assertSame('Mon titre', $article->content()->title);
+        foreach ([[2, $this->owner], [0, $this->agent]] as [$stale, $actor]) {
+            try {
+                $article->rejectRevision($stale, $actor, $this->now);
+                self::fail('StaleVersion attendue.');
+            } catch (StaleVersion) {
+            }
+        }
         self::assertSame($revision, $article->pendingRevision());
-        self::assertSame(['mon-titre'], $article->formerSlugs());
-        self::assertSame(['fields' => ['slug'], 'slug' => 'slug-de-jean'], $this->only($article)->auditPayload());
+        self::assertSame([], $article->pullEvents());
+
+        $this->expectException(StaleVersion::class);
+        $this->published()->rejectRevision(2, $this->owner, $this->now);
+    }
+
+    public function testAgentAskingForRevisionOnPublishedArticleSavesRevision(): void
+    {
+        $article = $this->published();
+        $live = $article->content();
+
+        self::assertSame(EditOutcome::RevisionSaved, $article->edit(['title' => 'Autre'], 1, $this->agent, true, $this->now));
+        self::assertSame($live, $article->content());
+    }
+
+    public function testOwnerDirectEditOnScheduledArticleApplies(): void
+    {
+        $article = $this->published($this->now->modify('+1 week'));
+
+        self::assertSame(EditOutcome::Applied, $article->edit(['title' => 'Autre'], 1, $this->owner, false, $this->now));
+        self::assertSame('Autre', $article->content()->title);
+        self::assertNull($article->pendingRevision());
     }
 
     public function testNewSlugEqualToFormerSlugRemovesIt(): void

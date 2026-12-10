@@ -139,9 +139,7 @@ final class Article
      */
     public function edit(array $changes, int $expectedVersion, Actor $actor, bool $asRevision, \DateTimeImmutable $at): EditOutcome
     {
-        if ($expectedVersion !== $this->version) {
-            throw StaleVersion::create();
-        }
+        $this->assertVersion($expectedVersion);
 
         $online = ArticleStatus::Published === $this->status;
         $asRevision = $online && ($asRevision || ActorRole::Agent === $actor->role);
@@ -149,6 +147,13 @@ final class Article
 
         $new = $base->withChanges($changes);
         self::assertValid($new, $online);
+
+        if ($asRevision && $new->equals($this->content)) {
+            // Revenir exactement au contenu en ligne retire la révision : jamais de révision vide.
+            $this->withdrawRevision($actor, $at);
+
+            return EditOutcome::Unchanged;
+        }
         if ($new->equals($base)) {
             return EditOutcome::Unchanged;
         }
@@ -160,20 +165,25 @@ final class Article
             return EditOutcome::RevisionSaved;
         }
 
-        $fields = $this->content->changedFields($new);
+        $old = $this->content;
         $this->replaceLiveContent($new);
-        $this->record(ArticleEvent::edited($this, $fields, $actor, $at));
+        $this->record(ArticleEvent::edited($this, $old->changedFields($new), $actor, $at));
+        $this->rebaseRevision($old, $actor, $at);
 
         return EditOutcome::Applied;
     }
 
     /**
+     * Le contenu en ligne est revalidé : une révision rebasée peut être devenue incomplète.
+     *
+     * @throws StaleVersion   vérifié avant tout : Jean valide la révision qu'il a vue, pas une plus récente
      * @throws Forbidden
-     * @throws InvalidArticle aucune révision en attente
+     * @throws InvalidArticle aucune révision en attente, ou révision invalide
      */
-    public function approveRevision(Actor $actor, \DateTimeImmutable $at): void
+    public function approveRevision(int $expectedVersion, Actor $actor, \DateTimeImmutable $at): void
     {
-        $revision = $this->assertCanDecide($actor);
+        $revision = $this->assertCanDecide($expectedVersion, $actor);
+        self::assertValid($revision->content, ArticleStatus::Published === $this->status);
 
         $fields = $this->content->changedFields($revision->content);
         $this->replaceLiveContent($revision->content);
@@ -182,12 +192,13 @@ final class Article
     }
 
     /**
+     * @throws StaleVersion   vérifié avant tout
      * @throws Forbidden
      * @throws InvalidArticle aucune révision en attente
      */
-    public function rejectRevision(Actor $actor, \DateTimeImmutable $at): void
+    public function rejectRevision(int $expectedVersion, Actor $actor, \DateTimeImmutable $at): void
     {
-        $revision = $this->assertCanDecide($actor);
+        $revision = $this->assertCanDecide($expectedVersion, $actor);
 
         $this->pendingRevision = null;
         $this->record(ArticleEvent::revisionRejected($this, $this->content->changedFields($revision->content), $actor, $at));
@@ -255,8 +266,47 @@ final class Article
         $this->formerSlugs = [...$kept, $old];
     }
 
-    private function assertCanDecide(Actor $actor): PendingRevision
+    /**
+     * Après une modification directe, la révision en attente reprend les champs
+     * changés qu'elle n'avait pas touchés ; sur un conflit, elle garde sa
+     * valeur (le diff le montre). Si elle rejoint le contenu en ligne, elle est retirée.
+     */
+    private function rebaseRevision(ArticleContent $oldLive, Actor $actor, \DateTimeImmutable $at): void
     {
+        $revision = $this->pendingRevision;
+        if (!$revision instanceof PendingRevision) {
+            return;
+        }
+
+        $rebased = $revision->content->rebase($oldLive, $this->content);
+        if ($rebased->equals($this->content)) {
+            $this->withdrawRevision($actor, $at);
+
+            return;
+        }
+        $this->pendingRevision = new PendingRevision($rebased, $revision->authorId, $revision->authorRole, $revision->createdAt);
+    }
+
+    private function withdrawRevision(Actor $actor, \DateTimeImmutable $at): void
+    {
+        if (!$this->pendingRevision instanceof PendingRevision) {
+            return;
+        }
+
+        $this->pendingRevision = null;
+        $this->record(ArticleEvent::revisionWithdrawn($this, $actor, $at));
+    }
+
+    private function assertVersion(int $expectedVersion): void
+    {
+        if ($expectedVersion !== $this->version) {
+            throw StaleVersion::create();
+        }
+    }
+
+    private function assertCanDecide(int $expectedVersion, Actor $actor): PendingRevision
+    {
+        $this->assertVersion($expectedVersion);
         $this->assertOwner($actor);
 
         return $this->pendingRevision ?? throw InvalidArticle::because('revision', 'Aucune révision en attente.');
