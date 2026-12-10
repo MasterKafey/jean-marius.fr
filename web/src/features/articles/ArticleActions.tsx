@@ -82,7 +82,10 @@ export function ArticleActions({
   }, [confirming]);
 
   const actions = availableActions({ role, status, agentCanPublish });
-  if (actions.length === 0) {
+  // Rien a proposer et rien a dire : aucun rendu. Apres une action qui ne
+  // laisse plus rien a faire (l'agent vient de publier), le formulaire reste,
+  // sans bouton, pour garder sa region de statut et le resultat annonce.
+  if (actions.length === 0 && state === INITIAL_LIFECYCLE_STATE) {
     return null;
   }
 

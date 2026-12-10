@@ -1,4 +1,10 @@
-import { expect, type Page } from "@playwright/test";
+import { crc32, deflateSync } from "node:zlib";
+import {
+  expect,
+  type APIRequestContext,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 
 // Comptes jetables semes par `app:e2e:seed` (APP_ENV=test uniquement).
 export const PASSWORD = "e2e-password-0123456789";
@@ -19,6 +25,12 @@ export async function login(page: Page, role: Role): Promise<void> {
   await expect(page).not.toHaveURL(/\/admin\/login/);
 }
 
+/** Change de compte dans le meme onglet : la session tient dans un cookie. */
+export async function switchTo(page: Page, role: Role): Promise<void> {
+  await page.context().clearCookies();
+  await login(page, role);
+}
+
 /**
  * Le formulaire de disponibilite n'a pas d'`action` native : avant
  * l'hydratation, un envoi retombe sur un GET natif. Il pose `data-hydrated`
@@ -28,4 +40,212 @@ export async function openAvailabilityForm(page: Page): Promise<void> {
   await page.goto("/admin/disponibilite");
   await expect(page.locator("form[data-hydrated]")).toBeAttached();
   await expect(page.getByRole("button", { name: "Enregistrer" })).toBeEnabled();
+}
+
+/**
+ * Formulaire d'article interactif : `data-hydrated` pose, et « Enregistrer »
+ * actif (il ne l'est qu'apres l'hydratation).
+ */
+export async function waitForArticleForm(page: Page): Promise<void> {
+  await expect(page.locator("form[data-hydrated]")).toBeAttached();
+  await expect(
+    page.getByRole("button", { name: "Enregistrer", exact: true }),
+  ).toBeEnabled();
+}
+
+/** Formulaire du cycle de vie (Publier, Dépublier…) de la page d'edition. */
+export function lifecycleForm(page: Page) {
+  return page.getByRole("form", { name: "Cycle de vie" });
+}
+
+/** Region `role="status"` du formulaire d'article (et non celle du cycle de vie). */
+export function articleFormStatus(page: Page) {
+  return page.locator("form[data-hydrated]").getByRole("status");
+}
+
+// --- API : mise en place des donnees de chaque test -------------------------
+//
+// Les tests preparent leurs articles par l'API reelle (port 8080 de la stack
+// e2e), puis verifient l'interface. Chaque test cree ses propres articles avec
+// un slug unique : ni dependance a l'ordre d'execution, ni collision entre
+// projets, reprises ou executions successives sur la meme base.
+
+export const API_URL = process.env.E2E_API_URL ?? "http://localhost:8080";
+
+/** Categorie et article de demonstration semes par `app:e2e:seed-blog`. */
+export const DEMO = {
+  category: "Architecture",
+  categorySlug: "architecture",
+  slug: "article-de-demonstration",
+  formerSlug: "ancien-article-de-demonstration",
+  title: "Article de démonstration",
+} as const;
+
+/**
+ * Instant deja passe pour l'horloge figee de l'API (2026-12-10 12:00 UTC) :
+ * les articles publies ainsi n'ecartent pas, en tete de /articles, ceux
+ * publies « maintenant » par les tests qui les y cherchent.
+ */
+export const PAST = "2026-12-01T10:00:00+01:00";
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, crc]);
+}
+
+/** PNG valide de `size` x `size` pixels, d'une couleur unie. */
+export function png(size = 8): Buffer {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(size, 0);
+  header.writeUInt32BE(size, 4);
+  header[8] = 8; // 8 bits par canal
+  header[9] = 2; // RGB
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(size * 3, 0x3c)]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk("IHDR", header),
+    pngChunk("IDAT", deflateSync(Buffer.concat(Array(size).fill(row)))),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+export type ArticleView = {
+  id: string;
+  version: number;
+  status: string;
+  content: { title: string; slug: string; body: string };
+};
+
+/** Suffixe unique : projet, horodatage et alea. */
+export function unique(testInfo: TestInfo): string {
+  return [
+    testInfo.project.name,
+    Date.now().toString(36),
+    Math.random().toString(36).slice(2, 8),
+  ].join("-");
+}
+
+/** Jeton de session d'un compte e2e (meme connexion que l'interface). */
+export async function apiToken(
+  request: APIRequestContext,
+  role: Role,
+): Promise<string> {
+  const response = await request.post(`${API_URL}/api/auth/login`, {
+    data: { email: ACCOUNTS[role].email, password: PASSWORD },
+  });
+  expect(response.status()).toBe(200);
+  return ((await response.json()) as { token: string }).token;
+}
+
+export async function api<T>(
+  request: APIRequestContext,
+  token: string,
+  method: "GET" | "POST" | "PUT",
+  path: string,
+  data?: unknown,
+): Promise<T> {
+  const response = await request.fetch(`${API_URL}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}` },
+    data,
+  });
+  expect(
+    response.ok(),
+    `${method} ${path} : ${response.status()} ${await response.text()}`,
+  ).toBe(true);
+  return (await response.json()) as T;
+}
+
+async function demoCategoryId(
+  request: APIRequestContext,
+  token: string,
+): Promise<string> {
+  const categories = await api<{ id: string; slug: string }[]>(
+    request,
+    token,
+    "GET",
+    "/api/admin/categories",
+  );
+  const category = categories.find((c) => c.slug === DEMO.categorySlug);
+  if (category === undefined) {
+    throw new Error("Catégorie absente : app:e2e:seed-blog a-t-il tourné ?");
+  }
+  return category.id;
+}
+
+/** Brouillon complet (pret a publier), au nom du compte du jeton. */
+export async function createArticle(
+  request: APIRequestContext,
+  token: string,
+  fields: { title: string; slug: string; body: string },
+): Promise<ArticleView> {
+  return api<ArticleView>(request, token, "POST", "/api/admin/articles", {
+    ...fields,
+    description: `Description de ${fields.title}.`,
+    categoryId: await demoCategoryId(request, token),
+  });
+}
+
+/** Publication antidatee (PAST) : l'article est en ligne tout de suite. */
+export async function publishArticle(
+  request: APIRequestContext,
+  token: string,
+  article: ArticleView,
+): Promise<ArticleView> {
+  return api<ArticleView>(
+    request,
+    token,
+    "POST",
+    `/api/admin/articles/${article.id}/publish`,
+    { version: article.version, publishedAt: PAST },
+  );
+}
+
+/** Article publie par Jean, pret pour une revision. */
+export async function publishedArticle(
+  request: APIRequestContext,
+  fields: { title: string; slug: string; body: string },
+): Promise<ArticleView> {
+  const token = await apiToken(request, "owner");
+  return publishArticle(
+    request,
+    token,
+    await createArticle(request, token, fields),
+  );
+}
+
+/** Reglage « L'agent peut publier directement » (compte de Jean). */
+export async function setAgentCanPublish(
+  request: APIRequestContext,
+  value: boolean,
+): Promise<void> {
+  const token = await apiToken(request, "owner");
+  await api(request, token, "PUT", "/api/admin/settings", {
+    agentCanPublish: value,
+  });
+}
+
+/**
+ * Aucun defilement horizontal, a la largeur du projet puis a 360 px (plus
+ * petit ecran vise). Mesure une fois les polices chargees, qui changent les
+ * largeurs.
+ */
+export async function expectNoHorizontalScroll(page: Page): Promise<void> {
+  for (const width of [page.viewportSize()?.width, 360]) {
+    if (width !== undefined) {
+      await page.setViewportSize({ width, height: 800 });
+    }
+    await page.evaluate(() => document.fonts.ready);
+    const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(scrollWidth, `largeur ${innerWidth}px`).toBeLessThanOrEqual(
+      innerWidth,
+    );
+  }
 }
