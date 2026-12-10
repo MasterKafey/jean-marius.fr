@@ -1,11 +1,5 @@
+import { formatFrenchDate } from "@/lib/formatFrenchDate";
 import type { AvailabilityView } from "./getAvailability";
-
-const dateParts = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "Europe/Paris",
-});
 
 // La locale en-CA formate en AAAA-MM-JJ.
 const parisDay = new Intl.DateTimeFormat("en-CA", {
@@ -14,21 +8,6 @@ const parisDay = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 });
-
-/** `Y-m-d` -> Date a 12:00 UTC : meme jour calendaire dans tout fuseau, Paris compris. */
-function parseDay(ymd: string): Date {
-  const [year, month, day] = ymd.split("-").map(Number);
-  return new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1, 12));
-}
-
-/** « 1er » pour le premier jour du mois, le nombre sinon. */
-function formatDay(ymd: string): string {
-  const parts = dateParts.formatToParts(parseDay(ymd));
-  const part = (type: string) =>
-    parts.find((p) => p.type === type)?.value ?? "";
-  const day = part("day") === "1" ? "1er" : part("day");
-  return `${day} ${part("month")} ${part("year")}`;
-}
 
 /**
  * Statut effectif au moment du rendu. Le cache de donnees de Next peut servir
@@ -56,7 +35,7 @@ export function formatAvailability(
   switch (effectiveAvailabilityStatus(view, now)) {
     case "available_from":
       return view.availableFrom
-        ? `Disponible à partir du ${formatDay(view.availableFrom)}`
+        ? `Disponible à partir du ${formatFrenchDate(view.availableFrom)}`
         : "Disponible";
     case "on_mission":
       return "En mission";

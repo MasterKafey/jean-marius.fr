@@ -1,0 +1,20 @@
+.main {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.title {
+  margin: 0 0 1rem;
+  font-size: 2rem;
+  overflow-wrap: anywhere;
+}
+
+.list {
+  display: grid;
+  gap: 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -1,0 +1,149 @@
+/* Mobile first : colonne unique, jamais plus large que l'ecran. */
+.markdown {
+  max-width: 70ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+
+.markdown :is(h2, h3, h4, h5, h6) {
+  margin: 2rem 0 0.75rem;
+  line-height: 1.3;
+}
+
+.markdown h2 {
+  font-size: 1.5rem;
+}
+
+.markdown h3 {
+  font-size: 1.25rem;
+}
+
+.markdown :is(h4, h5, h6) {
+  font-size: 1.0625rem;
+}
+
+.markdown p,
+.markdown ul,
+.markdown ol,
+.markdown blockquote {
+  margin: 0 0 1rem;
+}
+
+.markdown :is(ul, ol) {
+  padding-left: 1.5rem;
+}
+
+.markdown a {
+  color: #1d4ed8;
+  text-underline-offset: 0.15em;
+}
+
+.markdown blockquote {
+  padding-left: 1rem;
+  border-left: 0.25rem solid #94a3b8;
+}
+
+.markdown img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.figure {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.table {
+  max-width: 100%;
+  margin: 0 0 1rem;
+  overflow-x: auto;
+}
+
+.markdown table {
+  border-collapse: collapse;
+}
+
+.markdown :is(th, td) {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #cbd5e1;
+  text-align: left;
+}
+
+/* Le defilement reste dans la boite : la page ne s'elargit jamais. */
+.markdown pre {
+  max-width: 100%;
+  margin: 0 0 1rem;
+  padding: 1rem;
+  overflow-x: auto;
+  color: #e2e8f0;
+  background: #0f172a;
+  border-radius: 0.5rem;
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+
+.markdown code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9375rem;
+}
+
+.markdown :not(pre) > code {
+  padding: 0.1rem 0.3rem;
+  background: #e2e8f0;
+  color: #0f172a;
+  border-radius: 0.25rem;
+}
+
+/* Jetons highlight.js : fond sombre fixe, lisible quel que soit le theme. */
+.markdown :global(.hljs-comment),
+.markdown :global(.hljs-quote) {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.markdown :global(.hljs-keyword),
+.markdown :global(.hljs-selector-tag),
+.markdown :global(.hljs-literal),
+.markdown :global(.hljs-doctag) {
+  color: #f9a8d4;
+}
+
+.markdown :global(.hljs-string),
+.markdown :global(.hljs-regexp),
+.markdown :global(.hljs-addition) {
+  color: #86efac;
+}
+
+.markdown :global(.hljs-number),
+.markdown :global(.hljs-symbol),
+.markdown :global(.hljs-bullet),
+.markdown :global(.hljs-attr),
+.markdown :global(.hljs-attribute) {
+  color: #fcd34d;
+}
+
+.markdown :global(.hljs-title),
+.markdown :global(.hljs-section),
+.markdown :global(.hljs-built_in),
+.markdown :global(.hljs-name),
+.markdown :global(.hljs-type),
+.markdown :global(.hljs-class) {
+  color: #93c5fd;
+}
+
+.markdown :global(.hljs-variable),
+.markdown :global(.hljs-template-variable),
+.markdown :global(.hljs-deletion) {
+  color: #fca5a5;
+}
+
+.markdown :global(.hljs-emphasis) {
+  font-style: italic;
+}
+
+.markdown :global(.hljs-strong) {
+  font-weight: 700;
+}
