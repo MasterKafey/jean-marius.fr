@@ -51,7 +51,7 @@ Le workflow `.github/workflows/ci.yml` (déclenché sur chaque pull request et s
 | `web-tests`     | Tests Vitest                                                                                                                | `cd web && pnpm test`                                                                                                      |
 | `contract`      | `api/openapi.json` à jour, puis types du front synchronisés avec ce contrat                                                 | `docker compose run --rm api composer qa:openapi` puis `cd web && pnpm qa:api`                                             |
 | `commitlint`    | Messages de commit non conformes à Conventional Commits (commits de la PR, de `base.sha` à `head.sha`)                      | `pnpm install && pnpm exec commitlint --from origin/main --to HEAD`                                                        |
-| `security`      | `composer audit`, `pnpm audit --audit-level high`, secrets dans tout l'historique (gitleaks)                                | `composer qa:audit` (dans `api`), `cd web && pnpm audit --audit-level high`, gitleaks avec `.gitleaks.toml`                |
+| `security`      | `composer audit`, `pnpm audit --audit-level high`, secrets dans les commits de la PR (gitleaks)                                     | `composer qa:audit` (dans `api`), `cd web && pnpm audit --audit-level high`, gitleaks avec `.gitleaks.toml`                |
 | `images`        | Construction des images `api` et `web` en cible `prod` ; vulnérabilités HIGH/CRITICAL corrigeables (Trivy)                  | `docker build --target prod api` et `docker build --target prod web`, puis `trivy image <image>`                           |
 | `e2e`           | Parcours Playwright (mobile et desktop) et seuils Lighthouse CI sur la stack complète                                       | voir ci-dessous                                                                                                            |
 
@@ -60,6 +60,7 @@ Les gates du back et du front s'enchaînent aussi en une commande : `docker comp
 Particularités :
 
 - **Dépôt personnel et gitleaks** : `gitleaks/gitleaks-action` n'exige de licence (`GITLEAKS_LICENSE`) que pour les comptes _organization_. Ce dépôt étant sous un compte personnel, aucune n'est configurée. `.gitleaks.toml` étend les règles par défaut et n'autorise qu'un seul cas précis : le mot de passe des comptes e2e jetables, dans les deux fichiers qui le portent.
+- **Scan complet de l'historique** : la gate `security` ne scanne que les commits de la PR (ou du push). Un workflow séparé, `gitleaks-full.yml`, scanne tout l'historique chaque semaine (`schedule`, aussi lançable à la main). Il ne tourne pas sur les PR et ne fait donc pas partie des required status checks.
 - **Actions épinglées** : toutes les actions tierces sont référencées par SHA de commit (version en commentaire) ; Dependabot les met à jour chaque semaine, avec les dépendances Composer, npm et Docker.
 - **Commits** : le format est Conventional Commits (`commitlint.config.mjs`, dépendances dans le `package.json` racine). Sur un push vers `main`, la gate n'est pas rejouée : les commits ont déjà été contrôlés dans leur pull request.
 
@@ -89,7 +90,7 @@ Le site est pensé pour être administré par un agent IA (navigateur ou API) so
    docker compose run --rm api php bin/console app:account:create <email> agent
    ```
 
-2. **Émettre un jeton personnel** pour l'accès à l'API (en-tête `Authorization: Bearer <jeton>`). Il est affiché une seule fois, avec son identifiant ; seule son empreinte est stockée :
+2. **Émettre un jeton personnel** pour l'accès à l'API (en-tête `Authorization: Bearer <jeton>`). Il est affiché une seule fois, avec son identifiant ; seule son empreinte est stockée. Les jetons personnels sont réservés au compte agent : la commande refuse le compte propriétaire (qui s'authentifie par session) :
 
    ```bash
    docker compose run --rm api php bin/console app:token:issue <email> <nom-du-jeton>

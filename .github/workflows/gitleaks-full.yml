@@ -1,0 +1,33 @@
+# Scan hebdomadaire de TOUT l'historique git (secrets). La gate `security` de
+# la CI ne scanne que les commits de la PR ; ce workflow est volontairement
+# hors des "required status checks" (il ne tourne pas sur les PR).
+name: gitleaks-full
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks-full:
+    name: gitleaks-full
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Depot personnel : aucune licence GITLEAKS_LICENSE requise. Hors
+      # pull_request/push, l'action analyse tout le depot clone (historique complet).
+      - name: gitleaks (historique complet)
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_VERSION: 8.30.0
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"

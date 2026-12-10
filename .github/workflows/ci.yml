@@ -258,7 +258,7 @@ jobs:
       # Depot personnel : aucune licence GITLEAKS_LICENSE requise (elle ne l'est
       # que pour les comptes "organization"). Si le depot passe sous une
       # organisation, remplacer cette etape par le binaire gitleaks epingle.
-      - name: gitleaks (historique complet)
+      - name: gitleaks (commits de la PR ou du push)
         uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
         env:
           # Jeton automatique du workflow (lecture seule sur les forks), pas un secret du depot.
