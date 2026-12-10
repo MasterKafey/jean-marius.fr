@@ -55,7 +55,7 @@
                         }
                     },
                     "422": {
-                        "description": "Données invalides.",
+                        "description": "Données invalides. Champs possibles : status, availableFrom, message.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -428,9 +428,13 @@
                         "example": "unauthorized",
                         "enum": [
                             "invalid_request",
-                            "invalid_credentials",
+                            "unauthorized",
+                            "forbidden",
+                            "not_found",
+                            "method_not_allowed",
+                            "conflict",
                             "too_many_attempts",
-                            "unauthorized"
+                            "invalid_credentials"
                         ]
                     }
                 },
@@ -443,13 +447,9 @@
                 ],
                 "properties": {
                     "field": {
-                        "description": "Champ fautif.",
+                        "description": "Champ fautif (liste des champs possibles dans la description de chaque réponse 422).",
                         "type": "string",
-                        "enum": [
-                            "status",
-                            "availableFrom",
-                            "message"
-                        ]
+                        "example": "title"
                     },
                     "message": {
                         "description": "Message en français.",

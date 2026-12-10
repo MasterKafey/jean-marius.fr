@@ -6,13 +6,14 @@ namespace App\Identity\Infrastructure\Security;
 
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
+use App\Shared\Infrastructure\Security\ActingUser;
 use Symfony\Component\Security\Core\User\UserInterface;
 
 /**
  * Utilisateur authentifié par jeton. Ne porte aucun secret : ni mot de passe,
  * ni jeton en clair, seulement l'identifiant du jeton utilisé.
  */
-final readonly class SecurityUser implements UserInterface
+final readonly class SecurityUser implements UserInterface, ActingUser
 {
     public function __construct(
         public string $accountId,
@@ -21,6 +22,7 @@ final readonly class SecurityUser implements UserInterface
         public string $tokenId,
     ) {}
 
+    #[\Override]
     public function actor(): Actor
     {
         return new Actor($this->accountId, $this->role);

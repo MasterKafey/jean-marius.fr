@@ -181,14 +181,14 @@ export interface components {
              * @example unauthorized
              * @enum {string}
              */
-            error: "invalid_request" | "invalid_credentials" | "too_many_attempts" | "unauthorized";
+            error: "invalid_request" | "unauthorized" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "too_many_attempts" | "invalid_credentials";
         };
         Violation: {
             /**
-             * @description Champ fautif.
-             * @enum {string}
+             * @description Champ fautif (liste des champs possibles dans la description de chaque réponse 422).
+             * @example title
              */
-            field: "status" | "availableFrom" | "message";
+            field: string;
             /** @description Message en français. */
             message: string;
         };
@@ -245,7 +245,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Données invalides. */
+            /** @description Données invalides. Champs possibles : status, availableFrom, message. */
             422: {
                 headers: {
                     [name: string]: unknown;
