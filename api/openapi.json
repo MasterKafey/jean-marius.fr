@@ -425,7 +425,13 @@
                     "error": {
                         "description": "Code d'erreur stable.",
                         "type": "string",
-                        "example": "unauthorized"
+                        "example": "unauthorized",
+                        "enum": [
+                            "invalid_request",
+                            "invalid_credentials",
+                            "too_many_attempts",
+                            "unauthorized"
+                        ]
                     }
                 },
                 "type": "object"
