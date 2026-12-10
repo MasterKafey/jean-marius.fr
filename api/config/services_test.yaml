@@ -3,5 +3,14 @@ services:
         public: true
         arguments: ['2026-12-10 12:00:00', 'UTC']
 
+    # Rejoue la course de deux envois du même fichier (voir MediaTest).
+    App\Tests\Support\RacingMediaRepository:
+        autowire: true
+        decorates: App\Media\Domain\MediaRepository
+
+    # Journal en mémoire : pas d'écriture sur stderr pendant les tests.
+    App\Tests\Support\RecordingLogger: ~
+    Psr\Log\LoggerInterface: '@App\Tests\Support\RecordingLogger'
+
     Psr\Clock\ClockInterface: '@Symfony\Component\Clock\MockClock'
     Symfony\Component\Clock\ClockInterface: '@Symfony\Component\Clock\MockClock'

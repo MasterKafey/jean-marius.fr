@@ -14,7 +14,16 @@ use App\Media\Domain\MediaStorage;
  */
 final readonly class LocalMediaStorage implements MediaStorage
 {
-    public function __construct(private string $directory) {}
+    /**
+     * @throws \InvalidArgumentException si $directory est vide ou relatif (MEDIA_DIR mal renseigné :
+     *                                   un dossier relatif dépendrait du dossier courant du processus)
+     */
+    public function __construct(private string $directory)
+    {
+        if (1 !== preg_match('~^(/|[A-Za-z]:[\\\\/])~', $directory)) {
+            throw new \InvalidArgumentException('MEDIA_DIR doit être un chemin absolu non vide.');
+        }
+    }
 
     #[\Override]
     public function store(string $file, string $sourcePath): void
@@ -31,9 +40,19 @@ final readonly class LocalMediaStorage implements MediaStorage
             throw new \RuntimeException(\sprintf('Dossier des médias impossible à créer : %s.', $this->directory));
         }
 
+        // tempnam() se rabat en silence sur le dossier temporaire du système si le dossier n'est pas
+        // accessible en écriture : le rename final traverserait alors deux systèmes de fichiers.
+        if (!is_writable($this->directory)) {
+            throw new \RuntimeException(\sprintf('Dossier des médias inaccessible en écriture : %s.', $this->directory));
+        }
         $temporary = tempnam($this->directory, '.upload-');
         if (false === $temporary) {
             throw new \RuntimeException('Fichier temporaire impossible à créer.');
+        }
+        if (realpath(\dirname($temporary)) !== realpath($this->directory)) {
+            unlink($temporary);
+
+            throw new \RuntimeException(\sprintf('Fichier temporaire créé hors du dossier des médias : %s.', $this->directory));
         }
         try {
             if (!copy($sourcePath, $temporary) || !chmod($temporary, 0o644) || !rename($temporary, $target)) {

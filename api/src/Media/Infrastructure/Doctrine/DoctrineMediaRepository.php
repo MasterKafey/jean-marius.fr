@@ -22,6 +22,11 @@ final readonly class DoctrineMediaRepository implements MediaRepository
     #[\Override]
     public function find(string $id): ?Media
     {
+        // Une colonne UUID refuse toute autre chaîne (SQLSTATE 22P02) : un id invalide n'existe simplement pas.
+        if (1 !== preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/Di', $id)) {
+            return null;
+        }
+
         return $this->entityManager->find(Media::class, $id);
     }
 

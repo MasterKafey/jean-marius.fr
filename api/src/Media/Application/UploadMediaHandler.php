@@ -81,7 +81,7 @@ final readonly class UploadMediaHandler
             throw InvalidUpload::unsupportedFormat();
         }
         [$width, $height] = $size;
-        if ($width > self::MAX_PIXELS_PER_SIDE || $height > self::MAX_PIXELS_PER_SIDE) {
+        if ($width < 1 || $height < 1 || $width > self::MAX_PIXELS_PER_SIDE || $height > self::MAX_PIXELS_PER_SIDE) {
             throw InvalidUpload::unsupportedFormat();
         }
 

@@ -12,9 +12,12 @@ use App\Media\Infrastructure\Http\Schema\MediaViewSchema;
 use App\Shared\Infrastructure\Http\Schema\ErrorSchema;
 use App\Shared\Infrastructure\Http\Schema\ViolationsSchema;
 use App\Shared\Infrastructure\Security\CurrentActor;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -27,6 +30,8 @@ final readonly class UploadMediaController
         private UploadMediaHandler $handler,
         private CurrentActor $currentActor,
         private EntityManagerInterface $entityManager,
+        private Connection $connection,
+        private LoggerInterface $logger,
     ) {}
 
     #[Route('/api/admin/media', name: 'api_admin_media_upload', methods: ['POST'])]
@@ -55,8 +60,15 @@ final readonly class UploadMediaController
 
             return $this->refused($declared > UploadMediaHandler::MAX_BYTES ? InvalidUpload::tooLarge() : InvalidUpload::missing());
         }
-        if (\UPLOAD_ERR_OK !== $file->getError()) {
-            $tooLarge = \in_array($file->getError(), [\UPLOAD_ERR_INI_SIZE, \UPLOAD_ERR_FORM_SIZE], true);
+        $error = $file->getError();
+        if (\in_array($error, [\UPLOAD_ERR_NO_TMP_DIR, \UPLOAD_ERR_CANT_WRITE, \UPLOAD_ERR_EXTENSION], true)) {
+            // Panne du serveur, pas une saisie à corriger : 500 et trace dans le journal.
+            $this->logger->critical(\sprintf('Envoi impossible côté serveur (erreur PHP %d).', $error));
+
+            return $this->noStore(new JsonResponse(['error' => 'internal_error'], Response::HTTP_INTERNAL_SERVER_ERROR));
+        }
+        if (\UPLOAD_ERR_OK !== $error) {
+            $tooLarge = \in_array($error, [\UPLOAD_ERR_INI_SIZE, \UPLOAD_ERR_FORM_SIZE], true);
 
             return $this->refused($tooLarge ? InvalidUpload::tooLarge() : InvalidUpload::missing());
         }
@@ -68,12 +80,31 @@ final readonly class UploadMediaController
             $view = $this->entityManager->wrapInTransaction(fn(): UploadedMedia => ($this->handler)($command));
         } catch (InvalidUpload $e) {
             return $this->refused($e);
+        } catch (UniqueConstraintViolationException $e) {
+            // Même fichier envoyé en même temps : l'autre requête a enregistré le média entre la
+            // recherche par empreinte et l'insertion. wrapInTransaction a fermé l'EntityManager :
+            // on relit la ligne gagnante par DBAL.
+            $view = $this->existing($file->getPathname()) ?? throw $e;
         }
 
         return $this->noStore(new JsonResponse(
             ['id' => $view->id, 'url' => $view->url, 'width' => $view->width, 'height' => $view->height],
             $view->created ? Response::HTTP_CREATED : Response::HTTP_OK,
         ));
+    }
+
+    private function existing(string $path): ?UploadedMedia
+    {
+        $sha256 = hash_file('sha256', $path);
+        if (false === $sha256) {
+            return null;
+        }
+        $row = $this->connection->fetchAssociative('SELECT id, file, width, height FROM media WHERE sha256 = ?', [$sha256]);
+        if (false === $row || !\is_string($row['id']) || !\is_string($row['file']) || !\is_int($row['width']) || !\is_int($row['height'])) {
+            return null;
+        }
+
+        return new UploadedMedia($row['id'], $row['file'], '/media/' . $row['file'], $row['width'], $row['height'], false);
     }
 
     private function refused(InvalidUpload $reason): JsonResponse

@@ -17,6 +17,7 @@ const PASSED_HEADERS = [
   "ETag",
   "Last-Modified",
   "X-Content-Type-Options",
+  "Content-Security-Policy",
 ];
 
 function failure(status: 404 | 502): Response {
@@ -47,19 +48,26 @@ export async function GET(
     headers.set("If-None-Match", ifNoneMatch);
   }
 
+  // Delai sur l'arrivee des en-tetes seulement : une fois la reponse commencee, un
+  // client lent doit pouvoir lire toute l'image (AbortSignal.timeout couperait le corps).
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   let upstream: Response;
   try {
     upstream = await fetch(`${baseUrl}/api/media/${file}`, {
       headers,
       cache: "no-store",
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal: controller.signal,
     });
   } catch (cause) {
     console.error("media relay: API unreachable", cause);
     return failure(502);
+  } finally {
+    clearTimeout(timer);
   }
 
   if (upstream.status === 404) {
+    await upstream.body?.cancel();
     return failure(404);
   }
   if (upstream.status !== 200 && upstream.status !== 304) {

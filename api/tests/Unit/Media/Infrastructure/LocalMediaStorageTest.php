@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Media\Infrastructure;
 
 use App\Media\Infrastructure\LocalMediaStorage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class LocalMediaStorageTest extends TestCase
@@ -91,6 +92,50 @@ final class LocalMediaStorageTest extends TestCase
         $this->expectException(\RuntimeException::class);
 
         @$storage->store('dddddddddddddddddddddddddddddddd.png', $this->source('x'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function badDirectories(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'relative' => ['var/media'];
+        yield 'dot' => ['.'];
+        yield 'home' => ['~/media'];
+    }
+
+    #[DataProvider('badDirectories')]
+    public function testRefusesEmptyOrRelativeDirectory(string $directory): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new LocalMediaStorage($directory);
+    }
+
+    public function testAcceptsAbsoluteDirectories(): void
+    {
+        foreach (['/var/media', 'C:\\media', 'D:/media'] as $directory) {
+            // Aucune exception : seule la forme du chemin est contrôlée à la construction.
+            self::assertNull(new LocalMediaStorage($directory)->pathOf(str_repeat('a', 32) . '.png'));
+        }
+    }
+
+    public function testFailsCleanlyWhenDirectoryIsNotWritable(): void
+    {
+        // /sys est en lecture seule, même pour root : le seul dossier existant non inscriptible qu'un test sait nommer.
+        if (!is_dir('/sys') || is_writable('/sys')) {
+            self::markTestSkipped('Aucun dossier en lecture seule disponible.');
+        }
+        $storage = new LocalMediaStorage('/sys');
+
+        try {
+            $storage->store('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.png', $this->source('x'));
+            self::fail('Un dossier non inscriptible doit lever une exception.');
+        } catch (\RuntimeException $e) {
+            self::assertStringContainsString('inaccessible en écriture', $e->getMessage());
+        }
+        self::assertSame([], glob(sys_get_temp_dir() . '/.upload-*'));
     }
 
     private function source(string $content): string
