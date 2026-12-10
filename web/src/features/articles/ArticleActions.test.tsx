@@ -212,4 +212,25 @@ describe("ArticleActions", () => {
     const { container } = renderActions({ role: "agent", status: "published" });
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("keeps announcing the result once no action is left (agent publishes)", async () => {
+    resolveWith({ message: "Article publié." });
+    const agent = {
+      role: "agent",
+      agentCanPublish: true,
+      status: "draft",
+    } as const;
+    const { rerender } = renderActions(agent);
+    const status = screen.getByRole("status");
+
+    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+    await screen.findByText("Article publié.");
+    // La page relue : publie, l'agent n'a plus aucune action.
+    rerender(<ArticleActions {...props} {...agent} status="published" />);
+
+    expect(screen.queryAllByRole("button")).toEqual([]);
+    // Meme region (pas recreee) : le message reste lu et visible.
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent("Article publié.");
+  });
 });
