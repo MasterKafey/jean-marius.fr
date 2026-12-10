@@ -6,10 +6,12 @@ import {
   statusLabel,
 } from "@/features/articles/statusLabel";
 import { requireSession } from "@/features/auth/requireSession";
+import { ClearFlash } from "@/lib/ClearFlash";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
 import styles from "./page.module.css";
 
 const LIST_PATH = "/admin/articles";
+const FLASH_PARAMS = ["supprime"] as const;
 
 function filterHref(status: string | null): string {
   return status === null ? LIST_PATH : `${LIST_PATH}?status=${status}`;
@@ -40,6 +42,7 @@ export default async function ArticlesPage({
       <p role="status" className={styles.status}>
         {params.supprime === "1" ? "Article supprimé." : null}
       </p>
+      <ClearFlash params={FLASH_PARAMS} />
 
       <nav aria-label="Filtrer par statut" className={styles.filters}>
         <ul className={styles.filterList}>
@@ -96,9 +99,15 @@ export default async function ArticlesPage({
                       {statusLabel(article.status, article.scheduled)}
                     </span>
                     {article.hasPendingRevision ? (
-                      <span className={styles.revision}>
-                        Révision en attente
-                      </span>
+                      <Link
+                        href={`${LIST_PATH}/${article.id}/revision`}
+                        className={styles.revisionLink}
+                        aria-label={`Révision en attente : ${article.title}`}
+                      >
+                        <span className={styles.revision}>
+                          Révision en attente
+                        </span>
+                      </Link>
                     ) : null}
                   </span>
                 </td>

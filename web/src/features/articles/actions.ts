@@ -20,6 +20,8 @@ import {
   GENERIC_ERROR,
   INVALID_DATE,
   NOT_FOUND_MESSAGE,
+  REVISION_APPROVED_MESSAGE,
+  REVISION_REJECTED_MESSAGE,
   REVISION_SAVED_MESSAGE,
   SAVED_MESSAGE,
   UNCHANGED_MESSAGE,
@@ -241,9 +243,12 @@ const SUCCESS: Record<Exclude<Intent, "delete" | "publish">, string> = {
   submit: "Article envoyé en relecture.",
   back_to_draft: "Article renvoyé en brouillon.",
   unpublish: "Article dépublié.",
-  approve: "Révision validée.",
-  reject: "Révision rejetée.",
+  approve: REVISION_APPROVED_MESSAGE,
+  reject: REVISION_REJECTED_MESSAGE,
 };
+
+/** Drapeau d'URL lu par la page de l'article (`?revision=…`). */
+const REVISION_FLAGS = { approve: "validee", reject: "rejetee" } as const;
 
 function isIntent(value: string): value is Intent {
   return (
@@ -266,9 +271,13 @@ export async function runLifecycle(
   data: FormData,
 ): Promise<LifecycleState> {
   const id = text(data, "id");
-  const path = articlePath(id);
-  const session = await sessionForAction(path);
   const intent = text(data, "intent");
+  const path = articlePath(id);
+  // Valider ou rejeter se fait depuis la page de revision : on y revient apres le login.
+  const isDecision = intent === "approve" || intent === "reject";
+  const session = await sessionForAction(
+    isDecision && path !== LIST_PATH ? `${path}/revision` : path,
+  );
   if (session === null || !UUID.test(id) || !isIntent(intent)) {
     return state({ formError: GENERIC_ERROR });
   }
@@ -336,6 +345,13 @@ export async function runLifecycle(
     redirect(`${LIST_PATH}?supprime=1`);
   }
   revalidatePath(path);
+  if (intent === "approve" || intent === "reject") {
+    // Retour a l'article ; le message passe par un drapeau d'URL que la page
+    // efface une fois affiche (`ClearFlash`) : pas de nouvel affichage au
+    // rechargement.
+    revalidatePath(LIST_PATH);
+    redirect(`${path}?revision=${REVISION_FLAGS[intent]}`);
+  }
   if (intent === "publish") {
     const scheduled = (result.data as { scheduled?: boolean } | undefined)
       ?.scheduled;

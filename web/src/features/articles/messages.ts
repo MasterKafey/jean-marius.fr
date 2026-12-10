@@ -15,6 +15,8 @@ export const REVISION_SAVED_MESSAGE =
   "Modification enregistrée comme révision : Jean doit la valider.";
 export const UNCHANGED_MESSAGE = "Aucune modification.";
 export const DELETED_MESSAGE = "Article supprimé.";
+export const REVISION_APPROVED_MESSAGE = "Révision validée.";
+export const REVISION_REJECTED_MESSAGE = "Révision rejetée.";
 export const FIX_FIELDS_MESSAGE = "Corrigez les champs signalés.";
 export const UNSAVED_CHANGES_MESSAGE =
   "Enregistrez vos modifications avant de publier.";
