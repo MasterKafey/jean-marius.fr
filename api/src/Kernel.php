@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App;
 
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -9,7 +11,7 @@ class Kernel extends BaseKernel
 {
     use MicroKernelTrait;
 
-    private const REQUIRED_PROD_ENV_VARS = ['APP_SECRET', 'DATABASE_URL'];
+    private const array REQUIRED_PROD_ENV_VARS = ['APP_SECRET', 'DATABASE_URL'];
 
     public function boot(): void
     {

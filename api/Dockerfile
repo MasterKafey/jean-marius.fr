@@ -17,6 +17,9 @@ FROM base AS dev
 
 # APP_ENV non fixe ici : api/.env donne "dev" et phpunit force "test".
 
+# Pilote de couverture (qa:coverage, qa:infection) : dev uniquement, absent de prod.
+RUN install-php-extensions pcov && echo "pcov.enabled=1" > /usr/local/etc/php/conf.d/zz-pcov.ini
+
 # Dependances installees a la construction ; le volume nomme api_vendor est initialise depuis l image (voir README pour le rafraichir).
 COPY composer.json composer.lock symfony.lock ./
 RUN composer install --no-interaction --no-scripts
