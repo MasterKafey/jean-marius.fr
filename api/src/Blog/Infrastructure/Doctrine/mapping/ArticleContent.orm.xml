@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <embeddable name="App\Blog\Domain\ArticleContent">
+        <field name="title" type="string" length="120"/>
+        <field name="seoTitle" column="seo_title" type="string" length="70" nullable="true"/>
+        <embedded name="slug" class="App\Blog\Domain\Slug" use-column-prefix="false"/>
+        <field name="description" type="string" length="160"/>
+        <field name="body" type="text"/>
+        <field name="categoryId" column="category_id" type="guid" nullable="true"/>
+        <field name="coverMediaId" column="cover_media_id" type="guid" nullable="true"/>
+        <field name="coverAlt" column="cover_alt" type="string" length="200" nullable="true"/>
+    </embeddable>
+</doctrine-mapping>

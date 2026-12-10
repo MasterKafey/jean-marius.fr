@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <!--
+        Contenu en ligne en colonnes typées (ArticleContent et Slug sont des embeddables).
+        La révision en attente et les anciens slugs vivent dans article_revisions et
+        article_former_slugs, lues et écrites par ArticleSideTables (DBAL) : une révision
+        est nullable, ce qu'un embeddable ne sait pas exprimer.
+    -->
+    <entity name="App\Blog\Domain\Article" table="articles">
+        <indexes>
+            <index name="idx_articles_status_published_at" columns="status,published_at"/>
+            <index name="idx_articles_category_id" columns="category_id"/>
+        </indexes>
+        <unique-constraints>
+            <unique-constraint name="uniq_articles_slug" columns="slug"/>
+        </unique-constraints>
+        <id name="id" type="guid"/>
+        <field name="status" type="string" length="16" enum-type="App\Blog\Domain\ArticleStatus"/>
+        <field name="publishedAt" column="published_at" type="datetimetz_immutable" nullable="true"/>
+        <field name="version" type="integer" version="true"/>
+        <embedded name="content" class="App\Blog\Domain\ArticleContent" use-column-prefix="false"/>
+    </entity>
+</doctrine-mapping>

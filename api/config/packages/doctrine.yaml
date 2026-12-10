@@ -7,6 +7,10 @@ doctrine:
         server_version: '17'
 
         profiling_collect_backtrace: '%kernel.debug%'
+        # Tables du blog écrites en DBAL (révision en attente, anciens slugs) :
+        # hors mapping, donc hors schema:validate et migrations:diff. Leur schéma
+        # vit dans la migration et les tests d'intégration le couvrent.
+        schema_filter: '~^(?!(public\.)?(article_revisions|article_former_slugs)$)~'
         types:
             paris_date_immutable: App\Shared\Infrastructure\Doctrine\ParisDateImmutableType
     orm:
@@ -32,6 +36,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Settings/Infrastructure/Doctrine/mapping'
                 prefix: 'App\Settings\Domain'
+            Blog:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Blog/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Blog\Domain'
             Identity:
                 type: xml
                 is_bundle: false
