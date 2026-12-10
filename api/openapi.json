@@ -228,6 +228,116 @@
                 ]
             }
         },
+        "/api/admin/settings": {
+            "get": {
+                "tags": [
+                    "Réglages"
+                ],
+                "summary": "Réglages du site.",
+                "operationId": "getSettings",
+                "responses": {
+                    "200": {
+                        "description": "Réglages courants.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SettingsView"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Réglages"
+                ],
+                "summary": "Modifie les réglages du site (compte de Jean uniquement).",
+                "operationId": "changeSettings",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangeSettingsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Réglages enregistrés.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SettingsView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Données invalides. Champ possible : agentCanPublish.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
         "/api/health": {
             "get": {
                 "tags": [
@@ -416,6 +526,32 @@
                 },
                 "type": "object"
             },
+            "SettingsView": {
+                "description": "Réglages du site.",
+                "required": [
+                    "agentCanPublish"
+                ],
+                "properties": {
+                    "agentCanPublish": {
+                        "description": "L'agent peut publier directement un article pas encore en ligne.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "ChangeSettingsRequest": {
+                "description": "Nouveaux réglages (réservé au compte de Jean).",
+                "required": [
+                    "agentCanPublish"
+                ],
+                "properties": {
+                    "agentCanPublish": {
+                        "description": "Autorise l'agent à publier directement un article pas encore en ligne.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
             "Error": {
                 "description": "Erreur applicative.",
                 "required": [
@@ -490,6 +626,10 @@
         {
             "name": "Authentification",
             "description": "Authentification"
+        },
+        {
+            "name": "Réglages",
+            "description": "Réglages"
         },
         {
             "name": "Santé",
