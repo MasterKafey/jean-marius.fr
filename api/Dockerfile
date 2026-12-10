@@ -34,6 +34,10 @@ ENV APP_ENV=prod \
     DEFAULT_URI=http://localhost \
     MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0
 
+# Correctifs de securite Debian publies depuis la construction de l'image de base (gate Trivy).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY composer.json composer.lock symfony.lock ./
 RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader
 
