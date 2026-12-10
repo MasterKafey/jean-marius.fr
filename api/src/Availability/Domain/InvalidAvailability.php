@@ -15,12 +15,12 @@ final class InvalidAvailability extends \DomainException
 
     public static function missingDate(): self
     {
-        return new self('Une date est requise pour « Disponible à partir du ».', 'availableFrom');
+        return new self('Indiquez la date de disponibilité.', 'availableFrom');
     }
 
     public static function dateNotAllowed(): self
     {
-        return new self('Une date n\'est autorisée que pour « Disponible à partir du ».', 'availableFrom');
+        return new self('La date ne s\'applique qu\'au statut « Disponible à partir du ».', 'availableFrom');
     }
 
     public static function dateNotInFuture(): self
@@ -30,7 +30,7 @@ final class InvalidAvailability extends \DomainException
 
     public static function messageTooLong(): self
     {
-        return new self('Le message ne peut pas dépasser 140 caractères.', 'message');
+        return new self('140 caractères maximum.', 'message');
     }
 
     public function field(): string
