@@ -143,13 +143,13 @@ describe("Markdown", () => {
     }
   });
 
-  it("shifts headings so the page keeps a single h1", () => {
+  it("maps h1 to h2 and keeps the other levels, so the page keeps a single h1", () => {
     const c = html("# a\n\n## b\n\n### c\n\n#### d\n\n##### e\n\n###### f");
     expect(c.querySelector("h1")).toBeNull();
     const tags = Array.from(c.querySelectorAll("h2,h3,h4,h5,h6")).map(
       (h) => h.tagName,
     );
-    expect(tags).toEqual(["H2", "H3", "H4", "H5", "H6", "H6"]);
+    expect(tags).toEqual(["H2", "H2", "H3", "H4", "H5", "H6"]);
   });
 
   it("highlights fenced code and keeps it scrollable by keyboard", () => {
@@ -205,7 +205,7 @@ describe("Markdown", () => {
 
   it("keeps GFM footnotes accessible, in French", () => {
     const c = html("Texte[^1]\n\n[^1]: La note.");
-    expect(c.querySelector("section[data-footnotes] h3")).toHaveTextContent(
+    expect(c.querySelector("section[data-footnotes] h2")).toHaveTextContent(
       "Notes",
     );
     const ref = c.querySelector("a[data-footnote-ref]");
