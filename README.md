@@ -122,7 +122,7 @@ Toute action d'un agent est enregistrée dans le journal d'audit, avec l'acteur 
 - publier un article **pas encore en ligne**, seulement si le propriétaire a coché « L'agent peut publier directement » dans `/admin/reglages` (désactivé par défaut) ;
 - proposer des modifications sur un article **déjà en ligne** : elles deviennent une révision en attente, et la page publique ne change pas tant que le propriétaire ne l'a pas validée. Le réglage ci-dessus n'y change rien ;
 - créer des catégories ;
-- téléverser des images de couverture (JPEG, PNG ou WebP, 5 Mo maximum) ;
+- téléverser des images de couverture (JPEG, PNG ou WebP, 5 Mo et 40 mégapixels maximum). Chaque image est réencodée à l'envoi : ses métadonnées (EXIF, coordonnées GPS, XMP, commentaires) sont supprimées et ne sont jamais publiées ; l'orientation d'une photo de téléphone est appliquée avant ;
 - mettre à jour la disponibilité affichée sur l'accueil.
 
 ### Ce que seul le propriétaire peut faire
@@ -170,6 +170,8 @@ La réponse d'un `PUT` indique son effet dans `outcome` : `applied` (appliquée)
 ### Versions et conflits (409)
 
 Chaque écriture sur un article (modification, envoi en relecture, publication…) porte la `version` lue juste avant. Si l'article a changé entre-temps (autre onglet, autre compte), l'API répond **409** (`{"error": "conflict"}`) et n'écrit rien. Il faut alors relire l'article (`GET`), reporter sa modification sur ce nouvel état, et renvoyer avec la nouvelle version ; jamais de nouvel essai à l'aveugle avec une version devinée. Dans l'administration, le même cas affiche « Le contenu a été modifié entre-temps. Rechargez la page. ».
+
+Les catégories (renommage, suppression) et les réglages ne portent pas de version : la dernière écriture l'emporte. Ces actions sont réservées au propriétaire, en pratique seul à écrire.
 
 ### Dans le navigateur
 
