@@ -1,48 +1,113 @@
 # jean-marius.fr
 
-Site vitrine d'un architecte freelance. Monorepo :
+Site vitrine d'un architecte freelance, conçu comme une vitrine de code : architecture, tests et chaîne de qualité sont versionnés et vérifiés automatiquement à chaque modification. Monorepo :
 
 - `api/` : API REST Symfony 7.4 (PHP 8.4, FrankenPHP), modules DDD `src/<Module>/{Domain,Application,Infrastructure}`
-- `web/` : front Next.js (ajoute plus tard)
+- `web/` : front Next.js 16 (Node 24, pnpm 10), client typé généré depuis le contrat OpenAPI
+- `compose.yaml` et `compose.e2e.yaml` : stack de développement et stack de tests de bout en bout
 
-## Prerequis
+## Prérequis
 
 - Docker (Compose v2+)
+- Node 24 et pnpm 10 pour lancer les commandes du front en local (`web/`). L'API se pilote entièrement dans Docker : aucune installation locale de PHP n'est nécessaire.
 
-Aucune installation locale de PHP ou Node n'est necessaire.
-
-## Demarrage
+## Démarrage
 
 ```bash
-cp .env.example .env   # optionnel : des valeurs de developpement par defaut existent
+cp .env.example .env   # optionnel : des valeurs de développement par défaut existent
 docker compose up
 ```
 
-- API : http://localhost:8080 (sante : `curl localhost:8080/api/health` renvoie `{"status":"ok"}`)
+- API : http://localhost:8080 (santé : `curl localhost:8080/api/health` renvoie `{"status":"ok"}`)
+- Front : http://localhost:3000
 - PostgreSQL 17 : `localhost:5432`
 
-Si le port 5432 est deja pris sur votre machine : `DB_PORT=5433 docker compose up`.
+Si le port 5432 est déjà pris sur votre machine : `DB_PORT=5433 docker compose up`.
 
-### Dependances PHP
+### Dépendances PHP
 
-Les dependances sont installees a la construction de l'image et conservees dans le volume nomme `api_vendor`. Apres une modification de `composer.lock`, les rafraichir avec :
+Les dépendances sont installées à la construction de l'image et conservées dans le volume nommé `api_vendor`. Après une modification de `composer.lock`, les rafraîchir avec :
 
 ```bash
 docker compose run --rm api composer install
-# ou, depuis zero
+# ou, depuis zéro
 docker compose build api && docker compose down && docker volume rm <projet>_api_vendor
 ```
 
 ### Production
 
-L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET` et `DATABASE_URL` **doivent** etre injectes en variables d'environnement reelles ; s'ils manquent, l'application refuse de demarrer au lieu d'utiliser des valeurs de developpement.
+L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET` et `DATABASE_URL` **doivent** être injectés en variables d'environnement réelles ; s'ils manquent, l'application refuse de démarrer au lieu d'utiliser des valeurs de développement.
 
-## Qualite
+## Quality gates
 
-Tests de l'API :
+Le workflow `.github/workflows/ci.yml` (déclenché sur chaque pull request et sur chaque push vers `main`) est composé de jobs indépendants. Chacun est une gate bloquante : ses noms sont ceux à déclarer comme _required status checks_ dans la protection de la branche `main`. Le workflow n'utilise aucun secret, les pull requests de forks tournent donc sans accès à des secrets.
+
+| Job             | Ce qu'il bloque                                                                                                             | Équivalent local                                                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `api-static`    | PHPStan (niveau max), Deptrac (frontières DDD), Rector (dry-run), php-cs-fixer, schéma Doctrine, démarrage du noyau en prod | `docker compose run --rm api composer <script>` avec `qa:phpstan`, `qa:deptrac`, `qa:rector`, `qa:cs`, `qa:doctrine`, `qa:prod-boot`|
+| `api-tests`     | Tests PHPUnit (paratest) et couverture de lignes ≥ 90 % sur `Domain` et `Application` ; rapport JUnit publié en artefact   | `docker compose run --rm api composer qa:tests` puis `composer qa:coverage`                                                |
+| `api-infection` | Mutation testing, MSI ≥ 85 % sur `Domain`                                                                                   | `docker compose run --rm api composer qa:infection`                                                                        |
+| `web-static`    | ESLint, TypeScript, Prettier                                                                                                | `cd web && pnpm lint && pnpm typecheck && pnpm format:check`                                                               |
+| `web-tests`     | Tests Vitest                                                                                                                | `cd web && pnpm test`                                                                                                      |
+| `contract`      | `api/openapi.json` à jour, puis types du front synchronisés avec ce contrat                                                 | `docker compose run --rm api composer qa:openapi` puis `cd web && pnpm qa:api`                                             |
+| `commitlint`    | Messages de commit non conformes à Conventional Commits (commits de la PR, de `base.sha` à `head.sha`)                      | `pnpm install && pnpm exec commitlint --from origin/main --to HEAD`                                                        |
+| `security`      | `composer audit`, `pnpm audit --audit-level high`, secrets dans tout l'historique (gitleaks)                                | `composer qa:audit` (dans `api`), `cd web && pnpm audit --audit-level high`, gitleaks avec `.gitleaks.toml`                |
+| `images`        | Construction des images `api` et `web` en cible `prod` ; vulnérabilités HIGH/CRITICAL corrigeables (Trivy)                  | `docker build --target prod api` et `docker build --target prod web`, puis `trivy image <image>`                           |
+| `e2e`           | Parcours Playwright (mobile et desktop) et seuils Lighthouse CI sur la stack complète                                       | voir ci-dessous                                                                                                            |
+
+Les gates du back et du front s'enchaînent aussi en une commande : `docker compose run --rm api composer qa` (dans cet ordre : phpstan, deptrac, rector, cs, openapi, tests, couverture, infection, audit, doctrine, démarrage prod) et `cd web && pnpm qa`.
+
+Particularités :
+
+- **Dépôt personnel et gitleaks** : `gitleaks/gitleaks-action` n'exige de licence (`GITLEAKS_LICENSE`) que pour les comptes _organization_. Ce dépôt étant sous un compte personnel, aucune n'est configurée. `.gitleaks.toml` étend les règles par défaut et n'autorise qu'un seul cas précis : le mot de passe des comptes e2e jetables, dans les deux fichiers qui le portent.
+- **Actions épinglées** : toutes les actions tierces sont référencées par SHA de commit (version en commentaire) ; Dependabot les met à jour chaque semaine, avec les dépendances Composer, npm et Docker.
+- **Commits** : le format est Conventional Commits (`commitlint.config.mjs`, dépendances dans le `package.json` racine). Sur un push vers `main`, la gate n'est pas rejouée : les commits ont déjà été contrôlés dans leur pull request.
+
+### Tests de bout en bout et Lighthouse
+
+`pnpm e2e` (Playwright) et `pnpm lhci` (Lighthouse CI) ciblent **la stack e2e sur `http://localhost:3000`**, pas un serveur de développement. Il faut donc la démarrer d'abord, avec `--wait` pour attendre les healthchecks :
 
 ```bash
-docker compose run --rm api bin/phpunit
+docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait
+cd web
+pnpm exec playwright install chromium   # une fois
+pnpm e2e
+pnpm lhci
+cd ..
+docker compose -f compose.yaml -f compose.e2e.yaml down -v
 ```
 
-Les autres commandes (analyse statique, architecture, mutation, e2e) seront ajoutees avec les taches suivantes.
+Si le port 3000 est occupé : `WEB_PORT=3100` au démarrage de la stack, puis `E2E_BASE_URL=http://localhost:3100 pnpm e2e` (et, pour Lighthouse, `pnpm lhci --collect.url=http://localhost:3100/`). La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y lancer `composer qa`, qui partage ses données de test avec elle.
+
+## Piloter le site avec un agent
+
+Le site est pensé pour être administré par un agent IA (navigateur ou API) sous le contrôle du propriétaire. L'agent a son propre compte, de rôle `agent`, distinct de celui du propriétaire.
+
+1. **Créer le compte agent** (le mot de passe est demandé de façon masquée, 16 caractères minimum) :
+
+   ```bash
+   docker compose run --rm api php bin/console app:account:create <email> agent
+   ```
+
+2. **Émettre un jeton personnel** pour l'accès à l'API (en-tête `Authorization: Bearer <jeton>`). Il est affiché une seule fois, avec son identifiant ; seule son empreinte est stockée :
+
+   ```bash
+   docker compose run --rm api php bin/console app:token:issue <email> <nom-du-jeton>
+   ```
+
+3. **Révoquer un jeton** à partir de l'identifiant affiché à l'émission :
+
+   ```bash
+   docker compose run --rm api php bin/console app:token:revoke <identifiant-du-jeton>
+   ```
+
+4. **Profil Chrome dédié** : pour qu'un agent pilote l'administration (`/admin`) dans un navigateur, créer un profil Chrome réservé à cet usage et s'y connecter avec le compte agent. Ne jamais utiliser le profil, la session ni les mots de passe enregistrés du propriétaire : l'agent ne doit voir et pouvoir faire que ce que son rôle autorise.
+
+Toute action d'un agent est enregistrée dans le journal d'audit, avec l'acteur et le moment de l'action.
+
+## Qualité : lancer les gates en local
+
+```bash
+docker compose run --rm api composer qa   # back, base de test comprise
+cd web && pnpm qa                          # front
+```

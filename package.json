@@ -1,0 +1,13 @@
+{
+  "name": "jean-marius-fr",
+  "private": true,
+  "description": "Outillage du monorepo (commitlint). Le front est dans web/, l'API dans api/.",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^20.0.0",
+    "@commitlint/config-conventional": "^20.0.0"
+  }
+}

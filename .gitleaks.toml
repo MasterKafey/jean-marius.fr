@@ -1,0 +1,20 @@
+# Configuration gitleaks : regles par defaut + une allowlist etroite.
+# Syntaxe [[allowlists]] avec "condition" : gitleaks >= 8.25 (la CI fige GITLEAKS_VERSION).
+title = "jean-marius.fr"
+
+[extend]
+useDefault = true
+
+# Fixtures e2e : comptes jetables crees uniquement par `app:e2e:seed` (APP_ENV=test)
+# sur une base tmpfs detruite apres le job. Valeur ignoree si et seulement si elle
+# apparait dans l'un de ces deux fichiers (condition AND : chemin ET motif exact).
+[[allowlists]]
+description = "Mot de passe des comptes e2e jetables (seed et helpers Playwright)"
+condition = "AND"
+paths = [
+  '''^api/src/Identity/Infrastructure/Console/SeedE2eCommand\.php$''',
+  '''^web/e2e/helpers\.ts$''',
+]
+regexes = [
+  '''e2e-password-0123456789''',
+]
