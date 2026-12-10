@@ -202,6 +202,115 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/auth/logout', 'post', 401);
     }
 
+    public function testBlogArticleLifecycleMatchesContract(): void
+    {
+        $owner = $this->token();
+        $agent = $this->agentToken();
+        $category = $this->blog($owner, 'POST', '/api/admin/categories', ['name' => 'Architecture']);
+        $this->assertMatchesContract('/api/admin/categories', 'post', 201);
+
+        $article = $this->blog($agent, 'POST', '/api/admin/articles', ['title' => 'Un article', 'description' => 'Résumé.', 'body' => 'Texte', 'categoryId' => $category['id']]);
+        $this->assertMatchesContract('/api/admin/articles', 'post', 201);
+        $id = $article['id'];
+        self::assertIsString($id);
+
+        $this->blog($agent, 'PUT', '/api/admin/articles/' . $id, ['version' => 1, 'changes' => ['title' => 'Titre']]);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'put');
+        $this->blog($agent, 'POST', \sprintf('/api/admin/articles/%s/submit-for-review', $id), ['version' => 2]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/submit-for-review', 'post');
+        $this->blog($agent, 'POST', \sprintf('/api/admin/articles/%s/back-to-draft', $id), ['version' => 3]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/back-to-draft', 'post');
+        $this->blog($agent, 'POST', \sprintf('/api/admin/articles/%s/publish', $id), ['version' => 4]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/publish', 'post', 403);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/articles/%s/publish', $id), ['version' => 4, 'publishedAt' => '2026-12-01T10:00:00+01:00']);
+        $this->assertMatchesContract('/api/admin/articles/{id}/publish', 'post');
+
+        $this->blog($agent, 'PUT', '/api/admin/articles/' . $id, ['version' => 5, 'changes' => ['body' => 'Révision']]);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'put');
+        $this->blog($agent, 'GET', '/api/admin/articles/' . $id);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'get');
+        $this->blog($agent, 'GET', '/api/admin/articles');
+        $this->assertMatchesContract('/api/admin/articles', 'get');
+        $this->blog($agent, 'POST', \sprintf('/api/admin/articles/%s/revision/approve', $id), ['version' => 6]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/revision/approve', 'post', 403);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/articles/%s/revision/approve', $id), ['version' => 6]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/revision/approve', 'post');
+
+        $this->blog($agent, 'PUT', '/api/admin/articles/' . $id, ['version' => 7, 'changes' => ['body' => 'Autre']]);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/articles/%s/revision/reject', $id), ['version' => 8]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/revision/reject', 'post');
+        $this->blog($agent, 'POST', \sprintf('/api/admin/articles/%s/unpublish', $id), ['version' => 9]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/unpublish', 'post', 403);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/articles/%s/unpublish', $id), ['version' => 9]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/unpublish', 'post');
+
+        $this->blog($owner, 'DELETE', '/api/admin/articles/' . $id, ['version' => 1]);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'delete', 409);
+        $this->blog($agent, 'DELETE', '/api/admin/articles/' . $id, ['version' => 10]);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'delete', 403);
+        $this->blog($owner, 'DELETE', '/api/admin/articles/' . $id, ['version' => 10]);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'delete', 204);
+        $this->blog($owner, 'GET', '/api/admin/articles/' . $id);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'get', 404);
+    }
+
+    public function testBlogArticleErrorsMatchContract(): void
+    {
+        $owner = $this->token();
+
+        $this->blog($owner, 'GET', '/api/admin/articles?status=nope');
+        $this->assertMatchesContract('/api/admin/articles', 'get', 422);
+        $this->client->request('GET', '/api/admin/articles');
+        $this->assertMatchesContract('/api/admin/articles', 'get', 401);
+        $this->blog($owner, 'POST', '/api/admin/articles', '{');
+        $this->assertMatchesContract('/api/admin/articles', 'post', 400);
+        $this->blog($owner, 'POST', '/api/admin/articles', ['title' => '']);
+        $this->assertMatchesContract('/api/admin/articles', 'post', 422);
+
+        $article = $this->blog($owner, 'POST', '/api/admin/articles', ['title' => 'Brouillon']);
+        $id = $article['id'];
+        self::assertIsString($id);
+        $this->blog($owner, 'GET', '/api/admin/articles/' . $id);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'get');
+        $this->blog($owner, 'PUT', '/api/admin/articles/' . $id, ['version' => 9, 'changes' => []]);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'put', 409);
+        $this->blog($owner, 'PUT', '/api/admin/articles/' . $id, ['changes' => []]);
+        $this->assertMatchesContract('/api/admin/articles/{id}', 'put', 422);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/articles/%s/publish', $id), ['version' => 1]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/publish', 'post', 422);
+        $this->blog($owner, 'POST', '/api/admin/articles/0190aaaa-0000-7000-8000-000000000000/publish', ['version' => 1]);
+        $this->assertMatchesContract('/api/admin/articles/{id}/publish', 'post', 404);
+    }
+
+    public function testBlogCategoriesMatchContract(): void
+    {
+        $owner = $this->token();
+        $agent = $this->agentToken();
+        $category = $this->blog($agent, 'POST', '/api/admin/categories', ['name' => 'Agents']);
+        $id = $category['id'];
+        self::assertIsString($id);
+
+        $this->blog($agent, 'POST', '/api/admin/categories', ['name' => 'agents']);
+        $this->assertMatchesContract('/api/admin/categories', 'post', 422);
+        $this->blog($agent, 'GET', '/api/admin/categories');
+        $this->assertMatchesContract('/api/admin/categories', 'get');
+        $this->blog($agent, 'PUT', '/api/admin/categories/' . $id, ['name' => 'Agents IA']);
+        $this->assertMatchesContract('/api/admin/categories/{id}', 'put');
+        $this->blog($agent, 'PUT', '/api/admin/categories/0190aaaa-0000-7000-8000-000000000000', ['name' => 'X']);
+        $this->assertMatchesContract('/api/admin/categories/{id}', 'put', 404);
+
+        $this->blog($agent, 'POST', '/api/admin/articles', ['title' => 'Classé', 'categoryId' => $id]);
+        $this->blog($agent, 'DELETE', '/api/admin/categories/' . $id);
+        $this->assertMatchesContract('/api/admin/categories/{id}', 'delete', 403);
+        $this->blog($owner, 'DELETE', '/api/admin/categories/' . $id);
+        $this->assertMatchesContract('/api/admin/categories/{id}', 'delete', 422);
+
+        $empty = $this->blog($owner, 'POST', '/api/admin/categories', ['name' => 'Vide']);
+        self::assertIsString($empty['id']);
+        $this->blog($owner, 'DELETE', '/api/admin/categories/' . $empty['id']);
+        $this->assertMatchesContract('/api/admin/categories/{id}', 'delete', 204);
+    }
+
     private function assertMatchesContract(string $path, string $method, int $status = 200): void
     {
         self::assertResponseStatusCodeSame($status);
@@ -220,6 +329,31 @@ final class OpenApiConformanceTest extends WebTestCase
         $login = self::getContainer()->get(Login::class);
 
         return $login($this->email, self::PASSWORD)->token;
+    }
+
+    private function agentToken(): string
+    {
+        $email = 'agent-' . $this->email;
+        self::getContainer()->get(CreateAccount::class)($email, self::PASSWORD, ActorRole::Agent);
+
+        return self::getContainer()->get(Login::class)($email, self::PASSWORD)->token;
+    }
+
+    /**
+     * @param array<string, mixed>|string|null $body
+     *
+     * @return array<array-key, mixed>
+     */
+    private function blog(string $token, string $method, string $path, array|string|null $body = null): array
+    {
+        $content = \is_array($body) ? json_encode($body, \JSON_THROW_ON_ERROR) : $body;
+        $this->client->request($method, $path, server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $token], content: $content);
+        $raw = (string) $this->client->getResponse()->getContent();
+
+        $data = '' === $raw ? [] : json_decode($raw, true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+
+        return $data;
     }
 
     private function login(string $email, string $password): void

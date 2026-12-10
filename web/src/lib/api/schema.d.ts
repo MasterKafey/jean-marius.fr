@@ -38,6 +38,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/articles/{id}/submit-for-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envoie un brouillon en relecture.
+         * @description Exige un article complet : titre, slug, description, contenu, catégorie, texte alternatif si une couverture est choisie.
+         */
+        post: operations["submitArticleForReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}/back-to-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renvoie un article en relecture vers les brouillons. */
+        post: operations["sendArticleBackToDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publie un article complet.
+         * @description L'agent ne publie que si Jean l'a autorisé (réglage agentCanPublish), et jamais un article dépublié. Une date future programme l'article.
+         */
+        post: operations["publishArticle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dépublie un article (compte de Jean uniquement). */
+        post: operations["unpublishArticle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}/revision/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Valide la révision en attente (compte de Jean uniquement).
+         * @description La révision remplace le contenu en ligne ; un changement de slug garde l'ancien (redirection 308).
+         */
+        post: operations["approveRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}/revision/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rejette la révision en attente (compte de Jean uniquement). */
+        post: operations["rejectRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Articles, du plus récent au plus ancien. */
+        get: operations["listArticles"];
+        put?: never;
+        /** Crée un brouillon. */
+        post: operations["createArticle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/articles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Un article, avec sa révision en attente. */
+        get: operations["getArticle"];
+        /**
+         * Modifie un article.
+         * @description Sur un article publié (même programmé), la modification de l'agent, ou de Jean avec asRevision, devient l'unique révision en attente : le contenu en ligne ne change pas. Revenir exactement au contenu en ligne retire la révision (outcome unchanged).
+         */
+        put: operations["editArticle"];
+        post?: never;
+        /**
+         * Supprime un article (compte de Jean uniquement).
+         * @description Un article publié doit d'abord être dépublié.
+         */
+        delete: operations["deleteArticle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catégories, par ordre alphabétique. */
+        get: operations["listCategories"];
+        put?: never;
+        /** Crée une catégorie. */
+        post: operations["createCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Renomme une catégorie.
+         * @description Le slug ne change pas : les URLs restent stables.
+         */
+        put: operations["renameCategory"];
+        post?: never;
+        /** Supprime une catégorie vide (compte de Jean uniquement). */
+        delete: operations["deleteCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -265,6 +458,244 @@ export interface components {
              */
             height: number;
         };
+        /** @enum {string} */
+        ArticleStatus: "draft" | "in_review" | "published" | "unpublished";
+        /** @description Contenu d'un article (en ligne ou révision). */
+        ArticleContentView: {
+            title: string;
+            /** @description Titre pour les moteurs de recherche, sinon le titre. */
+            seoTitle: string | null;
+            /** @example industrialiser-le-code-assiste */
+            slug: string;
+            /** @description Vide possible tant que l'article est un brouillon. */
+            description: string;
+            /** @description Corps en Markdown (HTML brut non interprété). */
+            body: string;
+            /** Format: uuid */
+            categoryId: string | null;
+            /**
+             * Format: uuid
+             * @description Image de couverture (POST /api/admin/media).
+             */
+            coverMediaId: string | null;
+            /** @description Texte alternatif de la couverture. */
+            coverAlt: string | null;
+            /**
+             * @description Chemin public de la couverture, servi par le front.
+             * @example /media/0123456789abcdef0123456789abcdef.png
+             */
+            coverUrl: string | null;
+        };
+        /** @description Révision en attente d'un article publié : seul Jean la valide ou la rejette. */
+        PendingRevisionView: {
+            /** @description Contenu complet proposé. */
+            content: components["schemas"]["ArticleContentView"];
+            /** @description Rôle de l'auteur de la révision. */
+            authorRole: components["schemas"]["ActorRole"];
+            /**
+             * Format: date-time
+             * @description Date de la révision (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            createdAt: string;
+            /**
+             * @description Champs qui diffèrent du contenu en ligne, par ordre alphabétique.
+             * @example [
+             *       "body",
+             *       "title"
+             *     ]
+             */
+            changedFields: string[];
+        };
+        /** @description Article vu par l'administration. */
+        ArticleAdminView: {
+            /** Format: uuid */
+            id: string;
+            /** @description Brouillon, En relecture, Publié (ou Programmé), Dépublié. */
+            status: components["schemas"]["ArticleStatus"];
+            /** @description Publié avec une date future : « Programmé », pas encore visible. */
+            scheduled: boolean;
+            /**
+             * @description Version courante, à renvoyer avec toute écriture (verrou optimiste).
+             * @example 3
+             */
+            version: number;
+            /** @description Contenu en ligne. */
+            content: components["schemas"]["ArticleContentView"];
+            /** @description Révision en attente, ou null. */
+            pendingRevision: components["schemas"]["PendingRevisionView"] | null;
+            /**
+             * Format: date-time
+             * @description Date de publication (ISO 8601, heure de Paris), null si jamais publié.
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            publishedAt: string | null;
+            /** @description Anciens slugs, redirigés vers le slug courant (308). */
+            formerSlugs: string[];
+            /**
+             * Format: date-time
+             * @description Création (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Dernier changement : contenu, statut ou révision (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            updatedAt: string;
+        };
+        /** @description Ligne de la liste des articles. */
+        ArticleAdminSummary: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["ArticleStatus"];
+            /** @description Publié avec une date future : « Programmé ». */
+            scheduled: boolean;
+            /** @description Titre en ligne. */
+            title: string;
+            /** @description Slug en ligne. */
+            slug: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            publishedAt: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            updatedAt: string;
+            /** @description Une révision attend la validation de Jean. */
+            hasPendingRevision: boolean;
+        };
+        /** @enum {string} */
+        EditOutcome: "applied" | "revision_saved" | "unchanged";
+        /** @description Résultat d'une modification. */
+        EditArticleResult: {
+            /** @description applied : contenu en ligne modifié ; revision_saved : révision en attente de Jean ; unchanged : rien à enregistrer. */
+            outcome: components["schemas"]["EditOutcome"];
+            article: components["schemas"]["ArticleAdminView"];
+        };
+        /** @description Catégorie du blog. */
+        CategoryView: {
+            /** Format: uuid */
+            id: string;
+            /** @example Architecture */
+            name: string;
+            /**
+             * @description Déduit du nom à la création, puis fixe.
+             * @example architecture
+             */
+            slug: string;
+            /**
+             * @description Articles de la catégorie, tout statut.
+             * @example 4
+             */
+            articleCount: number;
+        };
+        /** @description Contenu d'un nouvel article. */
+        ArticleContentInput: {
+            title: string;
+            /**
+             * @description Facultatif : déduit du titre (suffixé -2, -3… s'il est pris).
+             * @default null
+             */
+            slug: string;
+            /** @default null */
+            seoTitle: string | null;
+            /** @default null */
+            description: string;
+            /**
+             * @description Markdown.
+             * @default null
+             */
+            body: string;
+            /**
+             * Format: uuid
+             * @description Catégorie existante.
+             * @default null
+             */
+            categoryId: string | null;
+            /**
+             * Format: uuid
+             * @description Média existant (POST /api/admin/media).
+             * @default null
+             */
+            coverMediaId: string | null;
+            /**
+             * @description Obligatoire pour publier si une couverture est choisie.
+             * @default null
+             */
+            coverAlt: string | null;
+        };
+        /** @description Champs de contenu modifiés (les autres sont conservés). */
+        ArticleContentChanges: {
+            /** @default null */
+            title: string;
+            /** @default null */
+            slug: string;
+            /** @default null */
+            seoTitle: string | null;
+            /** @default null */
+            description: string;
+            /** @default null */
+            body: string;
+            /**
+             * Format: uuid
+             * @default null
+             */
+            categoryId: string | null;
+            /**
+             * Format: uuid
+             * @default null
+             */
+            coverMediaId: string | null;
+            /** @default null */
+            coverAlt: string | null;
+        };
+        /** @description Modification d'un article. */
+        EditArticleRequest: {
+            /**
+             * @description Version lue par le client (409 si elle n'est plus courante).
+             * @example 3
+             */
+            version: number;
+            changes: components["schemas"]["ArticleContentChanges"];
+            /**
+             * @description Article publié : Jean propose sa modification comme révision. Celle de l'agent l'est toujours.
+             * @default false
+             */
+            asRevision: boolean;
+        };
+        /** @description Version de l'article que le client a lue : l'action porte exactement sur cet état. */
+        VersionRequest: {
+            /**
+             * @description Version lue (409 si elle n'est plus courante).
+             * @example 3
+             */
+            version: number;
+        };
+        /** @description Publication d'un article. */
+        PublishArticleRequest: {
+            /**
+             * @description Version lue (409 si elle n'est plus courante).
+             * @example 3
+             */
+            version: number;
+            /**
+             * Format: date-time
+             * @description ISO 8601 avec décalage (secondes facultatives). Passée : antidatage ; future : programmation. Sans date : maintenant, ou la date de première publication.
+             * @default null
+             * @example 2027-01-05T09:00:00+01:00
+             */
+            publishedAt: string | null;
+        };
+        /** @description Nom d'une catégorie. */
+        CategoryNameRequest: {
+            /** @example Architecture */
+            name: string;
+        };
         /** @description Erreur applicative. */
         Error: {
             /**
@@ -363,6 +794,947 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvailabilityView"];
+                };
+            };
+        };
+    };
+    submitArticleForReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Article en relecture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article incomplet ou pas en brouillon. Champs possibles : version, status, title, seoTitle, description, body, categoryId, coverAlt. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    sendArticleBackToDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Article en brouillon. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article pas en relecture. Champs possibles : version, status. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    publishArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishArticleRequest"];
+            };
+        };
+        responses: {
+            /** @description Article publié ou programmé. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description L'agent n'a pas le droit de publier. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article incomplet, déjà publié ou date invalide. Champs possibles : version, publishedAt, status, title, seoTitle, description, body, categoryId, coverAlt. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    unpublishArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Article dépublié. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article pas publié. Champs possibles : version, status. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    approveRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Révision validée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : la révision a changé depuis que Jean l'a vue. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Aucune révision, ou révision invalide. Champs possibles : version, revision, title, seoTitle, description, body, categoryId, coverAlt. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    rejectRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Révision rejetée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : la révision a changé depuis que Jean l'a vue. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Aucune révision en attente. Champs possibles : version, revision. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    listArticles: {
+        parameters: {
+            query?: {
+                /** @description Filtre facultatif par statut. */
+                status?: "draft" | "in_review" | "published" | "unpublished";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste des articles. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminSummary"][];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Statut inconnu. Champ possible : status. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    createArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArticleContentInput"];
+            };
+        };
+        responses: {
+            /** @description Brouillon créé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Données invalides. Champs possibles : title, seoTitle, slug, description, body, categoryId, coverMediaId, coverAlt. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    getArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'article. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArticleAdminView"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditArticleRequest"];
+            };
+        };
+        responses: {
+            /** @description Modification appliquée, enregistrée comme révision, ou sans effet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditArticleResult"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : l'article a été modifié entre-temps. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Données invalides. Champs possibles : version, changes, asRevision, title, seoTitle, slug, description, body, categoryId, coverMediaId, coverAlt. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    deleteArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Article supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Article introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : l'article a été modifié entre-temps. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version absente ou article encore publié. Champs possibles : version, status. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    listCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste des catégories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryView"][];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryNameRequest"];
+            };
+        };
+        responses: {
+            /** @description Catégorie créée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nom invalide ou déjà pris. Champ possible : name. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    renameCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryNameRequest"];
+            };
+        };
+        responses: {
+            /** @description Catégorie renommée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Catégorie introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Nom invalide ou déjà pris. Champ possible : name. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    deleteCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catégorie supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Catégorie introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description La catégorie contient des articles (en ligne ou en révision). Champ possible : name. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
                 };
             };
         };

@@ -9,6 +9,8 @@ use App\Settings\Application\ChangeSettingsHandler;
 use App\Settings\Application\SettingsView;
 use App\Settings\Infrastructure\Http\Schema\ChangeSettingsRequestSchema;
 use App\Settings\Infrastructure\Http\Schema\SettingsViewSchema;
+use App\Shared\Infrastructure\Http\JsonBody;
+use App\Shared\Infrastructure\Http\JsonResponses;
 use App\Shared\Infrastructure\Http\Schema\ErrorSchema;
 use App\Shared\Infrastructure\Http\Schema\ViolationsSchema;
 use App\Shared\Infrastructure\Security\CurrentActor;
@@ -17,7 +19,6 @@ use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 final readonly class ChangeSettingsController
@@ -46,21 +47,12 @@ final readonly class ChangeSettingsController
     #[OA\Response(response: 422, description: 'Données invalides. Champ possible : agentCanPublish.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
     public function __invoke(Request $request): JsonResponse
     {
-        try {
-            $payload = json_decode($request->getContent(), true, 3, \JSON_THROW_ON_ERROR);
-        } catch (\JsonException) {
-            return $this->invalidRequest();
-        }
-        if (!\is_array($payload)) {
-            return $this->invalidRequest();
-        }
+        // Corps illisible : 400 invalid_request (JsonErrorListener).
+        $payload = JsonBody::decode($request);
 
         $value = $payload['agentCanPublish'] ?? null;
         if (!\is_bool($value) || 1 !== \count($payload)) {
-            return $this->noStore(new JsonResponse(
-                ['violations' => [['field' => 'agentCanPublish', 'message' => 'Valeur invalide.']]],
-                Response::HTTP_UNPROCESSABLE_ENTITY,
-            ));
+            return JsonResponses::violations([['field' => 'agentCanPublish', 'message' => 'Valeur invalide.']]);
         }
 
         $command = new ChangeSettings($value, $this->currentActor->get());
@@ -69,18 +61,6 @@ final readonly class ChangeSettingsController
         // Forbidden est traduite en 403 par JsonErrorListener.
         $view = $this->entityManager->wrapInTransaction(fn(): SettingsView => ($this->handler)($command));
 
-        return $this->noStore(new JsonResponse($view));
-    }
-
-    private function invalidRequest(): JsonResponse
-    {
-        return $this->noStore(new JsonResponse(['error' => 'invalid_request'], Response::HTTP_BAD_REQUEST));
-    }
-
-    private function noStore(JsonResponse $response): JsonResponse
-    {
-        $response->headers->set('Cache-Control', 'no-store');
-
-        return $response;
+        return JsonResponses::ok($view);
     }
 }

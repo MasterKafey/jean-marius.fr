@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Blog\Infrastructure\Http\Admin\Schema;
+
+use App\Blog\Domain\ArticleStatus;
+use OpenApi\Attributes as OA;
+
+/**
+ * Description OpenAPI de App\Blog\Application\ArticleAdminSummary.
+ */
+#[OA\Schema(
+    description: 'Ligne de la liste des articles.',
+    required: ['id', 'status', 'scheduled', 'title', 'slug', 'publishedAt', 'updatedAt', 'hasPendingRevision'],
+)]
+final class ArticleAdminSummarySchema
+{
+    #[OA\Property(format: 'uuid')]
+    public string $id;
+
+    #[OA\Property]
+    public ArticleStatus $status;
+
+    #[OA\Property(description: 'Publié avec une date future : « Programmé ».')]
+    public bool $scheduled;
+
+    #[OA\Property(description: 'Titre en ligne.')]
+    public string $title;
+
+    #[OA\Property(description: 'Slug en ligne.')]
+    public string $slug;
+
+    #[OA\Property(type: ['string', 'null'], format: 'date-time', example: '2026-12-10T09:30:00+01:00')]
+    public ?string $publishedAt = null;
+
+    #[OA\Property(format: 'date-time', example: '2026-12-10T09:30:00+01:00')]
+    public string $updatedAt;
+
+    #[OA\Property(description: 'Une révision attend la validation de Jean.')]
+    public bool $hasPendingRevision;
+}

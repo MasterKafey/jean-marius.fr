@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Blog\Domain;
 
-final class CategoryNotFound extends \DomainException
+use App\Shared\Domain\NotFound;
+
+final class CategoryNotFound extends NotFound
 {
     public static function withId(string $id): self
     {

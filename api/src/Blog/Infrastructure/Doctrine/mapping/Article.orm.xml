@@ -20,6 +20,8 @@
         <field name="status" type="string" length="16" enum-type="App\Blog\Domain\ArticleStatus"/>
         <field name="publishedAt" column="published_at" type="datetimetz_immutable" nullable="true"/>
         <field name="version" type="integer" version="true"/>
+        <field name="createdAt" column="created_at" type="datetimetz_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
         <embedded name="content" class="App\Blog\Domain\ArticleContent" use-column-prefix="false"/>
     </entity>
 </doctrine-mapping>

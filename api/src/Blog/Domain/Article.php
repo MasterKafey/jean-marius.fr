@@ -26,10 +26,15 @@ final class Article
     /** @var list<string> */
     private array $formerSlugs = [];
 
+    private \DateTimeImmutable $updatedAt;
+
     private function __construct(
         private readonly string $id,
         private ArticleContent $content,
-    ) {}
+        private readonly \DateTimeImmutable $createdAt,
+    ) {
+        $this->updatedAt = $createdAt;
+    }
 
     /**
      * Un brouillon peut être incomplet, mais jamais invalide (titre, longueurs).
@@ -40,7 +45,7 @@ final class Article
     {
         self::assertValid($content, false);
 
-        $article = new self($id, $content);
+        $article = new self($id, $content, $at);
         $article->record(ArticleEvent::created($article, $actor, $at));
 
         return $article;
@@ -55,7 +60,7 @@ final class Article
         self::assertValid($this->content, true);
 
         $this->status = ArticleStatus::InReview;
-        $this->record(ArticleEvent::submittedForReview($this, $actor, $at));
+        $this->changed(ArticleEvent::submittedForReview($this, $actor, $at));
     }
 
     /**
@@ -66,7 +71,7 @@ final class Article
         $this->assertStatusIn([ArticleStatus::InReview]);
 
         $this->status = ArticleStatus::Draft;
-        $this->record(ArticleEvent::sentBackToDraft($this, $actor, $at));
+        $this->changed(ArticleEvent::sentBackToDraft($this, $actor, $at));
     }
 
     /**
@@ -93,7 +98,7 @@ final class Article
         }
         $this->publishedAt = $publishedAt ?? $previous ?? $at;
         $this->status = ArticleStatus::Published;
-        $this->record(ArticleEvent::published($this, $this->publishedAt, $actor, $at));
+        $this->changed(ArticleEvent::published($this, $this->publishedAt, $actor, $at));
     }
 
     /**
@@ -106,7 +111,7 @@ final class Article
         $this->assertStatusIn([ArticleStatus::Published]);
 
         $this->status = ArticleStatus::Unpublished;
-        $this->record(ArticleEvent::unpublished($this, $actor, $at));
+        $this->changed(ArticleEvent::unpublished($this, $actor, $at));
     }
 
     /**
@@ -160,14 +165,14 @@ final class Article
 
         if ($asRevision) {
             $this->pendingRevision = new PendingRevision($new, $actor->accountId, $actor->role, $at);
-            $this->record(ArticleEvent::revisionSaved($this, $this->content->changedFields($new), $actor, $at));
+            $this->changed(ArticleEvent::revisionSaved($this, $this->content->changedFields($new), $actor, $at));
 
             return EditOutcome::RevisionSaved;
         }
 
         $old = $this->content;
         $this->replaceLiveContent($new);
-        $this->record(ArticleEvent::edited($this, $old->changedFields($new), $actor, $at));
+        $this->changed(ArticleEvent::edited($this, $old->changedFields($new), $actor, $at));
         $this->rebaseRevision($old, $actor, $at);
 
         return EditOutcome::Applied;
@@ -188,7 +193,7 @@ final class Article
         $fields = $this->content->changedFields($revision->content);
         $this->replaceLiveContent($revision->content);
         $this->pendingRevision = null;
-        $this->record(ArticleEvent::revisionApproved($this, $fields, $actor, $at));
+        $this->changed(ArticleEvent::revisionApproved($this, $fields, $actor, $at));
     }
 
     /**
@@ -201,7 +206,7 @@ final class Article
         $revision = $this->assertCanDecide($expectedVersion, $actor);
 
         $this->pendingRevision = null;
-        $this->record(ArticleEvent::revisionRejected($this, $this->content->changedFields($revision->content), $actor, $at));
+        $this->changed(ArticleEvent::revisionRejected($this, $this->content->changedFields($revision->content), $actor, $at));
     }
 
     public function pendingRevision(): ?PendingRevision
@@ -232,6 +237,19 @@ final class Article
     public function publishedAt(): ?\DateTimeImmutable
     {
         return $this->publishedAt;
+    }
+
+    public function createdAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    /**
+     * Dernier changement de l'article : contenu, statut ou révision en attente.
+     */
+    public function updatedAt(): \DateTimeImmutable
+    {
+        return $this->updatedAt;
     }
 
     public function isVisibleAt(\DateTimeImmutable $now): bool
@@ -294,7 +312,16 @@ final class Article
         }
 
         $this->pendingRevision = null;
-        $this->record(ArticleEvent::revisionWithdrawn($this, $actor, $at));
+        $this->changed(ArticleEvent::revisionWithdrawn($this, $actor, $at));
+    }
+
+    /**
+     * Tout événement qui change l'article (contenu, statut, révision) le date.
+     */
+    private function changed(ArticleEvent $event): void
+    {
+        $this->updatedAt = $event->occurredAt();
+        $this->record($event);
     }
 
     private function assertVersion(int $expectedVersion): void

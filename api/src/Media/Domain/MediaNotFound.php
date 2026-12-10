@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Media\Domain;
 
-final class MediaNotFound extends \DomainException
+use App\Shared\Domain\NotFound;
+
+final class MediaNotFound extends NotFound
 {
     public static function withId(string $id): self
     {

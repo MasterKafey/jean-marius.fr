@@ -54,12 +54,27 @@ final readonly class DoctrineArticleRepository implements ArticleRepository
         }
     }
 
+    /**
+     * Supprime l'article dans l'état où il a été chargé : la condition sur la
+     * version (Doctrine ne la met pas dans ses DELETE) refuse de supprimer un
+     * article modifié entre-temps. Révision et anciens slugs suivent par
+     * ON DELETE CASCADE.
+     *
+     * @throws StaleVersion
+     */
     #[\Override]
     public function remove(Article $article): void
     {
-        // Révision et anciens slugs suivent par ON DELETE CASCADE.
-        $this->entityManager->remove($article);
-        $this->entityManager->flush();
+        $deleted = $this->entityManager->getConnection()->executeStatement(
+            'DELETE FROM articles WHERE id = ? AND version = ?',
+            [$article->id(), $article->version()],
+        );
+        if (1 !== $deleted) {
+            throw StaleVersion::create();
+        }
+
+        // Supprimé hors de l'unité de travail : un flush ultérieur ne doit plus le voir.
+        $this->entityManager->detach($article);
     }
 
     #[\Override]
