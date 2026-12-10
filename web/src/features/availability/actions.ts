@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { loginUrl, requireSession } from "@/features/auth/requireSession";
+import { loginUrl, sessionForAction } from "@/features/auth/requireSession";
 import { clearSessionCookie } from "@/features/auth/session";
 import { adminApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -32,7 +32,11 @@ export async function saveAvailability(
   _prev: FormState,
   data: FormData,
 ): Promise<FormState> {
-  const { token } = await requireSession(PATH);
+  const session = await sessionForAction(PATH);
+  if (session === null) {
+    return { ok: false, errors: {}, formError: GENERIC_ERROR };
+  }
+  const { token } = session;
 
   const status = text(
     data,

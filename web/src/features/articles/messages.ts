@@ -1,5 +1,8 @@
 /** Textes et etats partages par les actions serveur et les formulaires des articles. */
 
+import type { ArticleFormValues } from "./formValues";
+import type { ArticleStatus } from "./statusLabel";
+
 export const CONFLICT_MESSAGE =
   "Le contenu a été modifié entre-temps. Rechargez la page.";
 export const FORBIDDEN_MESSAGE = "Action réservée au compte de Jean.";
@@ -12,6 +15,9 @@ export const REVISION_SAVED_MESSAGE =
   "Modification enregistrée comme révision : Jean doit la valider.";
 export const UNCHANGED_MESSAGE = "Aucune modification.";
 export const DELETED_MESSAGE = "Article supprimé.";
+export const FIX_FIELDS_MESSAGE = "Corrigez les champs signalés.";
+export const UNSAVED_CHANGES_MESSAGE =
+  "Enregistrez vos modifications avant de publier.";
 
 export const ARTICLE_FIELDS = [
   "title",
@@ -35,7 +41,21 @@ export type ActionState<Field extends string> = {
   conflict: boolean;
 };
 
-export type ArticleFormState = ActionState<ArticleField>;
+/**
+ * Etat d'un article tel qu'une meme lecture l'a donne : la version et les
+ * valeurs du formulaire viennent toujours ensemble, jamais de sources
+ * differentes (sinon un enregistrement ecraserait un changement concurrent).
+ */
+export type ArticleSnapshot = {
+  version: number;
+  status: ArticleStatus;
+  values: ArticleFormValues;
+};
+
+export type ArticleFormState = ActionState<ArticleField> & {
+  /** Article renvoye par l'enregistrement reussi : le formulaire repart de lui. */
+  article?: ArticleSnapshot;
+};
 export type LifecycleState = ActionState<"publishedAt">;
 
 export const INITIAL_FORM_STATE: ArticleFormState = {

@@ -1,9 +1,20 @@
 import type { components } from "@/lib/api/schema";
-import type { ArticleFormValues } from "./ArticleForm";
 import type { Role } from "./lifecycle";
 
 type ArticleAdminView = components["schemas"]["ArticleAdminView"];
 type ContentView = components["schemas"]["ArticleContentView"];
+
+export type ArticleFormValues = {
+  title: string;
+  seoTitle: string;
+  slug: string;
+  description: string;
+  categoryId: string;
+  coverMediaId: string;
+  coverUrl: string;
+  coverAlt: string;
+  body: string;
+};
 
 export const EMPTY_VALUES: ArticleFormValues = {
   title: "",

@@ -10,6 +10,7 @@ import { ArticleForm } from "@/features/articles/ArticleForm";
 import { initialValues } from "@/features/articles/formValues";
 import { fromIso } from "@/features/articles/parisDateTime";
 import { statusLabel } from "@/features/articles/statusLabel";
+import { UnsavedChangesProvider } from "@/features/articles/unsavedChanges";
 import { requireSession } from "@/features/auth/requireSession";
 import { SAVED_MESSAGE } from "@/features/articles/messages";
 import styles from "../page.module.css";
@@ -74,25 +75,27 @@ export default async function EditArticlePage({
           <span className={styles.revision}>Révision en attente</span>
         ) : null}
       </p>
-      <ArticleForm
-        article={{
-          id: article.id,
-          version: article.version,
-          status: article.status,
-        }}
-        role={session.role}
-        categories={categories}
-        initial={initialValues(article, session.role)}
-        initialMessage={cree === "1" ? SAVED_MESSAGE : undefined}
-      />
-      <ArticleActions
-        id={article.id}
-        version={article.version}
-        status={article.status}
-        role={session.role}
-        agentCanPublish={agentCanPublish}
-        publishedAt={fromIso(article.publishedAt)}
-      />
+      <UnsavedChangesProvider>
+        <ArticleForm
+          article={{
+            id: article.id,
+            version: article.version,
+            status: article.status,
+          }}
+          role={session.role}
+          categories={categories}
+          initial={initialValues(article, session.role)}
+          initialMessage={cree === "1" ? SAVED_MESSAGE : undefined}
+        />
+        <ArticleActions
+          id={article.id}
+          version={article.version}
+          status={article.status}
+          role={session.role}
+          agentCanPublish={agentCanPublish}
+          publishedAt={fromIso(article.publishedAt)}
+        />
+      </UnsavedChangesProvider>
     </>
   );
 }

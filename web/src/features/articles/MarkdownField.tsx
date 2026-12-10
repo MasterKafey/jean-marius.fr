@@ -37,6 +37,8 @@ export function MarkdownField({
   const [preview, setPreview] = useState<ReactNode>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [pending, startTransition] = useTransition();
+  // Seule la reponse de la derniere demande d'apercu est affichee.
+  const lastRequest = useRef(0);
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     write: null,
     preview: null,
@@ -47,13 +49,19 @@ export function MarkdownField({
     if (next === "preview") {
       const source = value;
       setPreviewFailed(false);
+      lastRequest.current += 1;
+      const request = lastRequest.current;
       startTransition(async () => {
         try {
           const rendered = await renderPreview(source);
-          setPreview(rendered);
+          if (request === lastRequest.current) {
+            setPreview(rendered);
+          }
         } catch {
-          setPreview(null);
-          setPreviewFailed(true);
+          if (request === lastRequest.current) {
+            setPreview(null);
+            setPreviewFailed(true);
+          }
         }
       });
     }

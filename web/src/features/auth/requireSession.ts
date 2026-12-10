@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { getSession, LOGIN_PATH, safeNext, type Session } from "./session";
 
 /** Meme nom que `ADMIN_PATH_HEADER` dans `proxy.ts` (pas d'import : le proxy est un autre bundle). */
@@ -40,4 +40,22 @@ export async function requireSession(currentPath?: string): Promise<Session> {
     return session;
   }
   redirect(loginUrl(currentPath ?? (await currentAdminPath())));
+}
+
+/**
+ * `requireSession` pour une Server Action : la redirection vers le login se
+ * propage (`unstable_rethrow`), mais une verification impossible (API en
+ * panne) renvoie `null` au lieu de jeter vers error.tsx, ce qui effacerait la
+ * saisie. L'action repond alors par son message d'erreur generique.
+ */
+export async function sessionForAction(
+  currentPath?: string,
+): Promise<Session | null> {
+  try {
+    return await requireSession(currentPath);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("sessionForAction: session check failed");
+    return null;
+  }
 }

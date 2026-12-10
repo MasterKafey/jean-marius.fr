@@ -13,25 +13,37 @@ import { saveArticle } from "./actions";
 import { CoverField, type Cover } from "./CoverField";
 import type { Role } from "./lifecycle";
 import { MarkdownField } from "./MarkdownField";
+import type { ArticleFormValues } from "./formValues";
 import {
+  ARTICLE_FIELDS,
   INITIAL_FORM_STATE,
   type ArticleField,
   type ArticleFormState,
+  type ArticleSnapshot,
 } from "./messages";
 import type { ArticleStatus } from "./statusLabel";
+import { useUnsavedChanges } from "./unsavedChanges";
 import styles from "./ArticleForm.module.css";
 
-export type ArticleFormValues = {
-  title: string;
-  seoTitle: string;
-  slug: string;
-  description: string;
-  categoryId: string;
-  coverMediaId: string;
-  coverUrl: string;
-  coverAlt: string;
-  body: string;
+export type { ArticleFormValues };
+
+/** Identifiant du champ a focaliser pour chaque erreur (la couverture : le champ fichier). */
+const FIELD_IDS: Record<ArticleField, string> = {
+  title: "title",
+  seoTitle: "seoTitle",
+  slug: "slug",
+  description: "description",
+  categoryId: "categoryId",
+  coverMediaId: "cover",
+  coverAlt: "coverAlt",
+  body: "body",
 };
+
+function sameValues(a: ArticleFormValues, b: ArticleFormValues): boolean {
+  return (Object.keys(a) as (keyof ArticleFormValues)[]).every(
+    (key) => a[key] === b[key],
+  );
+}
 
 export type ArticleFormProps = {
   /** `null` : nouvel article. */
@@ -131,8 +143,12 @@ function TextField({
  * Formulaire d'article, sur le modele d'`AvailabilityForm` : action serveur via
  * `useActionState`, `method="post"`, bouton desactive avant l'hydratation,
  * champs controles (React 19 reinitialiserait des champs non controles).
- * La version rendue part dans un champ cache : apres un enregistrement, la
- * page est re-rendue et la nouvelle version arrive par les props.
+ *
+ * Version et valeurs viennent toujours d'un meme instantane : celui de la page
+ * (props) ou celui renvoye par le dernier enregistrement, le plus recent des
+ * deux. Les champs sont remontes (`key`) quand l'instantane change : jamais
+ * une version recente avec des valeurs anciennes, qui ecraseraient sans bruit
+ * un changement concurrent.
  */
 export function ArticleForm({
   article,
@@ -145,12 +161,79 @@ export function ArticleForm({
     saveArticle,
     INITIAL_FORM_STATE,
   );
+  const fromProps: ArticleSnapshot | null =
+    article === null
+      ? null
+      : { version: article.version, status: article.status, values: initial };
+  const saved = state.article;
+  const snapshot =
+    saved !== undefined &&
+    (fromProps === null || saved.version >= fromProps.version)
+      ? saved
+      : fromProps;
+
+  return (
+    <ArticleFormBody
+      key={snapshot?.version ?? "new"}
+      id={article?.id ?? null}
+      snapshot={snapshot}
+      initial={snapshot?.values ?? initial}
+      role={role}
+      categories={categories}
+      initialMessage={initialMessage}
+      state={state}
+      action={action}
+      pending={pending}
+    />
+  );
+}
+
+function ArticleFormBody({
+  id,
+  snapshot,
+  initial,
+  role,
+  categories,
+  initialMessage,
+  state,
+  action,
+  pending,
+}: Readonly<{
+  id: string | null;
+  snapshot: ArticleSnapshot | null;
+  initial: ArticleFormValues;
+  role: Role;
+  categories: ArticleFormProps["categories"];
+  initialMessage?: string;
+  state: ArticleFormState;
+  action: (data: FormData) => void;
+  pending: boolean;
+}>) {
+  const article =
+    id === null || snapshot === null
+      ? null
+      : { id, version: snapshot.version, status: snapshot.status };
   const [values, setValues] = useState(initial);
   const mounted = useMounted();
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     formRef.current?.setAttribute("data-hydrated", "true");
   }, []);
+
+  const { setDirty } = useUnsavedChanges();
+  const dirty = !sameValues(values, initial);
+  useEffect(() => {
+    setDirty(dirty);
+  }, [dirty, setDirty]);
+  useEffect(() => () => setDirty(false), [setDirty]);
+
+  // Apres un refus, le focus va au premier champ signale.
+  useEffect(() => {
+    const first = ARTICLE_FIELDS.find((field) => state.errors[field]);
+    if (first) {
+      document.getElementById(FIELD_IDS[first])?.focus();
+    }
+  }, [state]);
 
   const set =
     <K extends keyof ArticleFormValues>(key: K) =>

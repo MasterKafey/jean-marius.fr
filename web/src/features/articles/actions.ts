@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import {
   currentAdminPath,
   loginUrl,
-  requireSession,
+  sessionForAction,
 } from "@/features/auth/requireSession";
 import { clearSessionCookie } from "@/features/auth/session";
 import { Markdown } from "@/features/blog/Markdown";
@@ -15,6 +15,7 @@ import type { components } from "@/lib/api/schema";
 import {
   ARTICLE_FIELDS,
   CONFLICT_MESSAGE,
+  FIX_FIELDS_MESSAGE,
   FORBIDDEN_MESSAGE,
   GENERIC_ERROR,
   INVALID_DATE,
@@ -23,10 +24,12 @@ import {
   SAVED_MESSAGE,
   UNCHANGED_MESSAGE,
   type ActionState,
+  type ArticleField,
   type ArticleFormState,
   type CoverUploadResult,
   type LifecycleState,
 } from "./messages";
+import { initialValues } from "./formValues";
 import { toIso } from "./parisDateTime";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,7 +79,9 @@ function violationsOf(error: unknown): Violation[] {
 /**
  * Traduit une reponse en echec : 401 renvoie au login, 403 et 409 ont leur
  * message exact, 422 range chaque violation sous son champ (ou dans l'alerte
- * du formulaire si le champ n'y figure pas). Jamais de nouvel essai.
+ * du formulaire si le champ n'y figure pas ; s'il n'y a que des erreurs de
+ * champ, l'alerte resume « Corrigez les champs signalés. »). Jamais de nouvel
+ * essai.
  */
 async function failure<F extends string>(
   result: ApiResult,
@@ -109,9 +114,15 @@ async function failure<F extends string>(
         others.push(violation.message);
       }
     }
+    const hasFieldErrors = Object.keys(errors).length > 0;
     return state({
       errors,
-      formError: others.length > 0 ? others.join(" ") : null,
+      formError:
+        others.length > 0
+          ? others.join(" ")
+          : hasFieldErrors
+            ? FIX_FIELDS_MESSAGE
+            : GENERIC_ERROR,
     });
   }
   console.error(`${context}: unexpected API response (${status})`);
@@ -148,8 +159,8 @@ export async function saveArticle(
   const id = text(data, "id");
   const isNew = id === "";
   const path = isNew ? NEW_PATH : articlePath(id);
-  const session = await requireSession(path);
-  if (!isNew && !UUID.test(id)) {
+  const session = await sessionForAction(path);
+  if (session === null || (!isNew && !UUID.test(id))) {
     return state({ formError: GENERIC_ERROR });
   }
 
@@ -205,7 +216,16 @@ export async function saveArticle(
     return failure(result, ARTICLE_FIELDS, path, "saveArticle");
   }
   revalidatePath(path);
-  return state({ message: OUTCOME_MESSAGES[result.data.outcome] });
+  const saved = result.data.article;
+  // Le formulaire repart de cet article : version et valeurs de la meme reponse.
+  return {
+    ...state<ArticleField>({ message: OUTCOME_MESSAGES[result.data.outcome] }),
+    article: {
+      version: saved.version,
+      status: saved.status,
+      values: initialValues(saved, session.role),
+    },
+  };
 }
 
 type Intent =
@@ -247,9 +267,9 @@ export async function runLifecycle(
 ): Promise<LifecycleState> {
   const id = text(data, "id");
   const path = articlePath(id);
-  const session = await requireSession(path);
+  const session = await sessionForAction(path);
   const intent = text(data, "intent");
-  if (!UUID.test(id) || !isIntent(intent)) {
+  if (session === null || !UUID.test(id) || !isIntent(intent)) {
     return state({ formError: GENERIC_ERROR });
   }
 
@@ -332,9 +352,9 @@ export async function runLifecycle(
  * reel du fichier).
  */
 export async function uploadCover(data: FormData): Promise<CoverUploadResult> {
-  const session = await requireSession();
+  const session = await sessionForAction();
   const file = data.get("file");
-  if (!(file instanceof Blob)) {
+  if (session === null || !(file instanceof Blob)) {
     return { error: GENERIC_ERROR };
   }
   if (file.size > MAX_COVER_BYTES) {
@@ -373,7 +393,10 @@ export async function uploadCover(data: FormData): Promise<CoverUploadResult> {
  * le navigateur, et aucun HTML n'est insere avec `dangerouslySetInnerHTML`.
  */
 export async function renderPreview(markdown: string): Promise<ReactNode> {
-  await requireSession();
+  const session = await sessionForAction();
+  if (session === null) {
+    return createElement("p", { role: "alert" }, GENERIC_ERROR);
+  }
   if (typeof markdown !== "string") {
     return null;
   }

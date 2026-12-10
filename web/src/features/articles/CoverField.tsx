@@ -8,6 +8,9 @@ import styles from "./ArticleForm.module.css";
 
 export type Cover = { id: string; url: string };
 
+const MAX_BYTES = 5 * 1024 * 1024;
+const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 const NO_COVER: Cover = { id: "", url: "" };
 
 /**
@@ -37,6 +40,17 @@ export function CoverField({
     .join(" ");
 
   function upload(file: File) {
+    // Controles avant l'envoi : un fichier trop lourd serait refuse par la
+    // limite de corps des Server Actions avant d'atteindre l'action (erreur
+    // generique). Le type n'est qu'une indication : l'API lit le contenu reel.
+    if (file.size > MAX_BYTES) {
+      setUploadError("5 Mo maximum.");
+      return;
+    }
+    if (file.type !== "" && !ACCEPTED_TYPES.includes(file.type)) {
+      setUploadError("Format accepté : JPEG, PNG ou WebP.");
+      return;
+    }
     const data = new FormData();
     data.set("file", file);
     startTransition(async () => {
@@ -104,11 +118,13 @@ export function CoverField({
         </button>
       ) : null}
       <input type="hidden" name="coverMediaId" value={value.id} />
-      {message ? (
-        <p id="cover-error" className={styles.error}>
-          {message}
-        </p>
-      ) : null}
+      <div aria-live="polite">
+        {message ? (
+          <p id="cover-error" className={styles.error}>
+            {message}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
