@@ -18,6 +18,7 @@ import {
   SAVED_MESSAGE,
 } from "@/features/articles/messages";
 import { ClearFlash } from "@/lib/ClearFlash";
+import { UUID } from "@/lib/uuid";
 import styles from "../page.module.css";
 
 /** Drapeaux d'URL poses apres une action, effaces une fois affiches. */
@@ -38,8 +39,6 @@ function flashMessage(
   }
   return undefined;
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function EditArticlePage({
   params,

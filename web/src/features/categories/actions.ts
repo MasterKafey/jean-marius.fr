@@ -7,6 +7,7 @@ import { loginUrl, sessionForAction } from "@/features/auth/requireSession";
 import { clearSessionCookie } from "@/features/auth/session";
 import { adminApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { UUID } from "@/lib/uuid";
 import {
   CATEGORY_CREATED,
   CATEGORY_DELETED,
@@ -16,7 +17,6 @@ import {
 } from "./messages";
 
 const PATH = "/admin/categories";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Violation = components["schemas"]["Violations"]["violations"][number];
 type ApiResult = { error?: unknown; response: Response };
