@@ -313,6 +313,30 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/categories/{id}', 'delete', 204);
     }
 
+    public function testPublicBlogMatchesContract(): void
+    {
+        $owner = $this->token();
+        $category = $this->blog($owner, 'POST', '/api/admin/categories', ['name' => 'Public']);
+        $article = $this->blog($owner, 'POST', '/api/admin/articles', ['title' => 'Visible', 'seoTitle' => 'SEO', 'description' => 'Résumé.', 'body' => 'Texte', 'categoryId' => $category['id']]);
+        self::assertIsString($article['id']);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/articles/%s/publish', $article['id']), ['version' => 1, 'publishedAt' => '2026-12-01T10:00:00+01:00']);
+
+        $this->client->request('GET', '/api/articles');
+        $this->assertMatchesContract('/api/articles', 'get');
+        $this->client->request('GET', '/api/articles?page=2&category=public');
+        $this->assertMatchesContract('/api/articles', 'get');
+        $this->client->request('GET', '/api/articles?category=inconnue');
+        $this->assertMatchesContract('/api/articles', 'get', 404);
+        $this->client->request('GET', '/api/articles?page=0');
+        $this->assertMatchesContract('/api/articles', 'get', 422);
+        $this->client->request('GET', '/api/articles/visible');
+        $this->assertMatchesContract('/api/articles/{slug}', 'get');
+        $this->client->request('GET', '/api/articles/absent');
+        $this->assertMatchesContract('/api/articles/{slug}', 'get', 404);
+        $this->client->request('GET', '/api/categories');
+        $this->assertMatchesContract('/api/categories', 'get');
+    }
+
     private function assertMatchesContract(string $path, string $method, int $status = 200): void
     {
         self::assertResponseStatusCodeSame($status);

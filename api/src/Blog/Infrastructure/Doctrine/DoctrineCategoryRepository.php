@@ -84,6 +84,12 @@ final readonly class DoctrineCategoryRepository implements CategoryRepository
         return VisibleArticles::count(VisibleArticles::query($this->entityManager, $now, $categoryId));
     }
 
+    #[\Override]
+    public function visibleCounts(\DateTimeImmutable $now): array
+    {
+        return VisibleArticles::countsByCategory(VisibleArticles::query($this->entityManager, $now, null));
+    }
+
     /**
      * Tout statut, contenu en ligne ou révision en attente.
      */

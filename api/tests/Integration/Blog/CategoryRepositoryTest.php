@@ -109,6 +109,27 @@ final class CategoryRepositoryTest extends KernelTestCase
         self::assertSame(0, $this->categories()->countVisibleArticles('pas-un-uuid', self::at('2026-12-10 12:00:00')));
     }
 
+    public function testVisibleCountsGroupsVisibleLiveArticlesAndOmitsEmptyCategories(): void
+    {
+        $tech = $this->newCategory('Technique');
+        $craft = $this->newCategory('Métier');
+        $scheduledOnly = $this->newCategory('Programmée');
+        $this->newCategory('Vide');
+        $this->published('visible-1', $tech->id());
+        $this->published('visible-2', $tech->id());
+        $this->published('programme', $tech->id(), '2026-12-20 08:00:00');
+        $this->draft('brouillon', $tech->id());
+        $this->published('ailleurs', $craft->id());
+        $this->published('plus-tard', $scheduledOnly->id(), '2026-12-20 08:00:00');
+        $revised = $this->published('revise', $craft->id());
+        // La révision en attente ne déplace pas l'article de sa catégorie en ligne.
+        $revised->edit(['categoryId' => $scheduledOnly->id()], $revised->version(), $this->agent(), false, self::at('2026-12-03 09:00:00'));
+        $this->articles()->save($revised);
+
+        self::assertEquals([$tech->id() => 2, $craft->id() => 2], $this->categories()->visibleCounts(self::at('2026-12-10 12:00:00')));
+        self::assertEquals([$tech->id() => 3, $craft->id() => 2, $scheduledOnly->id() => 1], $this->categories()->visibleCounts(self::at('2026-12-20 08:00:00')));
+    }
+
     public function testHasArticlesCountsAnyStatusAndPendingRevisions(): void
     {
         $empty = $this->newCategory('Vide');

@@ -33,6 +33,27 @@ final class VisibleArticles
         return $query;
     }
 
+    /**
+     * @return array<string, int> nombre d'articles par identifiant de catégorie
+     */
+    public static function countsByCategory(QueryBuilder $query): array
+    {
+        $rows = (clone $query)
+            ->select('a.content.categoryId AS category', 'COUNT(a.id) AS total')
+            ->andWhere('a.content.categoryId IS NOT NULL')
+            ->groupBy('a.content.categoryId')
+            ->getQuery()
+            ->getArrayResult();
+
+        $counts = [];
+        foreach ($rows as $row) {
+            \assert(\is_array($row) && \is_string($row['category']) && is_numeric($row['total']));
+            $counts[$row['category']] = (int) $row['total'];
+        }
+
+        return $counts;
+    }
+
     public static function count(QueryBuilder $query): int
     {
         $count = (clone $query)->select('COUNT(a.id)')->getQuery()->getSingleScalarResult();

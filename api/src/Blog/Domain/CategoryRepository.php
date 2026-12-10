@@ -29,6 +29,14 @@ interface CategoryRepository
     /** Nombre d'articles visibles à $now dans la catégorie. */
     public function countVisibleArticles(string $categoryId, \DateTimeImmutable $now): int;
 
+    /**
+     * Nombre d'articles visibles à $now par catégorie, en une requête. Une
+     * catégorie sans article visible n'y figure pas.
+     *
+     * @return array<string, int>
+     */
+    public function visibleCounts(\DateTimeImmutable $now): array;
+
     /** Vrai si au moins un article, quel que soit son statut, utilise la catégorie. */
     public function hasArticles(string $categoryId): bool;
 
