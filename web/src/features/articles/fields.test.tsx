@@ -70,6 +70,36 @@ describe("CoverField", () => {
     expect(screen.getByTestId("cover-id")).toBeEmptyDOMElement();
   });
 
+  it("refuses more than 5 Mo under the field without calling the action", async () => {
+    render(<CoverHarness initial={{ id: "", url: "" }} />);
+    const input = screen.getByLabelText("Image de couverture");
+    const big = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "big.png", {
+      type: "image/png",
+    });
+
+    pickFile(input, big);
+
+    const message = await screen.findByText("5 Mo maximum.");
+    expect(uploadCover).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input.getAttribute("aria-describedby")).toContain(message.id);
+    expect(message.parentElement).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("hints at the accepted formats from the declared type", async () => {
+    render(<CoverHarness initial={{ id: "", url: "" }} />);
+
+    pickFile(
+      screen.getByLabelText("Image de couverture"),
+      new File(["<svg/>"], "x.svg", { type: "image/svg+xml" }),
+    );
+
+    expect(
+      await screen.findByText("Format accepté : JPEG, PNG ou WebP."),
+    ).toBeInTheDocument();
+    expect(uploadCover).not.toHaveBeenCalled();
+  });
+
   it("removes the image with « Retirer l'image »", () => {
     render(<CoverHarness initial={{ id: "m1", url: "/media/abc.png" }} />);
     expect(screen.getByRole("img")).toBeInTheDocument();
@@ -133,6 +163,32 @@ describe("MarkdownField", () => {
 
     fireEvent.click(write);
     expect(screen.getByLabelText("Contenu (Markdown)")).toBeVisible();
+  });
+
+  it("ignores an outdated preview response", async () => {
+    let resolveFirst: (node: React.ReactNode) => void = () => {};
+    vi.mocked(renderPreview)
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(<p data-testid="rendered">Récent</p>);
+    render(<MarkdownHarness />);
+    const write = screen.getByRole("tab", { name: "Écrire" });
+    const preview = screen.getByRole("tab", { name: "Aperçu" });
+
+    fireEvent.click(preview);
+    fireEvent.click(write);
+    fireEvent.click(preview);
+    // La premiere demande repond en dernier : sa reponse est ignoree.
+    resolveFirst(<p data-testid="rendered">Ancien</p>);
+
+    expect(await screen.findByTestId("rendered")).toHaveTextContent("Récent");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByTestId("rendered")).toHaveTextContent("Récent");
+    expect(renderPreview).toHaveBeenCalledTimes(2);
   });
 
   it("supports arrow keys between tabs", () => {

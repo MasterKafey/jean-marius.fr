@@ -22,6 +22,12 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   }),
+  // Comme le vrai : ne relance que les erreurs internes de Next (redirection).
+  unstable_rethrow: vi.fn((error: unknown) => {
+    if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) {
+      throw error;
+    }
+  }),
 }));
 
 const ID = "0190a0b4-2f1e-7c3a-9b1d-5e6f7a8b9c0d";
@@ -155,6 +161,73 @@ describe("saveArticle", () => {
     });
     expect(result.message).toBe("Article enregistré.");
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/articles/${ID}`);
+  });
+
+  it("returns the saved article so the form restarts from that snapshot", async () => {
+    apiRoute = () =>
+      json(200, {
+        outcome: "applied",
+        article: article({
+          version: 5,
+          content: { ...article().content, title: "Relu" },
+        }),
+      });
+
+    const result = await saveArticle(INITIAL_FORM_STATE, form(filled));
+
+    expect(result.article?.version).toBe(5);
+    expect(result.article?.status).toBe("draft");
+    expect(result.article?.values.title).toBe("Relu");
+  });
+
+  it("gives the agent the pending revision as the new snapshot", async () => {
+    fetchMock.mockImplementation(async (request: Request) =>
+      request.url.endsWith("/api/admin/me")
+        ? json(200, { ...me, role: "agent" })
+        : json(200, {
+            outcome: "revision_saved",
+            article: article({
+              status: "published",
+              version: 6,
+              pendingRevision: {
+                content: { ...article().content, title: "Proposé" },
+                authorRole: "agent",
+                createdAt: "2026-12-10T09:00:00+01:00",
+                changedFields: ["title"],
+              },
+            }),
+          }),
+    );
+
+    const result = await saveArticle(INITIAL_FORM_STATE, form(filled));
+
+    expect(result.article?.values.title).toBe("Proposé");
+  });
+
+  it("returns the generic error, not an exception, when the session check fails", async () => {
+    fetchMock.mockImplementation(async (request: Request) =>
+      request.url.endsWith("/api/admin/me")
+        ? json(500, { error: "x" })
+        : apiRoute(request),
+    );
+
+    const result = await saveArticle(INITIAL_FORM_STATE, form(filled));
+
+    expect(result.formError).toBe("Erreur serveur, réessayez.");
+    expect(apiCalls()).toHaveLength(0);
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("sums up a 422 with field errors only in the alert", async () => {
+    apiRoute = () =>
+      json(422, {
+        violations: [{ field: "title", message: "Le titre est obligatoire." }],
+      });
+
+    const result = await saveArticle(INITIAL_FORM_STATE, form(filled));
+
+    expect(result.errors).toEqual({ title: "Le titre est obligatoire." });
+    expect(result.formError).toBe("Corrigez les champs signalés.");
   });
 
   it("sends asRevision when Jean ticks the box", async () => {

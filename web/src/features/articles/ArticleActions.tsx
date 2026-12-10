@@ -11,13 +11,24 @@ import { useMounted } from "@/lib/useMounted";
 import { ActionAlert } from "./ActionAlert";
 import { runLifecycle } from "./actions";
 import { availableActions, type LifecycleAction, type Role } from "./lifecycle";
-import { INITIAL_LIFECYCLE_STATE, type LifecycleState } from "./messages";
+import {
+  INITIAL_LIFECYCLE_STATE,
+  UNSAVED_CHANGES_MESSAGE,
+  type LifecycleState,
+} from "./messages";
 import type { ArticleStatus } from "./statusLabel";
+import { useUnsavedChanges } from "./unsavedChanges";
 import styles from "./ArticleForm.module.css";
 
 export type ArticleActionsProps = {
   id: string;
-  /** Version rendue avec la page, envoyee avec chaque action. */
+  /**
+   * Version de l'article tel que la page l'affiche (meme lecture que le statut
+   * et le contenu en ligne montres), envoyee avec chaque action : l'action
+   * porte exactement sur cet etat. Elle vient des props de la page, jamais de
+   * la saisie du formulaire ; apres toute action ou tout enregistrement, la
+   * page est relue et ces props arrivent ensemble.
+   */
   version: number;
   status: ArticleStatus;
   role: Role;
@@ -55,6 +66,14 @@ export function ArticleActions({
   const intent = useRef<string>("");
   const confirmRef = useRef<HTMLButtonElement>(null);
   const mounted = useMounted();
+  const { dirty } = useUnsavedChanges();
+
+  // Apres un refus de la date, le focus va au champ.
+  useEffect(() => {
+    if (state.errors.publishedAt) {
+      document.getElementById("publishedAt")?.focus();
+    }
+  }, [state]);
 
   useEffect(() => {
     if (confirming) {
@@ -145,6 +164,10 @@ export function ArticleActions({
           ) : null}
         </div>
       ) : null}
+
+      <p aria-live="polite" className={styles.hint}>
+        {dirty ? UNSAVED_CHANGES_MESSAGE : null}
+      </p>
 
       <div className={styles.buttons}>
         {actions.map((value) =>

@@ -8,6 +8,12 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
   }),
+  // Comme le vrai : ne relance que les erreurs internes de Next (redirection).
+  unstable_rethrow: vi.fn((error: unknown) => {
+    if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) {
+      throw error;
+    }
+  }),
 }));
 // La session suit le cookie du test, sans appel a /api/admin/me : `fetchMock`
 // ne voit que l'appel de l'action. `requireSession` reste le vrai.
@@ -156,6 +162,23 @@ describe("saveAvailability", () => {
       path: "/admin",
     });
     expect(redirect).toHaveBeenCalledWith(LOGIN_WITH_NEXT);
+  });
+
+  it("keeps the form and returns the generic error when the session check fails", async () => {
+    const { getSession } = await import("@/features/auth/session");
+    vi.mocked(getSession).mockRejectedValueOnce(
+      new Error("Session check failed (500)."),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await saveAvailability(prev, form({ status: "available" }));
+
+    expect(result).toEqual({
+      ok: false,
+      errors: {},
+      formError: "Erreur serveur, réessayez.",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("redirects to the login when there is no session (requireSession)", async () => {
