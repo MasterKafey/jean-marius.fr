@@ -11,12 +11,11 @@ import { RevisionDecision } from "@/features/articles/RevisionDecision";
 import { RevisionDiff } from "@/features/articles/RevisionDiff";
 import { requireSession } from "@/features/auth/requireSession";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
+import { UUID } from "@/lib/uuid";
 // Apercu rendu par l'action serveur : ses styles doivent etre charges par la page.
 import "@/features/blog/Markdown.module.css";
 import styles from "../../page.module.css";
 import revisionStyles from "./page.module.css";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const AUTHORS = {
   agent: "Proposée par l'agent",

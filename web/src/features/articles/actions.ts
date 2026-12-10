@@ -12,6 +12,7 @@ import { clearSessionCookie } from "@/features/auth/session";
 import { Markdown } from "@/features/blog/Markdown";
 import { adminApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
+import { UUID } from "@/lib/uuid";
 import {
   ARTICLE_FIELDS,
   CONFLICT_MESSAGE,
@@ -34,7 +35,6 @@ import {
 import { initialValues } from "./formValues";
 import { toIso } from "./parisDateTime";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIST_PATH = "/admin/articles";
 const NEW_PATH = "/admin/articles/nouveau";
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
