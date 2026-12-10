@@ -9,9 +9,6 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  // Une action serveur traverse toute la stack (Next, API, base) : 5 s par
-  // defaut ne suffisent pas toujours sur un poste ou un runner charge.
-  expect: { timeout: 10_000 },
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000",
