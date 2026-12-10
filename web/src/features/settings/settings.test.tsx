@@ -46,6 +46,19 @@ describe("SettingsForm", () => {
     expect(box).toBeChecked();
   });
 
+  it("clears « Réglage enregistré. » once the checkbox changes again", async () => {
+    render(<SettingsForm agentCanPublish={false} />);
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Réglage enregistré.",
+    );
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
   it("shows a failure in an alert and keeps the choice", async () => {
     vi.mocked(saveSettings).mockResolvedValue({
       ok: false,

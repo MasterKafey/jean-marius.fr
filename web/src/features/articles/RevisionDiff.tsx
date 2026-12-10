@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import {
   bodyLines,
   bodySegments,
+  onlyBlanks,
+  revealWhitespace,
+  splitTrailingBlanks,
   unchangedLinesLabel,
   type BodyLine,
   type CoverSide,
@@ -11,7 +14,36 @@ import {
 import styles from "./RevisionDiff.module.css";
 
 const NO_IMAGE = "Aucune image";
+const MISSING_IMAGE = "Image introuvable";
 const EMPTY = "Vide";
+
+const isMarked = (part: DiffPart) =>
+  part.added === true || part.removed === true;
+
+/**
+ * Texte d'un ajout ou d'un retrait, blancs invisibles rendus visibles : un
+ * repere (⍽, →, ·) cache aux lecteurs d'ecran, qui lisent a la place le nom
+ * du blanc (« espace insécable », « tabulation », « 2 espaces »).
+ */
+function Revealed({
+  text,
+  allSpaces = false,
+}: Readonly<{ text: string; allSpaces?: boolean }>) {
+  return (
+    <>
+      {revealWhitespace(text, allSpaces).map((token, index) =>
+        "text" in token ? (
+          token.text
+        ) : (
+          <span key={index} className={styles.blank} data-blank="">
+            <span aria-hidden="true">{token.marker}</span>
+            <span className={styles.srOnly}>{` [${token.spoken}] `}</span>
+          </span>
+        ),
+      )}
+    </>
+  );
+}
 
 /**
  * Ajout ou retrait annonce aux lecteurs d'ecran (« ajouté : », « retiré : »,
@@ -22,7 +54,13 @@ function Change({
   part,
   children,
 }: Readonly<{ part: DiffPart; children?: ReactNode }>) {
-  const content = children ?? part.value;
+  const content =
+    children ??
+    (isMarked(part) ? (
+      <Revealed text={part.value} allSpaces={onlyBlanks(part.value)} />
+    ) : (
+      part.value
+    ));
   if (part.added) {
     return (
       <ins className={styles.added}>
@@ -64,13 +102,23 @@ function Line({ line }: Readonly<{ line: BodyLine }>) {
     added: line.kind === "added",
     removed: line.kind === "removed",
   };
+  // Sur une ligne ajoutee ou retiree, les blancs de fin sont montres : une
+  // ligne qui ne differe que par eux ne parait pas identique.
+  const [text, trailing] = splitTrailingBlanks(line.text);
   return (
     <div className={styles.line} data-line={line.kind}>
       <span className={styles.gutter} aria-hidden="true">
         {GUTTER[line.kind]}
       </span>
       <span className={styles.text}>
-        <Change part={part} />
+        {isMarked(part) ? (
+          <Change part={part}>
+            <Revealed text={text} />
+            <Revealed text={trailing} allSpaces />
+          </Change>
+        ) : (
+          line.text
+        )}
       </span>
     </div>
   );
@@ -108,6 +156,8 @@ function Thumbnail({
       <figcaption className={styles.caption}>{caption}</figcaption>
       {side === null ? (
         <p className={styles.none}>{NO_IMAGE}</p>
+      ) : side.url === null ? (
+        <p className={styles.none}>{MISSING_IMAGE}</p>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- miniature servie par /media, dimensions inconnues
         <img src={side.url} alt={side.alt} className={styles.thumbnail} />
@@ -149,6 +199,8 @@ function UnchangedValue({ field }: Readonly<{ field: FieldDiff }>) {
   if (field.cover) {
     return field.cover.after === null ? (
       <>{NO_IMAGE}</>
+    ) : field.cover.after.url === null ? (
+      <>{MISSING_IMAGE}</>
     ) : (
       // eslint-disable-next-line @next/next/no-img-element -- miniature servie par /media, dimensions inconnues
       <img

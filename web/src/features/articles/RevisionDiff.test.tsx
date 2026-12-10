@@ -134,7 +134,7 @@ describe("RevisionDiff", () => {
       content(),
       content({
         coverMediaId: "0190a0b4-2f1e-7c3a-9b1d-00000000000b",
-        coverUrl: "/media/b.png",
+        coverUrl: "/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png",
         coverAlt: "Un schéma",
       }),
     );
@@ -146,8 +146,59 @@ describe("RevisionDiff", () => {
     ).toBeInTheDocument();
     expect(within(proposed as HTMLElement).getByRole("img")).toHaveAttribute(
       "src",
-      "/media/b.png",
+      "/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png",
     );
+  });
+
+  it.each([
+    [" ", "⍽", "espace insécable"],
+    ["\t", "→", "tabulation"],
+    ["  ", "··", "2 espaces"],
+  ])(
+    "makes an invisible change (%j) visible, and says it",
+    (blank, marker, spoken) => {
+      const { container } = renderDiff(
+        content({ title: "Titre en ligne" }),
+        content({ title: `Titre${blank}en ligne` }),
+      );
+
+      const added = container.querySelector("ins") as HTMLElement;
+      const shown = added.querySelector("[data-blank]") as HTMLElement;
+      expect(shown.querySelector("[aria-hidden='true']")).toHaveTextContent(
+        marker,
+      );
+      expect(added).toHaveTextContent(`ajouté : ${marker} [${spoken}]`, {
+        normalizeWhitespace: true,
+      });
+    },
+  );
+
+  it("shows trailing blanks on a changed body line", () => {
+    const { container } = renderDiff(
+      content({ body: "un\ndeux\n" }),
+      content({ body: "un\ndeux \n" }),
+    );
+    const added = container.querySelector("[data-line='added'] ins");
+    expect(added).toHaveTextContent("ajouté : deux· [espace]");
+  });
+
+  it("says « Image introuvable » for a cover without a usable URL, never an unsafe src", () => {
+    const { container } = renderDiff(
+      content({
+        coverMediaId: "0190a0b4-2f1e-7c3a-9b1d-00000000000a",
+        coverUrl: "javascript:alert(1)",
+      }),
+      content({
+        coverMediaId: "0190a0b4-2f1e-7c3a-9b1d-00000000000b",
+        coverUrl: null,
+      }),
+    );
+
+    const current = screen.getByText("Image actuelle").closest("figure");
+    const proposed = screen.getByText("Image proposée").closest("figure");
+    expect(current).toHaveTextContent("Image introuvable");
+    expect(proposed).toHaveTextContent("Image introuvable");
+    expect(container.querySelector("img")).toBeNull();
   });
 
   it("wraps long lines inside the diff box", () => {

@@ -1,7 +1,25 @@
 // @vitest-environment jsdom
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderToString } from "react-dom/server";
 import { ClearFlash } from "./ClearFlash";
+import { FlashStatus } from "./FlashStatus";
+
+describe("FlashStatus", () => {
+  it("renders an empty status on the server, then the text after mount (so it is announced)", () => {
+    const html = renderToString(
+      <FlashStatus message="Article supprimé." params={["supprime"]} />,
+    );
+    expect(html).toMatch(/<p role="status" aria-live="polite"><\/p>/);
+
+    window.history.replaceState(null, "", "/admin/articles?supprime=1");
+    const { getByRole } = render(
+      <FlashStatus message="Article supprimé." params={["supprime"]} />,
+    );
+    expect(getByRole("status")).toHaveTextContent("Article supprimé.");
+    expect(window.location.search).toBe("");
+  });
+});
 
 afterEach(() => {
   cleanup();

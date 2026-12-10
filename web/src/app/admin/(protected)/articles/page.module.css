@@ -35,8 +35,9 @@
   font-weight: 600;
 }
 
+/* Jamais `display: none` quand elle est vide : la region doit exister avant d'etre remplie pour etre annoncee. */
 .status:empty {
-  display: none;
+  margin: 0;
 }
 
 .filters {
