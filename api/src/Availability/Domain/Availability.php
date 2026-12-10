@@ -104,7 +104,7 @@ final class Availability
 
     private function validatedMessage(?string $message): ?string
     {
-        $message = null === $message ? '' : trim($message);
+        $message = null === $message ? '' : (preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $message) ?? '');
         if ('' === $message) {
             return null;
         }

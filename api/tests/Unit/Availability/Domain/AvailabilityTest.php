@@ -80,7 +80,7 @@ final class AvailabilityTest extends TestCase
             self::fail('InvalidAvailability expected');
         } catch (InvalidAvailability $e) {
             self::assertSame('availableFrom', $e->field());
-            self::assertSame('Une date est requise pour « Disponible à partir du ».', $e->getMessage());
+            self::assertSame('Indiquez la date de disponibilité.', $e->getMessage());
         }
 
         self::assertSame(AvailabilityStatus::Available, $availability->status());
@@ -97,7 +97,7 @@ final class AvailabilityTest extends TestCase
             self::fail('InvalidAvailability expected');
         } catch (InvalidAvailability $e) {
             self::assertSame('availableFrom', $e->field());
-            self::assertSame('Une date n\'est autorisée que pour « Disponible à partir du ».', $e->getMessage());
+            self::assertSame('La date ne s\'applique qu\'au statut « Disponible à partir du ».', $e->getMessage());
         }
     }
 
@@ -185,7 +185,7 @@ final class AvailabilityTest extends TestCase
             self::fail('InvalidAvailability expected');
         } catch (InvalidAvailability $e) {
             self::assertSame('message', $e->field());
-            self::assertSame('Le message ne peut pas dépasser 140 caractères.', $e->getMessage());
+            self::assertSame('140 caractères maximum.', $e->getMessage());
         }
         self::assertSame($max, $availability->message());
     }
@@ -218,6 +218,7 @@ final class AvailabilityTest extends TestCase
         yield 'empty' => [''];
         yield 'spaces' => ['    '];
         yield 'whitespace' => [" \t\n "];
+        yield 'non-breaking space' => ["\u{00A0}\u{00A0}"];
     }
 
     public function testEffectiveStatusOfNonDatedStatusIsUnchanged(): void
