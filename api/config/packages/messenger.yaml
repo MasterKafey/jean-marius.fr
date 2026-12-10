@@ -1,5 +1,14 @@
 framework:
     messenger:
+        # Bus des événements de domaine : synchrone (aucun routage vers un
+        # transport), donc les écouteurs tournent dans la transaction de l'appelant.
+        default_bus: event.bus
+        buses:
+            event.bus:
+                default_middleware:
+                    enabled: true
+                    allow_no_handlers: true
+
         # Uncomment this (and the failed transport below) to send failed messages to this transport for later handling.
         # failure_transport: failed
 
