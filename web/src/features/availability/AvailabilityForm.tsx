@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { saveAvailability, type FormState } from "./actions";
 import styles from "./AvailabilityForm.module.css";
 
@@ -46,7 +46,17 @@ export function AvailabilityForm({
     .join(" ");
 
   return (
-    <form action={action} className={styles.form} noValidate>
+    // Pas de prop `action` : React 19 reinitialiserait le formulaire apres
+    // l'action (les radios controles retomberaient sur leur valeur initiale).
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className={styles.form}
+      noValidate
+    >
       <fieldset
         className={styles.fieldset}
         aria-describedby={errors.status ? "status-error" : undefined}
