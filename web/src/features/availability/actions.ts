@@ -1,0 +1,89 @@
+"use server";
+
+import { updateTag } from "next/cache";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import {
+  clearSessionCookie,
+  LOGIN_PATH,
+  SESSION_COOKIE,
+} from "@/features/auth/session";
+import { adminApi } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
+
+type Field = "status" | "availableFrom" | "message";
+
+export type FormState = {
+  ok: boolean;
+  errors: Partial<Record<Field, string>>;
+  /** Erreur non rattachee a un champ (panne reseau ou 5xx). */
+  formError?: string;
+};
+
+const GENERIC_ERROR = "Erreur serveur, réessayez.";
+
+function text(data: FormData, key: string): string {
+  const value = data.get(key);
+  return typeof value === "string" ? value : "";
+}
+
+export async function saveAvailability(
+  _prev: FormState,
+  data: FormData,
+): Promise<FormState> {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (!token) {
+    redirect(LOGIN_PATH);
+  }
+
+  const status = text(
+    data,
+    "status",
+  ) as components["schemas"]["AvailabilityStatus"];
+  const date = text(data, "availableFrom");
+  const message = text(data, "message");
+
+  let result;
+  try {
+    result = await adminApi(token).PUT("/api/admin/availability", {
+      body: {
+        status,
+        // Jamais "" : la date n'a de sens que pour `available_from`.
+        availableFrom: status === "available_from" && date !== "" ? date : null,
+        // Trim uniquement pour le test de vacuite ; l'API valide le reste.
+        message: message.trim() === "" ? null : message,
+      },
+    });
+  } catch {
+    console.error("saveAvailability: API unreachable");
+    return { ok: false, errors: {}, formError: GENERIC_ERROR };
+  }
+
+  const { data: saved, error, response } = result;
+  if (response.status === 401) {
+    await clearSessionCookie();
+    redirect(LOGIN_PATH);
+  }
+  if (response.status === 422) {
+    const violations =
+      (error as components["schemas"]["Violations"] | undefined)?.violations ??
+      [];
+    const errors: FormState["errors"] = {};
+    for (const violation of violations) {
+      errors[violation.field] ??= violation.message;
+    }
+    return { ok: false, errors };
+  }
+  if (!response.ok || saved === undefined) {
+    console.error(
+      `saveAvailability: unexpected API response (${response.status})`,
+    );
+    return { ok: false, errors: {}, formError: GENERIC_ERROR };
+  }
+
+  // `updateTag` expire immediatement le cache (lecture de sa propre ecriture) :
+  // la page publique reflete le changement des la requete suivante.
+  updateTag("availability");
+  return { ok: true, errors: {} };
+}

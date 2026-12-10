@@ -1,0 +1,57 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid #d1d5db;
+}
+
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.email {
+  overflow-wrap: anywhere;
+}
+
+.role {
+  padding: 0.125rem 0.625rem;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: #e5e7eb;
+}
+
+.logout {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid #6b7280;
+  border-radius: 0.5rem;
+  font: inherit;
+  font-size: 1rem;
+  background: #fff;
+  color: #111827;
+  cursor: pointer;
+}
+
+.main {
+  padding: 1rem;
+}
+
+@media (min-width: 40rem) {
+  .header {
+    padding: 1rem 2rem;
+  }
+
+  .main {
+    padding: 1.5rem 2rem;
+  }
+}
