@@ -1,0 +1,493 @@
+{
+    "openapi": "3.1.0",
+    "info": {
+        "title": "jean-marius.fr API",
+        "description": "API du site jean-marius.fr : disponibilité publique et administration.",
+        "version": "1.0.0"
+    },
+    "paths": {
+        "/api/admin/availability": {
+            "put": {
+                "tags": [
+                    "Disponibilité"
+                ],
+                "summary": "Modifie la disponibilité.",
+                "operationId": "changeAvailability",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangeAvailabilityRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Disponibilité enregistrée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AvailabilityView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Données invalides.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/availability": {
+            "get": {
+                "tags": [
+                    "Disponibilité"
+                ],
+                "summary": "Disponibilité publique.",
+                "operationId": "getAvailability",
+                "responses": {
+                    "200": {
+                        "description": "Disponibilité courante (Cache-Control: public, max-age=60).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AvailabilityView"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/login": {
+            "post": {
+                "tags": [
+                    "Authentification"
+                ],
+                "summary": "Ouvre une session (jeton porteur).",
+                "operationId": "login",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Jeton émis.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LoginResponse"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Identifiants invalides (invalid_credentials).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Trop de tentatives (too_many_attempts).",
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Secondes avant nouvelle tentative.",
+                                "schema": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/logout": {
+            "post": {
+                "tags": [
+                    "Authentification"
+                ],
+                "summary": "Révoque le jeton courant.",
+                "operationId": "logout",
+                "responses": {
+                    "204": {
+                        "description": "Jeton révoqué."
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/me": {
+            "get": {
+                "tags": [
+                    "Authentification"
+                ],
+                "summary": "Compte authentifié.",
+                "operationId": "getCurrentUser",
+                "responses": {
+                    "200": {
+                        "description": "Compte courant.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CurrentUser"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/health": {
+            "get": {
+                "tags": [
+                    "Santé"
+                ],
+                "summary": "Sonde de santé.",
+                "operationId": "getHealth",
+                "responses": {
+                    "200": {
+                        "description": "Service opérationnel.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "status"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "ok"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "components": {
+        "schemas": {
+            "AvailabilityStatus": {
+                "type": "string",
+                "enum": [
+                    "available",
+                    "available_from",
+                    "on_mission"
+                ]
+            },
+            "AvailabilityView": {
+                "description": "Disponibilité courante.",
+                "required": [
+                    "status",
+                    "effectiveStatus",
+                    "availableFrom",
+                    "message",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/AvailabilityStatus",
+                        "description": "Statut enregistré."
+                    },
+                    "effectiveStatus": {
+                        "$ref": "#/components/schemas/AvailabilityStatus",
+                        "description": "Statut effectif à la date du jour (Europe/Paris) : un \"available_from\" échu devient \"available\"."
+                    },
+                    "availableFrom": {
+                        "description": "Date de reprise (AAAA-MM-JJ).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-01-05"
+                    },
+                    "message": {
+                        "description": "Message facultatif.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 140
+                    },
+                    "updatedAt": {
+                        "description": "Dernière modification (ISO 8601).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    }
+                },
+                "type": "object"
+            },
+            "ChangeAvailabilityRequest": {
+                "description": "Nouvelle disponibilité.",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/AvailabilityStatus"
+                    },
+                    "availableFrom": {
+                        "description": "Obligatoire et dans le futur pour \"available_from\" (AAAA-MM-JJ).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2027-01-05",
+                        "default": null
+                    },
+                    "message": {
+                        "description": "Message facultatif, 140 caractères maximum.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 140
+                    }
+                },
+                "type": "object"
+            },
+            "ActorRole": {
+                "type": "string",
+                "enum": [
+                    "owner",
+                    "agent"
+                ]
+            },
+            "CurrentUser": {
+                "required": [
+                    "id",
+                    "email",
+                    "role"
+                ],
+                "properties": {
+                    "id": {
+                        "description": "Identifiant du compte.",
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/ActorRole"
+                    }
+                },
+                "type": "object"
+            },
+            "LoginRequest": {
+                "required": [
+                    "email",
+                    "password"
+                ],
+                "properties": {
+                    "email": {
+                        "type": "string",
+                        "format": "email"
+                    },
+                    "password": {
+                        "type": "string",
+                        "format": "password"
+                    }
+                },
+                "type": "object"
+            },
+            "LoginResponse": {
+                "required": [
+                    "token",
+                    "expiresAt",
+                    "role"
+                ],
+                "properties": {
+                    "token": {
+                        "description": "Jeton porteur à envoyer dans Authorization: Bearer.",
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "description": "Expiration du jeton (null : sans expiration).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/ActorRole"
+                    }
+                },
+                "type": "object"
+            },
+            "Error": {
+                "description": "Erreur applicative.",
+                "required": [
+                    "error"
+                ],
+                "properties": {
+                    "error": {
+                        "description": "Code d'erreur stable.",
+                        "type": "string",
+                        "example": "unauthorized"
+                    }
+                },
+                "type": "object"
+            },
+            "Violation": {
+                "required": [
+                    "field",
+                    "message"
+                ],
+                "properties": {
+                    "field": {
+                        "description": "Champ fautif.",
+                        "type": "string",
+                        "enum": [
+                            "status",
+                            "availableFrom",
+                            "message"
+                        ]
+                    },
+                    "message": {
+                        "description": "Message en français.",
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "Violations": {
+                "description": "Erreurs de validation (422).",
+                "required": [
+                    "violations"
+                ],
+                "properties": {
+                    "violations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Violation"
+                        }
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "securitySchemes": {
+            "bearer": {
+                "type": "http",
+                "description": "Jeton obtenu via POST /api/auth/login.",
+                "scheme": "bearer"
+            }
+        }
+    },
+    "tags": [
+        {
+            "name": "Disponibilité",
+            "description": "Disponibilité"
+        },
+        {
+            "name": "Authentification",
+            "description": "Authentification"
+        },
+        {
+            "name": "Santé",
+            "description": "Santé"
+        }
+    ]
+}

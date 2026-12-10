@@ -10,6 +10,7 @@
         "doctrine/doctrine-bundle": "^3.4",
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.8",
+        "nelmio/api-doc-bundle": "^5.14",
         "phpdocumentor/reflection-docblock": "^6.0",
         "phpstan/phpdoc-parser": "^2.6",
         "symfony/clock": "7.4.*",
@@ -70,6 +71,8 @@
         "post-update-cmd": [
             "@auto-scripts"
         ],
+        "openapi:dump": "@php bin/dump-openapi.php",
+        "qa:openapi": "@php bin/check-openapi.php",
         "qa:phpstan": [
             "@php bin/console cache:warmup --env=dev --quiet",
             "phpstan analyse --memory-limit=1G --no-progress"
@@ -101,7 +104,8 @@
             "@qa:coverage",
             "@qa:infection",
             "@qa:audit",
-            "@qa:doctrine"
+            "@qa:doctrine",
+            "@qa:openapi"
         ]
     },
     "conflict": {

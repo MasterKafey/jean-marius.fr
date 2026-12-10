@@ -53,6 +53,9 @@
             ".php-cs-fixer.dist.php"
         ]
     },
+    "nelmio/api-doc-bundle": {
+        "version": "v5.14.0"
+    },
     "phpstan/phpstan": {
         "version": "2.4.0"
     },

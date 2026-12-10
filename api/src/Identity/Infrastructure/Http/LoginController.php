@@ -6,6 +6,11 @@ namespace App\Identity\Infrastructure\Http;
 
 use App\Identity\Application\InvalidCredentials;
 use App\Identity\Application\Login;
+use App\Identity\Infrastructure\Http\Schema\LoginRequestSchema;
+use App\Identity\Infrastructure\Http\Schema\LoginResponseSchema;
+use App\Shared\Infrastructure\Http\Schema\ErrorSchema;
+use Nelmio\ApiDocBundle\Attribute\Model;
+use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -19,6 +24,17 @@ final readonly class LoginController
     ) {}
 
     #[Route('/api/auth/login', name: 'api_auth_login', methods: ['POST'])]
+    #[OA\Post(operationId: 'login', summary: 'Ouvre une session (jeton porteur).', tags: ['Authentification'])]
+    #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: LoginRequestSchema::class)))]
+    #[OA\Response(response: 200, description: 'Jeton émis.', content: new OA\JsonContent(ref: new Model(type: LoginResponseSchema::class)))]
+    #[OA\Response(response: 400, description: 'Corps invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 401, description: 'Identifiants invalides (invalid_credentials).', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(
+        response: 429,
+        description: 'Trop de tentatives (too_many_attempts).',
+        headers: [new OA\Header(header: 'Retry-After', description: 'Secondes avant nouvelle tentative.', schema: new OA\Schema(type: 'integer', minimum: 1))],
+        content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)),
+    )]
     public function __invoke(Request $request): JsonResponse
     {
         try {

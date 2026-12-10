@@ -11,6 +11,12 @@ use App\Availability\Domain\AvailabilityStatus;
 use App\Availability\Domain\InvalidAvailability;
 use App\Identity\Infrastructure\Security\CurrentActor;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Availability\Infrastructure\Http\Schema\AvailabilityViewSchema;
+use App\Availability\Infrastructure\Http\Schema\ChangeAvailabilityRequestSchema;
+use App\Shared\Infrastructure\Http\Schema\ErrorSchema;
+use App\Shared\Infrastructure\Http\Schema\ViolationsSchema;
+use Nelmio\ApiDocBundle\Attribute\Model;
+use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,6 +31,20 @@ final readonly class ChangeAvailabilityController
     ) {}
 
     #[Route('/api/admin/availability', name: 'api_admin_availability_change', methods: ['PUT'])]
+    #[OA\Put(
+        operationId: 'changeAvailability',
+        summary: 'Modifie la disponibilité.',
+        security: [['bearer' => []]],
+        tags: ['Disponibilité'],
+    )]
+    #[OA\RequestBody(
+        required: true,
+        content: new OA\JsonContent(ref: new Model(type: ChangeAvailabilityRequestSchema::class)),
+    )]
+    #[OA\Response(response: 200, description: 'Disponibilité enregistrée.', content: new OA\JsonContent(ref: new Model(type: AvailabilityViewSchema::class)))]
+    #[OA\Response(response: 400, description: 'Corps JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 422, description: 'Données invalides.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
     public function __invoke(Request $request): JsonResponse
     {
         try {
