@@ -44,6 +44,8 @@ final readonly class ServeMediaController
         $response = new BinaryFileResponse($path);
         $response->headers->set('Content-Type', $mimeType);
         $response->headers->set('X-Content-Type-Options', 'nosniff');
+        // Une image ouverte directement ne peut ni exécuter de script ni charger quoi que ce soit.
+        $response->headers->set('Content-Security-Policy', "default-src 'none'; sandbox");
         $response->setPublic();
         $response->setMaxAge(31_536_000);
         $response->headers->addCacheControlDirective('immutable');

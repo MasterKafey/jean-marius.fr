@@ -13,6 +13,7 @@ use App\Shared\Domain\ActorRole;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Uid\Uuid;
 
@@ -55,6 +56,38 @@ final class MediaPersistenceTest extends KernelTestCase
         $unknown = Uuid::v7()->toRfc4122();
         self::assertFalse($catalog->exists($unknown));
         self::assertNull($catalog->publicUrl($unknown));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function notUuids(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'word' => ['abc'];
+        yield 'file name' => [str_repeat('a', 32) . '.png'];
+        yield 'injection' => ["' OR 1=1 --"];
+        yield 'uuid with trailing newline' => ["0190a000-0000-7000-8000-000000000000\n"];
+        yield 'too long' => ['0190a000-0000-7000-8000-0000000000000'];
+    }
+
+    #[DataProvider('notUuids')]
+    public function testCatalogAnswersNoForIdsThatAreNotUuids(string $id): void
+    {
+        $catalog = new MediaCatalogAdapter($this->repository());
+
+        self::assertFalse($catalog->exists($id));
+        self::assertNull($catalog->publicUrl($id));
+        self::assertNull($this->repository()->find($id));
+        $this->expectException(MediaNotFound::class);
+        $this->repository()->get($id);
+    }
+
+    public function testUuidInUpperCaseIsFound(): void
+    {
+        $media = $this->saved();
+
+        self::assertTrue(new MediaCatalogAdapter($this->repository())->exists(strtoupper($media->id())));
     }
 
     public function testArticleCoverMustReferenceAnExistingMedia(): void

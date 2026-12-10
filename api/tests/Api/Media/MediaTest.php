@@ -8,11 +8,15 @@ use App\Identity\Application\CreateAccount;
 use App\Identity\Application\Login;
 use App\Shared\Domain\ActorRole;
 use App\Tests\Support\ImageFixtures;
+use App\Tests\Support\RacingMediaRepository;
+use App\Tests\Support\RecordingLogger;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Uid\Uuid;
 
 final class MediaTest extends WebTestCase
 {
@@ -24,6 +28,7 @@ final class MediaTest extends WebTestCase
     private string $token = '';
     /** @var list<string> */
     private array $sources = [];
+    private ?\Closure $winnerCleanup = null;
 
     protected function setUp(): void
     {
@@ -46,6 +51,11 @@ final class MediaTest extends WebTestCase
         }
         if (is_dir($this->dir)) {
             rmdir($this->dir);
+        }
+        RacingMediaRepository::$beforeSave = null;
+        RecordingLogger::$records = [];
+        if ($this->winnerCleanup instanceof \Closure) {
+            ($this->winnerCleanup)();
         }
         unset($_ENV['MEDIA_DIR'], $_SERVER['MEDIA_DIR']);
         putenv('MEDIA_DIR');
@@ -78,6 +88,7 @@ final class MediaTest extends WebTestCase
             self::assertStringContainsString($directive, $cache);
         }
         self::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+        self::assertSame("default-src 'none'; sandbox", $response->headers->get('Content-Security-Policy'));
         self::assertNotEmpty($response->headers->get('ETag'));
         self::assertSame($bytes, $this->downloaded());
     }
@@ -227,6 +238,56 @@ final class MediaTest extends WebTestCase
         self::assertSame(1, $this->rows('media'));
         self::assertSame(1, $this->rows('audit_entries'));
         self::assertCount(1, $this->files());
+    }
+
+    public function testConcurrentUploadOfTheSameFileReturnsTheWinnerWith200(): void
+    {
+        $bytes = ImageFixtures::png(5, 5);
+        $sha = hash('sha256', $bytes);
+        $winner = Uuid::v7()->toRfc4122();
+        // La « seconde requête » enregistre le même fichier après la recherche par empreinte, avant
+        // l'insertion. Elle a sa propre connexion et sa propre transaction validée : sur la connexion
+        // du test, la ligne disparaîtrait avec le retour en arrière de la requête perdante.
+        $other = DriverManager::getConnection($this->connection()->getParams()); // @phpstan-ignore argument.type
+        $this->winnerCleanup = static fn(): int|string => $other->delete('media', ['id' => $winner]);
+        RacingMediaRepository::$beforeSave = static function () use ($other, $winner, $sha): void {
+            $other->insert('media', [
+                'id' => $winner, 'sha256' => $sha, 'file' => substr($sha, 0, 32) . '.png', 'mime_type' => 'image/png',
+                'width' => 5, 'height' => 5, 'bytes' => 1, 'uploaded_at' => '2026-12-10 12:00:00+00',
+            ]);
+        };
+        $this->signIn(ActorRole::Owner);
+
+        $this->upload($bytes, 'a.png');
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(['id' => $winner, 'url' => '/media/' . substr($sha, 0, 32) . '.png', 'width' => 5, 'height' => 5], $this->json());
+        self::assertSame(1, $this->rows('media'));
+        self::assertSame(0, $this->rows('audit_entries'));
+    }
+
+    #[DataProvider('serverFaults')]
+    public function testServerSideUploadFaultsAreA500NotAUserError(int $error): void
+    {
+        $this->signIn(ActorRole::Owner);
+        $file = new UploadedFile($this->source(''), 'x.png', 'image/png', $error, true);
+
+        $this->client->request('POST', '/api/admin/media', files: ['file' => $file], server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $this->token]);
+
+        self::assertResponseStatusCodeSame(500);
+        self::assertSame(0, $this->rows('media'));
+        $logged = array_filter(RecordingLogger::$records, static fn(array $r): bool => 'critical' === $r['level'] && str_contains($r['message'], \sprintf('erreur PHP %d', $error)));
+        self::assertCount(1, $logged, 'La panne serveur est journalisée au niveau critical.');
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function serverFaults(): iterable
+    {
+        yield 'no tmp dir' => [\UPLOAD_ERR_NO_TMP_DIR];
+        yield 'cannot write' => [\UPLOAD_ERR_CANT_WRITE];
+        yield 'extension' => [\UPLOAD_ERR_EXTENSION];
     }
 
     public function testAnonymousUploadGets401(): void

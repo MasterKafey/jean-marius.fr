@@ -132,6 +132,12 @@ final class UploadMediaHandlerTest extends TestCase
         $this->assertRefused($this->file(ImageFixtures::png(1, 8001)), 'Format accepté : JPEG, PNG ou WebP.');
     }
 
+    public function testImageWithAZeroSideIsRefused(): void
+    {
+        $this->assertRefused($this->file(ImageFixtures::png(0, 1)), 'Format accepté : JPEG, PNG ou WebP.');
+        $this->assertRefused($this->file(ImageFixtures::png(1, 0)), 'Format accepté : JPEG, PNG ou WebP.');
+    }
+
     public function testImage8000PixelsWideIsAccepted(): void
     {
         $view = $this->handler()(new UploadMedia($this->file(ImageFixtures::png(8000, 1)), $this->actor()));

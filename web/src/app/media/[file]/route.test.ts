@@ -60,6 +60,7 @@ describe("GET /media/[file]", () => {
           ETag: '"0123456789abcdef0123456789abcdef"',
           "Last-Modified": "Thu, 10 Dec 2026 12:00:00 GMT",
           "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
           "Set-Cookie": "leak=1",
           "X-Powered-By": "api",
         },
@@ -80,13 +81,15 @@ describe("GET /media/[file]", () => {
       "Thu, 10 Dec 2026 12:00:00 GMT",
     );
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "default-src 'none'; sandbox",
+    );
     expect(response.headers.get("Set-Cookie")).toBeNull();
     expect(response.headers.get("X-Powered-By")).toBeNull();
     expect(await response.text()).toBe("PNGBYTES");
   });
 
-  it("calls the internal API with a 5 s timeout and no Next data cache", async () => {
-    const timeout = vi.spyOn(AbortSignal, "timeout");
+  it("calls the internal API without the Next data cache", async () => {
     fetchMock.mockResolvedValue(new Response("x", { status: 200 }));
 
     await call(FILE);
@@ -95,8 +98,49 @@ describe("GET /media/[file]", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(`http://api:8080/api/media/${FILE}`);
     expect(init.cache).toBe("no-store");
-    expect(init.signal).toBeInstanceOf(AbortSignal);
-    expect(timeout).toHaveBeenCalledWith(5000);
+  });
+
+  describe("timeout", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("answers 502 when the API sends no headers within 5 s", async () => {
+      fetchMock.mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          }),
+      );
+
+      const pending = call(FILE);
+      await vi.advanceTimersByTimeAsync(4999);
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(init.signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(2);
+
+      const response = await pending;
+      expect(response.status).toBe(502);
+    });
+
+    it("lets a slow client read the body long after the 5 s header deadline", async () => {
+      let signal: AbortSignal | undefined;
+      fetchMock.mockImplementation(async (_url: string, init: RequestInit) => {
+        signal = init.signal ?? undefined;
+        return new Response("PNGBYTES", { status: 200 });
+      });
+
+      const response = await call(FILE);
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(signal?.aborted).toBe(false);
+      expect(await response.text()).toBe("PNGBYTES");
+    });
   });
 
   it("forwards If-None-Match so that a 304 reaches the browser", async () => {
@@ -134,6 +178,20 @@ describe("GET /media/[file]", () => {
 
     expect(response.status).toBe(404);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("cancels the upstream body on a 404", async () => {
+    const cancel = vi.fn(async () => {});
+    fetchMock.mockResolvedValue({
+      status: 404,
+      body: { cancel },
+      headers: new Headers(),
+    });
+
+    const response = await call(FILE);
+
+    expect(response.status).toBe(404);
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 
   it.each([500, 502, 503, 401, 403, 400])(

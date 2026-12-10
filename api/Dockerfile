@@ -10,7 +10,11 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 # Envoi d'images : l'API refuse au-dessus de 5 Mo avec un message en français. PHP doit donc laisser
 # passer un peu plus (6 Mo, corps de 8 Mo) pour que le contrôle de l'application voie le fichier ;
 # au-delà, l'API répond quand même « 5 Mo maximum. » (voir UploadMediaController).
-RUN printf 'upload_max_filesize=6M\npost_max_size=8M\n' > /usr/local/etc/php/conf.d/zz-uploads.ini
+#
+# L'image n'a pas de php.ini : sans les trois lignes display/log, l'avertissement de démarrage de PHP
+# (« POST Content-Length exceeds the limit ») serait écrit dans le corps de la réponse. Valable pour
+# dev et prod : les erreurs vont dans les journaux (stderr), jamais dans les réponses.
+RUN printf 'upload_max_filesize=6M\npost_max_size=8M\ndisplay_errors=Off\ndisplay_startup_errors=Off\nlog_errors=On\n' > /usr/local/etc/php/conf.d/zz-uploads.ini
 
 ENV SERVER_NAME=:8080 \
     COMPOSER_ALLOW_SUPERUSER=1
