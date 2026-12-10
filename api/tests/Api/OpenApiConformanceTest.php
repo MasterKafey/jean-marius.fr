@@ -294,9 +294,11 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/categories', 'post', 422);
         $this->blog($agent, 'GET', '/api/admin/categories');
         $this->assertMatchesContract('/api/admin/categories', 'get');
-        $this->blog($agent, 'PUT', '/api/admin/categories/' . $id, ['name' => 'Agents IA']);
+        $this->blog($owner, 'PUT', '/api/admin/categories/' . $id, ['name' => 'Agents IA']);
         $this->assertMatchesContract('/api/admin/categories/{id}', 'put');
-        $this->blog($agent, 'PUT', '/api/admin/categories/0190aaaa-0000-7000-8000-000000000000', ['name' => 'X']);
+        $this->blog($agent, 'PUT', '/api/admin/categories/' . $id, ['name' => 'Autre nom']);
+        $this->assertMatchesContract('/api/admin/categories/{id}', 'put', 403);
+        $this->blog($owner, 'PUT', '/api/admin/categories/0190aaaa-0000-7000-8000-000000000000', ['name' => 'X']);
         $this->assertMatchesContract('/api/admin/categories/{id}', 'put', 404);
 
         $this->blog($agent, 'POST', '/api/admin/articles', ['title' => 'Classé', 'categoryId' => $id]);

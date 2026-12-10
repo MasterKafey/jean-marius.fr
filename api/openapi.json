@@ -997,7 +997,7 @@
                     "Blog"
                 ],
                 "summary": "Supprime un article (compte de Jean uniquement).",
-                "description": "Un article publié doit d'abord être dépublié.",
+                "description": "Le corps {\"version\": int} est obligatoire (sans corps : 400 invalid_request ; sans version : 422) : Jean supprime exactement l'état qu'il a vu. Un article publié doit d'abord être dépublié.",
                 "operationId": "deleteArticle",
                 "parameters": [
                     {
@@ -1024,7 +1024,7 @@
                         "description": "Article supprimé."
                     },
                     "400": {
-                        "description": "Corps JSON invalide.",
+                        "description": "Corps absent ou JSON invalide.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1199,8 +1199,8 @@
                 "tags": [
                     "Blog"
                 ],
-                "summary": "Renomme une catégorie.",
-                "description": "Le slug ne change pas : les URLs restent stables.",
+                "summary": "Renomme une catégorie (compte de Jean uniquement).",
+                "description": "Le slug ne change pas : les URLs restent stables. Le libellé change sur les articles publiés sans validation : réservé à Jean.",
                 "operationId": "renameCategory",
                 "parameters": [
                     {
@@ -1245,6 +1245,16 @@
                     },
                     "401": {
                         "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1331,7 +1341,7 @@
                         }
                     },
                     "422": {
-                        "description": "La catégorie contient des articles (en ligne ou en révision). Champ possible : name.",
+                        "description": "La catégorie contient des articles (en ligne ou en révision), y compris si un article vient d'y être classé. Champ possible : name.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2287,7 +2297,7 @@
                         "example": "architecture"
                     },
                     "articleCount": {
-                        "description": "Articles de la catégorie, tout statut.",
+                        "description": "Articles qui utilisent la catégorie, tout statut, en ligne ou par une révision en attente (comme le refus de suppression).",
                         "type": "integer",
                         "example": 4
                     }

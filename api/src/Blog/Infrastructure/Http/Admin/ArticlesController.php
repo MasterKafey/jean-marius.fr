@@ -136,10 +136,10 @@ final readonly class ArticlesController
     }
 
     #[Route('/api/admin/articles/{id}', name: 'api_admin_articles_delete', methods: ['DELETE'])]
-    #[OA\Delete(operationId: 'deleteArticle', description: 'Un article publié doit d\'abord être dépublié.', summary: 'Supprime un article (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Blog'])]
+    #[OA\Delete(operationId: 'deleteArticle', description: 'Le corps {"version": int} est obligatoire (sans corps : 400 invalid_request ; sans version : 422) : Jean supprime exactement l\'état qu\'il a vu. Un article publié doit d\'abord être dépublié.', summary: 'Supprime un article (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Blog'])]
     #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: VersionRequestSchema::class)))]
     #[OA\Response(response: 204, description: 'Article supprimé.')]
-    #[OA\Response(response: 400, description: 'Corps JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 400, description: 'Corps absent ou JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 403, description: 'Action réservée au compte de Jean.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 404, description: 'Article introuvable.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]

@@ -21,6 +21,6 @@ final class CategoryViewSchema
     #[OA\Property(description: 'Déduit du nom à la création, puis fixe.', example: 'architecture')]
     public string $slug;
 
-    #[OA\Property(description: 'Articles de la catégorie, tout statut.', example: 4)]
+    #[OA\Property(description: 'Articles qui utilisent la catégorie, tout statut, en ligne ou par une révision en attente (comme le refus de suppression).', example: 4)]
     public int $articleCount;
 }

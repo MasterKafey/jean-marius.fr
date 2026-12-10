@@ -21,6 +21,9 @@ interface CategoryRepository
      */
     public function save(Category $category): void;
 
+    /**
+     * @throws InvalidArticle « Cette catégorie contient des articles. » (un article y a été classé entre-temps)
+     */
     public function remove(Category $category): void;
 
     /** Nombre d'articles visibles à $now dans la catégorie. */
@@ -30,8 +33,10 @@ interface CategoryRepository
     public function hasArticles(string $categoryId): bool;
 
     /**
-     * Nombre d'articles (contenu en ligne, tout statut) par identifiant de
-     * catégorie ; une catégorie vide n'y figure pas.
+     * Nombre d'articles qui utilisent chaque catégorie, tout statut, par le
+     * contenu en ligne ou par la révision en attente (chaque article compte
+     * une fois) : la même règle que hasArticles. Une catégorie inutilisée
+     * n'y figure pas.
      *
      * @return array<string, int>
      */
