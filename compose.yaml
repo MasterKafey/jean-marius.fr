@@ -22,11 +22,14 @@ services:
     environment:
       APP_SECRET: ${APP_SECRET:-change-me-dev-only-not-a-secret}
       DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@db:5432/${POSTGRES_DB:-app}?serverVersion=17&charset=utf8
+      # Images téléversées : sur le volume api_media (l'API tourne en root dans l'image, donc peut y écrire).
+      MEDIA_DIR: /app/var/media
     ports:
       - "8080:8080"
     volumes:
       - ./api:/app
       - api_vendor:/app/vendor
+      - api_media:/app/var/media
     depends_on:
       db:
         condition: service_healthy
@@ -49,4 +52,5 @@ services:
 volumes:
   db_data:
   api_vendor:
+  api_media:
   web_node_modules:

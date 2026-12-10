@@ -26,6 +26,7 @@ when@dev:
                 - { alias: LoginResponse, type: App\Identity\Infrastructure\Http\Schema\LoginResponseSchema }
                 - { alias: SettingsView, type: App\Settings\Infrastructure\Http\Schema\SettingsViewSchema }
                 - { alias: ChangeSettingsRequest, type: App\Settings\Infrastructure\Http\Schema\ChangeSettingsRequestSchema }
+                - { alias: MediaView, type: App\Media\Infrastructure\Http\Schema\MediaViewSchema }
                 - { alias: Error, type: App\Shared\Infrastructure\Http\Schema\ErrorSchema }
                 - { alias: Violation, type: App\Shared\Infrastructure\Http\Schema\ViolationSchema }
                 - { alias: Violations, type: App\Shared\Infrastructure\Http\Schema\ViolationsSchema }

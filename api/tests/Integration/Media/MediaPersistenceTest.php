@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration\Media;
+
+use App\Media\Domain\Media;
+use App\Media\Domain\MediaNotFound;
+use App\Media\Infrastructure\Doctrine\DoctrineMediaRepository;
+use App\Media\Infrastructure\MediaCatalogAdapter;
+use App\Shared\Domain\Actor;
+use App\Shared\Domain\ActorRole;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Symfony\Component\Uid\Uuid;
+
+final class MediaPersistenceTest extends KernelTestCase
+{
+    protected function setUp(): void
+    {
+        self::bootKernel();
+    }
+
+    public function testRoundTripAndLookupBySha256(): void
+    {
+        $media = $this->saved();
+        $this->entityManager()->clear();
+
+        $reloaded = $this->repository()->get($media->id());
+
+        self::assertNotSame($media, $reloaded);
+        self::assertSame($media->file(), $reloaded->file());
+        self::assertSame('image/webp', $reloaded->mimeType());
+        self::assertSame([320, 200, 4096], [$reloaded->width(), $reloaded->height(), $reloaded->bytes()]);
+        self::assertSame($media->sha256(), $this->repository()->findBySha256($media->sha256())?->sha256());
+        self::assertNull($this->repository()->findBySha256(str_repeat('0', 64)));
+    }
+
+    public function testGetThrowsWhenMissing(): void
+    {
+        $this->expectException(MediaNotFound::class);
+
+        $this->repository()->get(Uuid::v7()->toRfc4122());
+    }
+
+    public function testCatalogAnswersForBlog(): void
+    {
+        $media = $this->saved();
+        $catalog = new MediaCatalogAdapter($this->repository());
+
+        self::assertTrue($catalog->exists($media->id()));
+        self::assertSame('/media/' . $media->file(), $catalog->publicUrl($media->id()));
+        $unknown = Uuid::v7()->toRfc4122();
+        self::assertFalse($catalog->exists($unknown));
+        self::assertNull($catalog->publicUrl($unknown));
+    }
+
+    public function testArticleCoverMustReferenceAnExistingMedia(): void
+    {
+        $connection = $this->connection();
+        $category = Uuid::v7()->toRfc4122();
+        $connection->insert('categories', ['id' => $category, 'name' => 'Technique', 'slug' => 'technique']);
+
+        $this->expectException(ForeignKeyConstraintViolationException::class);
+
+        $connection->insert('articles', [
+            'id' => Uuid::v7()->toRfc4122(), 'status' => 'draft', 'title' => 'T', 'slug' => 's', 'description' => 'd', 'body' => 'b',
+            'category_id' => $category, 'cover_media_id' => Uuid::v7()->toRfc4122(),
+        ]);
+    }
+
+    /**
+     * La violation d'une clé étrangère abandonne la transaction PostgreSQL : un test par contrainte.
+     */
+    public function testUsedMediaCannotBeDeletedFromArticles(): void
+    {
+        $this->assertDeletionRestricted('articles');
+    }
+
+    public function testUsedMediaCannotBeDeletedFromRevisions(): void
+    {
+        $this->assertDeletionRestricted('article_revisions');
+    }
+
+    private function assertDeletionRestricted(string $table): void
+    {
+        $media = $this->saved();
+        $connection = $this->connection();
+        $category = Uuid::v7()->toRfc4122();
+        $connection->insert('categories', ['id' => $category, 'name' => 'Technique', 'slug' => 'technique']);
+        $article = Uuid::v7()->toRfc4122();
+        $content = ['title' => 'T', 'slug' => 's', 'description' => 'd', 'body' => 'b', 'category_id' => $category, 'cover_media_id' => $media->id()];
+        $connection->insert('articles', ['id' => $article, 'status' => 'draft', ...$content]);
+        if ('article_revisions' === $table) {
+            $connection->insert('article_revisions', ['article_id' => $article, ...$content, 'slug' => 's-rev', 'author_id' => Uuid::v7()->toRfc4122(), 'author_role' => 'agent', 'created_at' => '2026-12-01 09:00:00+00']);
+            $connection->update('articles', ['cover_media_id' => null], ['id' => $article]);
+        }
+
+        $this->expectException(ForeignKeyConstraintViolationException::class);
+
+        $connection->delete('media', ['id' => $media->id()]);
+    }
+
+    private function saved(): Media
+    {
+        $sha = hash('sha256', random_bytes(16));
+        $media = Media::upload(Uuid::v7()->toRfc4122(), $sha, 'webp', 'image/webp', 320, 200, 4096, new Actor(Uuid::v7()->toRfc4122(), ActorRole::Owner), new \DateTimeImmutable('2026-12-10 12:00:00'));
+        $this->repository()->save($media);
+
+        return $media;
+    }
+
+    private function repository(): DoctrineMediaRepository
+    {
+        return new DoctrineMediaRepository($this->entityManager());
+    }
+
+    private function entityManager(): EntityManagerInterface
+    {
+        return self::getContainer()->get(EntityManagerInterface::class);
+    }
+
+    private function connection(): Connection
+    {
+        return self::getContainer()->get(Connection::class);
+    }
+}

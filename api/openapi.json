@@ -228,6 +228,153 @@
                 ]
             }
         },
+        "/api/media/{file}": {
+            "get": {
+                "tags": [
+                    "Médias"
+                ],
+                "summary": "Une image téléversée.",
+                "description": "Le nom du fichier doit respecter ^[a-f0-9]{32}\\.(jpg|png|webp)$. L'image ne change jamais sous un même nom : cache immuable.",
+                "operationId": "getMedia",
+                "parameters": [
+                    {
+                        "name": "file",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{32}\\.(jpg|png|webp)$"
+                        },
+                        "example": "0123456789abcdef0123456789abcdef.png"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "L'image (Cache-Control: public, max-age=31536000, immutable ; X-Content-Type-Options: nosniff ; ETag).",
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "image/png": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            },
+                            "image/webp": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        }
+                    },
+                    "304": {
+                        "description": "Image inchangée (If-None-Match)."
+                    },
+                    "404": {
+                        "description": "Nom invalide ou fichier absent.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/admin/media": {
+            "post": {
+                "tags": [
+                    "Médias"
+                ],
+                "summary": "Téléverse une image de couverture (JPEG, PNG ou WebP, 5 Mo au plus).",
+                "description": "Le type est déterminé depuis le contenu du fichier, jamais depuis son nom ni son Content-Type. Le même fichier envoyé deux fois renvoie le même média (200).",
+                "operationId": "uploadMedia",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "required": [
+                                    "file"
+                                ],
+                                "properties": {
+                                    "file": {
+                                        "description": "L'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px au plus par côté.",
+                                        "type": "string",
+                                        "format": "binary"
+                                    }
+                                },
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Image enregistrée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MediaView"
+                                }
+                            }
+                        }
+                    },
+                    "200": {
+                        "description": "Ce fichier avait déjà été envoyé : média existant.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MediaView"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Accès refusé.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Fichier refusé. Champ possible : file.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
         "/api/admin/settings": {
             "get": {
                 "tags": [
@@ -552,6 +699,38 @@
                 },
                 "type": "object"
             },
+            "MediaView": {
+                "description": "Image téléversée.",
+                "required": [
+                    "id",
+                    "url",
+                    "width",
+                    "height"
+                ],
+                "properties": {
+                    "id": {
+                        "description": "Identifiant du média (à utiliser comme coverMediaId d'un article).",
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "url": {
+                        "description": "Chemin public de l'image, servi par le front.",
+                        "type": "string",
+                        "example": "/media/0123456789abcdef0123456789abcdef.png"
+                    },
+                    "width": {
+                        "description": "Largeur en pixels.",
+                        "type": "integer",
+                        "example": 1200
+                    },
+                    "height": {
+                        "description": "Hauteur en pixels.",
+                        "type": "integer",
+                        "example": 630
+                    }
+                },
+                "type": "object"
+            },
             "Error": {
                 "description": "Erreur applicative.",
                 "required": [
@@ -626,6 +805,10 @@
         {
             "name": "Authentification",
             "description": "Authentification"
+        },
+        {
+            "name": "Médias",
+            "description": "Médias"
         },
         {
             "name": "Réglages",

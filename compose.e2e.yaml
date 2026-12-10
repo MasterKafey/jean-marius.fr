@@ -19,6 +19,12 @@ services:
   api:
     environment:
       APP_ENV: test
+    # Images jetables comme la base : tmpfs à la place du volume api_media (accessible en écriture, 1777).
+    volumes: !override
+      - ./api:/app
+      - api_vendor:/app/vendor
+    tmpfs:
+      - /app/var/media
     # Migre et seme la base jetable, puis sert l'API.
     command:
       - sh

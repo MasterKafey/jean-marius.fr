@@ -89,6 +89,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/media/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Une image téléversée.
+         * @description Le nom du fichier doit respecter ^[a-f0-9]{32}\.(jpg|png|webp)$. L'image ne change jamais sous un même nom : cache immuable.
+         */
+        get: operations["getMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Téléverse une image de couverture (JPEG, PNG ou WebP, 5 Mo au plus).
+         * @description Le type est déterminé depuis le contenu du fichier, jamais depuis son nom ni son Content-Type. Le même fichier envoyé deux fois renvoie le même média (200).
+         */
+        post: operations["uploadMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings": {
         parameters: {
             query?: never;
@@ -201,6 +241,29 @@ export interface components {
         ChangeSettingsRequest: {
             /** @description Autorise l'agent à publier directement un article pas encore en ligne. */
             agentCanPublish: boolean;
+        };
+        /** @description Image téléversée. */
+        MediaView: {
+            /**
+             * Format: uuid
+             * @description Identifiant du média (à utiliser comme coverMediaId d'un article).
+             */
+            id: string;
+            /**
+             * @description Chemin public de l'image, servi par le front.
+             * @example /media/0123456789abcdef0123456789abcdef.png
+             */
+            url: string;
+            /**
+             * @description Largeur en pixels.
+             * @example 1200
+             */
+            width: number;
+            /**
+             * @description Hauteur en pixels.
+             * @example 630
+             */
+            height: number;
         };
         /** @description Erreur applicative. */
         Error: {
@@ -409,6 +472,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example 0123456789abcdef0123456789abcdef.png */
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'image (Cache-Control: public, max-age=31536000, immutable ; X-Content-Type-Options: nosniff ; ETag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description Image inchangée (If-None-Match). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nom invalide ou fichier absent. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    uploadMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description L'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px au plus par côté.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Ce fichier avait déjà été envoyé : média existant. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaView"];
+                };
+            };
+            /** @description Image enregistrée. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaView"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Accès refusé. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Fichier refusé. Champ possible : file. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
                 };
             };
         };
