@@ -1358,6 +1358,137 @@
                 ]
             }
         },
+        "/api/articles": {
+            "get": {
+                "tags": [
+                    "Blog public"
+                ],
+                "summary": "Articles publiés.",
+                "description": "Articles visibles à l'instant de la requête, du plus récent au plus ancien, 10 par page. Une page au-delà de la dernière renvoie items vide avec le vrai total.",
+                "operationId": "listPublishedArticles",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "description": "Numéro de page, entier supérieur ou égal à 1 (1 par défaut).",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "default": 1,
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "description": "Slug d'une catégorie.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Une page d'articles (Cache-Control: no-store).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PublicArticlePage"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Catégorie inconnue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Page invalide. Champ possible : page.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/articles/{slug}": {
+            "get": {
+                "tags": [
+                    "Blog public"
+                ],
+                "summary": "Un article publié.",
+                "description": "Le slug peut être un ancien slug : la réponse porte alors le slug courant, et le front redirige. Un slug qui ne respecte pas le motif, un article absent ou non visible : 404.",
+                "operationId": "getPublishedArticle",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "L'article (Cache-Control: no-store).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PublicArticleView"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Article introuvable ou pas encore visible.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/categories": {
+            "get": {
+                "tags": [
+                    "Blog public"
+                ],
+                "summary": "Catégories du blog, par ordre alphabétique.",
+                "description": "Seules les catégories qui ont au moins un article visible figurent dans la liste.",
+                "operationId": "listPublishedCategories",
+                "responses": {
+                    "200": {
+                        "description": "Catégories (Cache-Control: no-store).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PublicCategoryView"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/auth/login": {
             "post": {
                 "tags": [
@@ -2560,6 +2691,215 @@
                     }
                 },
                 "type": "object"
+            },
+            "PublicCategoryRef": {
+                "description": "Catégorie d'un article.",
+                "required": [
+                    "slug",
+                    "name"
+                ],
+                "properties": {
+                    "slug": {
+                        "type": "string",
+                        "example": "architecture"
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Architecture"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicCover": {
+                "description": "Image de couverture.",
+                "required": [
+                    "url",
+                    "alt"
+                ],
+                "properties": {
+                    "url": {
+                        "description": "Chemin relatif servi par le front.",
+                        "type": "string",
+                        "example": "/media/0123456789abcdef0123456789abcdef.png"
+                    },
+                    "alt": {
+                        "description": "Texte alternatif.",
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
+            "PublicArticleSummary": {
+                "description": "Article dans la liste publique.",
+                "required": [
+                    "slug",
+                    "title",
+                    "description",
+                    "category",
+                    "cover",
+                    "publishedAt"
+                ],
+                "properties": {
+                    "slug": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "example": "industrialiser-le-code-assiste",
+                        "maxLength": 100
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/PublicCategoryRef"
+                    },
+                    "cover": {
+                        "description": "Couverture, ou null.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicCover"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "publishedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicArticlePage": {
+                "description": "Une page d'articles visibles, du plus récent au plus ancien.",
+                "required": [
+                    "items",
+                    "page",
+                    "pageSize",
+                    "total"
+                ],
+                "properties": {
+                    "items": {
+                        "description": "Vide au-delà de la dernière page.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicArticleSummary"
+                        }
+                    },
+                    "page": {
+                        "type": "integer",
+                        "example": 1,
+                        "minimum": 1
+                    },
+                    "pageSize": {
+                        "description": "Fixe : le client ne le choisit pas.",
+                        "type": "integer",
+                        "example": 10
+                    },
+                    "total": {
+                        "description": "Articles visibles, toutes pages confondues.",
+                        "type": "integer",
+                        "example": 12,
+                        "minimum": 0
+                    }
+                },
+                "type": "object"
+            },
+            "PublicArticleView": {
+                "description": "Article public : le résumé, le titre SEO et le corps.",
+                "required": [
+                    "slug",
+                    "title",
+                    "description",
+                    "category",
+                    "cover",
+                    "publishedAt",
+                    "seoTitle",
+                    "body"
+                ],
+                "properties": {
+                    "slug": {
+                        "description": "Toujours le slug courant, même si la requête utilisait un ancien slug.",
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "example": "industrialiser-le-code-assiste",
+                        "maxLength": 100
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/PublicCategoryRef"
+                    },
+                    "cover": {
+                        "description": "Couverture, ou null.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicCover"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "publishedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "seoTitle": {
+                        "description": "Titre pour les moteurs de recherche, ou null.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 70
+                    },
+                    "body": {
+                        "description": "Corps en Markdown (HTML brut non interprété).",
+                        "type": "string",
+                        "maxLength": 100000
+                    }
+                },
+                "type": "object"
+            },
+            "PublicCategoryView": {
+                "description": "Catégorie ayant au moins un article visible.",
+                "required": [
+                    "slug",
+                    "name",
+                    "articleCount"
+                ],
+                "properties": {
+                    "slug": {
+                        "type": "string",
+                        "example": "architecture"
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Architecture",
+                        "maxLength": 60
+                    },
+                    "articleCount": {
+                        "description": "Articles visibles à l'instant de la requête (au moins 1).",
+                        "type": "integer",
+                        "example": 4,
+                        "minimum": 1
+                    }
+                },
+                "type": "object"
             }
         },
         "securitySchemes": {
@@ -2578,6 +2918,10 @@
         {
             "name": "Blog",
             "description": "Blog"
+        },
+        {
+            "name": "Blog public",
+            "description": "Blog public"
         },
         {
             "name": "Authentification",

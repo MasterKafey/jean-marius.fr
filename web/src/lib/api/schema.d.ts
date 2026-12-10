@@ -231,6 +231,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Articles publiés.
+         * @description Articles visibles à l'instant de la requête, du plus récent au plus ancien, 10 par page. Une page au-delà de la dernière renvoie items vide avec le vrai total.
+         */
+        get: operations["listPublishedArticles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/articles/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Un article publié.
+         * @description Le slug peut être un ancien slug : la réponse porte alors le slug courant, et le front redirige. Un slug qui ne respecte pas le motif, un article absent ou non visible : 404.
+         */
+        get: operations["getPublishedArticle"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catégories du blog, par ordre alphabétique.
+         * @description Seules les catégories qui ont au moins un article visible figurent dans la liste.
+         */
+        get: operations["listPublishedCategories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -717,6 +777,89 @@ export interface components {
         /** @description Erreurs de validation (422). */
         Violations: {
             violations: components["schemas"]["Violation"][];
+        };
+        /** @description Catégorie d'un article. */
+        PublicCategoryRef: {
+            /** @example architecture */
+            slug: string;
+            /** @example Architecture */
+            name: string;
+        };
+        /** @description Image de couverture. */
+        PublicCover: {
+            /**
+             * @description Chemin relatif servi par le front.
+             * @example /media/0123456789abcdef0123456789abcdef.png
+             */
+            url: string;
+            /** @description Texte alternatif. */
+            alt: string;
+        };
+        /** @description Article dans la liste publique. */
+        PublicArticleSummary: {
+            /** @example industrialiser-le-code-assiste */
+            slug: string;
+            title: string;
+            description: string;
+            category: components["schemas"]["PublicCategoryRef"];
+            /** @description Couverture, ou null. */
+            cover: components["schemas"]["PublicCover"] | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            publishedAt: string;
+        };
+        /** @description Une page d'articles visibles, du plus récent au plus ancien. */
+        PublicArticlePage: {
+            /** @description Vide au-delà de la dernière page. */
+            items: components["schemas"]["PublicArticleSummary"][];
+            /** @example 1 */
+            page: number;
+            /**
+             * @description Fixe : le client ne le choisit pas.
+             * @example 10
+             */
+            pageSize: number;
+            /**
+             * @description Articles visibles, toutes pages confondues.
+             * @example 12
+             */
+            total: number;
+        };
+        /** @description Article public : le résumé, le titre SEO et le corps. */
+        PublicArticleView: {
+            /**
+             * @description Toujours le slug courant, même si la requête utilisait un ancien slug.
+             * @example industrialiser-le-code-assiste
+             */
+            slug: string;
+            title: string;
+            description: string;
+            category: components["schemas"]["PublicCategoryRef"];
+            /** @description Couverture, ou null. */
+            cover: components["schemas"]["PublicCover"] | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            publishedAt: string;
+            /** @description Titre pour les moteurs de recherche, ou null. */
+            seoTitle: string | null;
+            /** @description Corps en Markdown (HTML brut non interprété). */
+            body: string;
+        };
+        /** @description Catégorie ayant au moins un article visible. */
+        PublicCategoryView: {
+            /** @example architecture */
+            slug: string;
+            /** @example Architecture */
+            name: string;
+            /**
+             * @description Articles visibles à l'instant de la requête (au moins 1).
+             * @example 4
+             */
+            articleCount: number;
         };
     };
     responses: never;
@@ -1744,6 +1887,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    listPublishedArticles: {
+        parameters: {
+            query?: {
+                /** @description Numéro de page, entier supérieur ou égal à 1 (1 par défaut). */
+                page?: number;
+                /** @description Slug d'une catégorie. */
+                category?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Une page d'articles (Cache-Control: no-store). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicArticlePage"];
+                };
+            };
+            /** @description Catégorie inconnue. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Page invalide. Champ possible : page. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    getPublishedArticle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'article (Cache-Control: no-store). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicArticleView"];
+                };
+            };
+            /** @description Article introuvable ou pas encore visible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPublishedCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Catégories (Cache-Control: no-store). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCategoryView"][];
                 };
             };
         };
