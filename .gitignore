@@ -1,2 +1,8 @@
 .claude/worktrees/
 .superpowers/
+
+# Environnement local
+/.env
+.env.local
+node_modules/
+.DS_Store
