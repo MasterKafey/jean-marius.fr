@@ -176,6 +176,18 @@ final class ArticleContentTest extends TestCase
         $this->draft()->withChanges(['slug' => 12]);
     }
 
+    public function testWithChangesRefusesNonStringValues(): void
+    {
+        foreach ([['title' => 12], ['seoTitle' => 12], ['categoryId' => false]] as $changes) {
+            try {
+                $this->draft()->withChanges($changes);
+                self::fail('InvalidArgumentException attendue.');
+            } catch (\InvalidArgumentException $e) {
+                self::assertStringStartsWith('Le champ ' . array_key_first($changes) . ' doit être une chaîne', $e->getMessage());
+            }
+        }
+    }
+
     public function testWithChangesRefusesNullSlug(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -187,6 +199,18 @@ final class ArticleContentTest extends TestCase
         self::assertTrue($this->complete()->equals($this->complete()));
         foreach (['title' => 'x', 'seoTitle' => 'x', 'slug' => 'x', 'description' => 'x', 'body' => 'x', 'categoryId' => 'x', 'coverMediaId' => 'x', 'coverAlt' => 'x'] as $key => $value) {
             self::assertFalse($this->complete()->equals($this->complete()->withChanges([$key => $value])), $key);
+            self::assertSame([$key], $this->complete()->changedFields($this->complete()->withChanges([$key => $value])), $key);
         }
+    }
+
+    public function testChangedFieldsAreSortedAlphabetically(): void
+    {
+        $all = ['title' => 'x', 'seoTitle' => 'x', 'slug' => 'x', 'description' => 'x', 'body' => 'x', 'categoryId' => 'x', 'coverMediaId' => 'x', 'coverAlt' => 'x'];
+
+        self::assertSame([], $this->complete()->changedFields($this->complete()));
+        self::assertSame(
+            ['body', 'categoryId', 'coverAlt', 'coverMediaId', 'description', 'seoTitle', 'slug', 'title'],
+            $this->complete()->changedFields($this->complete()->withChanges($all)),
+        );
     }
 }

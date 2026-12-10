@@ -8,17 +8,19 @@ use App\Shared\Domain\Actor;
 use App\Shared\Domain\AuditableEvent;
 
 /**
- * Un seul type pour tous les événements du cycle de vie : ils ne diffèrent que
- * par l'action et la date de publication. Un constructeur nommé par action.
+ * Un seul type pour tous les événements d'un article : ils ne diffèrent que
+ * par l'action et la charge d'audit. Un constructeur nommé par action. La
+ * charge ne contient jamais le corps de l'article : le journal reste léger.
  */
 final readonly class ArticleEvent implements AuditableEvent
 {
+    /**
+     * @param array<string, mixed> $payload
+     */
     private function __construct(
         private string $action,
         private string $articleId,
-        private string $slug,
-        private string $title,
-        private ?\DateTimeImmutable $publishedAt,
+        private array $payload,
         private Actor $actor,
         private \DateTimeImmutable $occurredAt,
     ) {}
@@ -51,6 +53,38 @@ final readonly class ArticleEvent implements AuditableEvent
     public static function deleted(Article $article, Actor $actor, \DateTimeImmutable $at): self
     {
         return self::of('article.deleted', $article, null, $actor, $at);
+    }
+
+    /**
+     * @param list<string> $fields
+     */
+    public static function edited(Article $article, array $fields, Actor $actor, \DateTimeImmutable $at): self
+    {
+        return new self('article.edited', $article->id(), ['fields' => $fields, 'slug' => $article->content()->slug->value], $actor, $at);
+    }
+
+    /**
+     * @param list<string> $fields champs de la révision qui diffèrent du contenu en ligne
+     */
+    public static function revisionSaved(Article $article, array $fields, Actor $actor, \DateTimeImmutable $at): self
+    {
+        return new self('article.revision_saved', $article->id(), ['fields' => $fields, 'authorRole' => $actor->role->value], $actor, $at);
+    }
+
+    /**
+     * @param list<string> $fields
+     */
+    public static function revisionApproved(Article $article, array $fields, Actor $actor, \DateTimeImmutable $at): self
+    {
+        return new self('article.revision_approved', $article->id(), ['fields' => $fields], $actor, $at);
+    }
+
+    /**
+     * @param list<string> $fields
+     */
+    public static function revisionRejected(Article $article, array $fields, Actor $actor, \DateTimeImmutable $at): self
+    {
+        return new self('article.revision_rejected', $article->id(), ['fields' => $fields], $actor, $at);
     }
 
     #[\Override]
@@ -86,18 +120,17 @@ final readonly class ArticleEvent implements AuditableEvent
     #[\Override]
     public function auditPayload(): array
     {
-        $payload = ['slug' => $this->slug, 'title' => $this->title];
-        if ($this->publishedAt instanceof \DateTimeImmutable) {
-            $payload['publishedAt'] = $this->publishedAt->format(\DATE_ATOM);
-        }
-
-        return $payload;
+        return $this->payload;
     }
 
     private static function of(string $action, Article $article, ?\DateTimeImmutable $publishedAt, Actor $actor, \DateTimeImmutable $at): self
     {
         $content = $article->content();
+        $payload = ['slug' => $content->slug->value, 'title' => $content->title];
+        if ($publishedAt instanceof \DateTimeImmutable) {
+            $payload['publishedAt'] = $publishedAt->format(\DATE_ATOM);
+        }
 
-        return new self($action, $article->id(), $content->slug->value, $content->title, $publishedAt, $actor, $at);
+        return new self($action, $article->id(), $payload, $actor, $at);
     }
 }

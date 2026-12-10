@@ -116,14 +116,28 @@ final readonly class ArticleContent
 
     public function equals(self $other): bool
     {
-        return $this->title === $other->title
-            && $this->seoTitle === $other->seoTitle
-            && $this->slug->equals($other->slug)
-            && $this->description === $other->description
-            && $this->body === $other->body
-            && $this->categoryId === $other->categoryId
-            && $this->coverMediaId === $other->coverMediaId
-            && $this->coverAlt === $other->coverAlt;
+        return [] === $this->changedFields($other);
+    }
+
+    /**
+     * Noms des champs qui diffèrent, par ordre alphabétique (journal d'audit, diff).
+     *
+     * @return list<string>
+     */
+    public function changedFields(self $other): array
+    {
+        $differs = [
+            'body' => $this->body !== $other->body,
+            'categoryId' => $this->categoryId !== $other->categoryId,
+            'coverAlt' => $this->coverAlt !== $other->coverAlt,
+            'coverMediaId' => $this->coverMediaId !== $other->coverMediaId,
+            'description' => $this->description !== $other->description,
+            'seoTitle' => $this->seoTitle !== $other->seoTitle,
+            'slug' => !$this->slug->equals($other->slug),
+            'title' => $this->title !== $other->title,
+        ];
+
+        return array_keys(array_filter($differs));
     }
 
     /**

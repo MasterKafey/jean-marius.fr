@@ -21,6 +21,7 @@ final class Article
     private ArticleStatus $status = ArticleStatus::Draft;
     private int $version = 1;
     private ?\DateTimeImmutable $publishedAt = null;
+    private ?PendingRevision $pendingRevision = null;
 
     /** @var list<string> */
     private array $formerSlugs = [];
@@ -124,6 +125,79 @@ final class Article
         $this->record(ArticleEvent::deleted($this, $actor, $at));
     }
 
+    /**
+     * Règle centrale : sur un article publié (même programmé), la modification
+     * de l'agent, ou de Jean s'il le demande, devient l'unique révision en
+     * attente et ne touche jamais le contenu en ligne. Ailleurs, elle
+     * s'applique directement. La version n'est pas incrémentée ici : la
+     * persistance s'en charge (verrou optimiste).
+     *
+     * @param array<string, mixed> $changes clés de contenu uniquement (voir ArticleContent::withChanges)
+     *
+     * @throws StaleVersion   $expectedVersion n'est plus la version courante (vérifié avant tout)
+     * @throws InvalidArticle contenu invalide, ou incomplet pour un article publié
+     */
+    public function edit(array $changes, int $expectedVersion, Actor $actor, bool $asRevision, \DateTimeImmutable $at): EditOutcome
+    {
+        if ($expectedVersion !== $this->version) {
+            throw StaleVersion::create();
+        }
+
+        $online = ArticleStatus::Published === $this->status;
+        $asRevision = $online && ($asRevision || ActorRole::Agent === $actor->role);
+        $base = $asRevision ? ($this->pendingRevision->content ?? $this->content) : $this->content;
+
+        $new = $base->withChanges($changes);
+        self::assertValid($new, $online);
+        if ($new->equals($base)) {
+            return EditOutcome::Unchanged;
+        }
+
+        if ($asRevision) {
+            $this->pendingRevision = new PendingRevision($new, $actor->accountId, $actor->role, $at);
+            $this->record(ArticleEvent::revisionSaved($this, $this->content->changedFields($new), $actor, $at));
+
+            return EditOutcome::RevisionSaved;
+        }
+
+        $fields = $this->content->changedFields($new);
+        $this->replaceLiveContent($new);
+        $this->record(ArticleEvent::edited($this, $fields, $actor, $at));
+
+        return EditOutcome::Applied;
+    }
+
+    /**
+     * @throws Forbidden
+     * @throws InvalidArticle aucune révision en attente
+     */
+    public function approveRevision(Actor $actor, \DateTimeImmutable $at): void
+    {
+        $revision = $this->assertCanDecide($actor);
+
+        $fields = $this->content->changedFields($revision->content);
+        $this->replaceLiveContent($revision->content);
+        $this->pendingRevision = null;
+        $this->record(ArticleEvent::revisionApproved($this, $fields, $actor, $at));
+    }
+
+    /**
+     * @throws Forbidden
+     * @throws InvalidArticle aucune révision en attente
+     */
+    public function rejectRevision(Actor $actor, \DateTimeImmutable $at): void
+    {
+        $revision = $this->assertCanDecide($actor);
+
+        $this->pendingRevision = null;
+        $this->record(ArticleEvent::revisionRejected($this, $this->content->changedFields($revision->content), $actor, $at));
+    }
+
+    public function pendingRevision(): ?PendingRevision
+    {
+        return $this->pendingRevision;
+    }
+
     public function id(): string
     {
         return $this->id;
@@ -162,6 +236,30 @@ final class Article
     public function formerSlugs(): array
     {
         return $this->formerSlugs;
+    }
+
+    /**
+     * Remplace le contenu en ligne. Si l'article a déjà été publié, son URL est
+     * connue : l'ancien slug rejoint formerSlugs (redirection 308) et le
+     * nouveau en sort. Le slug courant n'y figurant jamais, pas de doublon.
+     */
+    private function replaceLiveContent(ArticleContent $new): void
+    {
+        $old = $this->content->slug->value;
+        $this->content = $new;
+        if ($old === $new->slug->value || !$this->publishedAt instanceof \DateTimeImmutable) {
+            return;
+        }
+
+        $kept = array_filter($this->formerSlugs, static fn(string $slug): bool => $slug !== $new->slug->value);
+        $this->formerSlugs = [...$kept, $old];
+    }
+
+    private function assertCanDecide(Actor $actor): PendingRevision
+    {
+        $this->assertOwner($actor);
+
+        return $this->pendingRevision ?? throw InvalidArticle::because('revision', 'Aucune révision en attente.');
     }
 
     /**
