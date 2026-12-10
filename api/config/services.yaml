@@ -19,5 +19,8 @@ services:
     App\:
         resource: '../src/'
 
-    # add more service definitions when explicit configuration is needed
-    # please note that last definitions always *replace* previous ones
+    # Écouteurs d'événements : classes d'Application sans import Symfony, donc
+    # branchées sur le bus par étiquette ici plutôt que par #[AsMessageHandler].
+    App\AuditLog\Application\RecordAvailabilityChange:
+        tags:
+            - { name: messenger.message_handler, bus: event.bus, handles: App\Availability\Domain\AvailabilityChanged }
