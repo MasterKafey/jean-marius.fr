@@ -4,6 +4,16 @@
   box-sizing: border-box;
 }
 
+.site-header {
+  padding: 0.75rem 1rem;
+}
+
+@media (min-width: 40rem) {
+  .site-header {
+    padding: 1rem 2rem;
+  }
+}
+
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
