@@ -33,24 +33,24 @@ final class IdentityCommandsTest extends KernelTestCase
     public function testCreateAccountAsksTheHiddenPasswordTwice(): void
     {
         $tester = $this->tester('app:account:create');
-        $tester->setInputs(['s3cret pass', 's3cret pass']);
+        $tester->setInputs(['s3cret passphrase long', 's3cret passphrase long']);
 
         $tester->execute(['email' => strtoupper($this->email), 'role' => 'owner'], ['interactive' => true]);
 
         $tester->assertCommandIsSuccessful();
-        self::assertStringNotContainsString('s3cret pass', $tester->getDisplay());
+        self::assertStringNotContainsString('s3cret passphrase long', $tester->getDisplay());
         $account = $this->accounts()->ofEmail($this->email);
         self::assertInstanceOf(Account::class, $account);
         self::assertSame(ActorRole::Owner, $account->role());
-        self::assertNotSame('s3cret pass', $account->passwordHash());
-        self::assertTrue($this->passwords()->verify($account->passwordHash(), 's3cret pass'));
+        self::assertNotSame('s3cret passphrase long', $account->passwordHash());
+        self::assertTrue($this->passwords()->verify($account->passwordHash(), 's3cret passphrase long'));
         self::assertStringContainsString($account->id(), $tester->getDisplay());
     }
 
     public function testCreateAccountReadsThePasswordFromStdin(): void
     {
         $tester = $this->tester('app:account:create');
-        $tester->setInputs([' with spaces ']);
+        $tester->setInputs([' with spaces around it ']);
 
         $tester->execute(['email' => $this->email, 'role' => 'agent', '--password-stdin' => true], ['interactive' => false]);
 
@@ -58,14 +58,14 @@ final class IdentityCommandsTest extends KernelTestCase
         $account = $this->accounts()->ofEmail($this->email);
         self::assertInstanceOf(Account::class, $account);
         self::assertSame(ActorRole::Agent, $account->role());
-        self::assertTrue($this->passwords()->verify($account->passwordHash(), ' with spaces '));
+        self::assertTrue($this->passwords()->verify($account->passwordHash(), ' with spaces around it '));
     }
 
     public function testCreateAccountRefusesADuplicateEmail(): void
     {
         $this->createAccount();
         $tester = $this->tester('app:account:create');
-        $tester->setInputs(['other password']);
+        $tester->setInputs(['another long password']);
 
         $status = $tester->execute(['email' => ' ' . strtoupper($this->email), 'role' => 'agent', '--password-stdin' => true], ['interactive' => false]);
 
@@ -73,22 +73,22 @@ final class IdentityCommandsTest extends KernelTestCase
         self::assertStringContainsString('Un compte existe déjà', $tester->getDisplay());
     }
 
-    public function testCreateAccountRefusesAnEmptyPassword(): void
+    public function testCreateAccountRefusesAPasswordShorterThan16Characters(): void
     {
         $tester = $this->tester('app:account:create');
-        $tester->setInputs(['']);
+        $tester->setInputs(['fifteen chars!!']);
 
         $status = $tester->execute(['email' => $this->email, 'role' => 'owner', '--password-stdin' => true], ['interactive' => false]);
 
         self::assertSame(Command::FAILURE, $status);
-        self::assertStringContainsString('Le mot de passe ne peut pas être vide.', $tester->getDisplay());
+        self::assertStringContainsString('Le mot de passe doit contenir au moins 16 caractères.', $tester->getDisplay());
         self::assertNull($this->accounts()->ofEmail($this->email));
     }
 
     public function testCreateAccountRefusesMismatchingConfirmation(): void
     {
         $tester = $this->tester('app:account:create');
-        $tester->setInputs(['first', 'second']);
+        $tester->setInputs(['first long password', 'second long password']);
 
         $status = $tester->execute(['email' => $this->email, 'role' => 'owner'], ['interactive' => true]);
 
@@ -120,7 +120,7 @@ final class IdentityCommandsTest extends KernelTestCase
     public function testCreateAccountRefusesAnInvalidEmail(): void
     {
         $tester = $this->tester('app:account:create');
-        $tester->setInputs(['password']);
+        $tester->setInputs(['long enough password']);
 
         $status = $tester->execute(['email' => 'not-an-email', 'role' => 'owner', '--password-stdin' => true], ['interactive' => false]);
 
@@ -194,7 +194,7 @@ final class IdentityCommandsTest extends KernelTestCase
 
     private function createAccount(): string
     {
-        $account = Account::register($this->email, $this->passwords()->hash('password'), ActorRole::Owner, $this->clock()->now());
+        $account = Account::register($this->email, $this->passwords()->hash('long enough password'), ActorRole::Owner, $this->clock()->now());
         $this->accounts()->save($account);
 
         return $account->id();

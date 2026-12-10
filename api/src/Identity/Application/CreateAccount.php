@@ -11,6 +11,13 @@ use Psr\Clock\ClockInterface;
 
 final readonly class CreateAccount
 {
+    /**
+     * Longueur minimale (en caractères) : avec seulement deux comptes, la
+     * politique de mot de passe tient lieu de défense contre la force brute
+     * distribuée que le limiteur IP + e-mail ne couvre pas.
+     */
+    public const int PASSWORD_MIN_LENGTH = 16;
+
     public function __construct(
         private AccountRepository $accounts,
         private PasswordHasher $passwords,
@@ -22,8 +29,8 @@ final readonly class CreateAccount
      */
     public function __invoke(string $email, #[\SensitiveParameter] string $plainPassword, ActorRole $role): string
     {
-        if ('' === $plainPassword) {
-            throw IdentityError::emptyPassword();
+        if (mb_strlen($plainPassword) < self::PASSWORD_MIN_LENGTH) {
+            throw IdentityError::passwordTooShort(self::PASSWORD_MIN_LENGTH);
         }
 
         $email = Account::normalizeEmail($email);
