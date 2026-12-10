@@ -41,24 +41,28 @@ final class MediaTest extends WebTestCase
 
     protected function tearDown(): void
     {
-        foreach ($this->sources as $source) {
-            if (is_file($source)) {
-                unlink($source);
+        // La ligne du gagnant est validée sur une autre connexion : d'abord la retirer, quoi qu'il arrive ensuite.
+        try {
+            if ($this->winnerCleanup instanceof \Closure) {
+                ($this->winnerCleanup)();
             }
+        } finally {
+            RacingMediaRepository::$beforeSave = null;
+            RecordingLogger::$records = [];
+            foreach ($this->sources as $source) {
+                if (is_file($source)) {
+                    unlink($source);
+                }
+            }
+            foreach ($this->files() as $file) {
+                unlink($this->dir . '/' . $file);
+            }
+            if (is_dir($this->dir)) {
+                rmdir($this->dir);
+            }
+            unset($_ENV['MEDIA_DIR'], $_SERVER['MEDIA_DIR']);
+            putenv('MEDIA_DIR');
         }
-        foreach ($this->files() as $file) {
-            unlink($this->dir . '/' . $file);
-        }
-        if (is_dir($this->dir)) {
-            rmdir($this->dir);
-        }
-        RacingMediaRepository::$beforeSave = null;
-        RecordingLogger::$records = [];
-        if ($this->winnerCleanup instanceof \Closure) {
-            ($this->winnerCleanup)();
-        }
-        unset($_ENV['MEDIA_DIR'], $_SERVER['MEDIA_DIR']);
-        putenv('MEDIA_DIR');
         parent::tearDown();
     }
 
@@ -249,7 +253,13 @@ final class MediaTest extends WebTestCase
         // l'insertion. Elle a sa propre connexion et sa propre transaction validée : sur la connexion
         // du test, la ligne disparaîtrait avec le retour en arrière de la requête perdante.
         $other = DriverManager::getConnection($this->connection()->getParams()); // @phpstan-ignore argument.type
-        $this->winnerCleanup = static fn(): int|string => $other->delete('media', ['id' => $winner]);
+        $this->winnerCleanup = static function () use ($other, $winner): void {
+            try {
+                $other->delete('media', ['id' => $winner]);
+            } finally {
+                $other->close();
+            }
+        };
         RacingMediaRepository::$beforeSave = static function () use ($other, $winner, $sha): void {
             $other->insert('media', [
                 'id' => $winner, 'sha256' => $sha, 'file' => substr($sha, 0, 32) . '.png', 'mime_type' => 'image/png',
@@ -276,8 +286,9 @@ final class MediaTest extends WebTestCase
 
         self::assertResponseStatusCodeSame(500);
         self::assertSame(0, $this->rows('media'));
-        $logged = array_filter(RecordingLogger::$records, static fn(array $r): bool => 'critical' === $r['level'] && str_contains($r['message'], \sprintf('erreur PHP %d', $error)));
+        $logged = array_filter(RecordingLogger::$records, static fn(array $r): bool => 'critical' === $r['level'] && str_starts_with($r['message'], \sprintf('Envoi impossible côté serveur (erreur PHP %d)', $error)));
         self::assertCount(1, $logged, 'La panne serveur est journalisée au niveau critical.');
+        self::assertStringNotContainsString('Choisissez une image.', (string) $this->client->getResponse()->getContent());
     }
 
     /**

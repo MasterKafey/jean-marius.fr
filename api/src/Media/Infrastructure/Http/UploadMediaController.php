@@ -63,9 +63,11 @@ final readonly class UploadMediaController
         $error = $file->getError();
         if (\in_array($error, [\UPLOAD_ERR_NO_TMP_DIR, \UPLOAD_ERR_CANT_WRITE, \UPLOAD_ERR_EXTENSION], true)) {
             // Panne du serveur, pas une saisie à corriger : 500 et trace dans le journal.
-            $this->logger->critical(\sprintf('Envoi impossible côté serveur (erreur PHP %d).', $error));
+            $message = \sprintf('Envoi impossible côté serveur (erreur PHP %d).', $error);
+            $this->logger->critical($message);
 
-            return $this->noStore(new JsonResponse(['error' => 'internal_error'], Response::HTTP_INTERNAL_SERVER_ERROR));
+            // Comme toute panne : le gestionnaire par défaut fabrique le 500 (voir JsonErrorListener).
+            throw new \RuntimeException($message);
         }
         if (\UPLOAD_ERR_OK !== $error) {
             $tooLarge = \in_array($error, [\UPLOAD_ERR_INI_SIZE, \UPLOAD_ERR_FORM_SIZE], true);

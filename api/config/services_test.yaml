@@ -10,6 +10,8 @@ services:
 
     # Journal en mémoire : pas d'écriture sur stderr pendant les tests.
     App\Tests\Support\RecordingLogger: ~
+    # Y compris le « logger » du noyau (ErrorListener journalise les exceptions non gérées).
+    logger: '@App\Tests\Support\RecordingLogger'
     Psr\Log\LoggerInterface: '@App\Tests\Support\RecordingLogger'
 
     Psr\Clock\ClockInterface: '@Symfony\Component\Clock\MockClock'
