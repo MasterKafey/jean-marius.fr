@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { saveAvailability, type FormState } from "./actions";
 import styles from "./AvailabilityForm.module.css";
@@ -26,6 +27,17 @@ const OPTIONS: { value: Status; label: string }[] = [
   { value: "on_mission", label: "En mission" },
 ];
 
+const noopSubscribe = () => () => {};
+
+/** `false` au rendu serveur et a l'hydratation, `true` une fois le client monte. */
+function useMounted(): boolean {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 const INITIAL_STATE: FormState = { ok: false, errors: {} };
 
 export function AvailabilityForm({
@@ -44,6 +56,7 @@ export function AvailabilityForm({
 
   // Signal d'hydratation deterministe pour les tests e2e : avant lui, un envoi
   // natif retomberait sur un GET.
+  const mounted = useMounted();
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
     formRef.current?.setAttribute("data-hydrated", "true");
@@ -68,6 +81,9 @@ export function AvailabilityForm({
         const data = new FormData(event.currentTarget);
         startTransition(() => action(data));
       }}
+      // Jamais de GET natif : un envoi avant hydratation ne mettrait aucun
+      // champ dans l'URL (le bouton est de toute facon desactive jusque-la).
+      method="post"
       className={styles.form}
       noValidate
     >
@@ -150,7 +166,11 @@ export function AvailabilityForm({
         ) : null}
       </div>
 
-      <button type="submit" className={styles.button} disabled={pending}>
+      <button
+        type="submit"
+        className={styles.button}
+        disabled={pending || !mounted}
+      >
         Enregistrer
       </button>
 

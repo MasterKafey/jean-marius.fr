@@ -1,6 +1,5 @@
 "use server";
 
-import { updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -82,8 +81,7 @@ export async function saveAvailability(
     return { ok: false, errors: {}, formError: GENERIC_ERROR };
   }
 
-  // `updateTag` expire immediatement le cache (lecture de sa propre ecriture) :
-  // la page publique reflete le changement des la requete suivante.
-  updateTag("availability");
+  // Aucun cache a invalider : la page publique relit l'API a chaque rendu
+  // (`cache: "no-store"` dans `getAvailability`).
   return { ok: true, errors: {} };
 }
