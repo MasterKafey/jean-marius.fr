@@ -1,0 +1,55 @@
+# Surcharge e2e : base jetable (tmpfs), API en APP_ENV=test (horloge figee au
+# 2026-12-10, comptes e2e), front en build de production.
+#
+#   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait
+#   (cd web && pnpm e2e)
+#   docker compose -f compose.yaml -f compose.e2e.yaml down -v
+#
+# WEB_PORT (defaut 3000) : port hote du front, a changer si 3000 est occupe
+# (alors E2E_BASE_URL=http://localhost:<port> pour Playwright).
+# DB_PORT (defaut 5499 ici) : port hote de la base ; 5432 est souvent occupe.
+services:
+  db:
+    ports: !override
+      - "${DB_PORT:-5499}:5432"
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  api:
+    environment:
+      APP_ENV: test
+    # Migre et seme la base jetable, puis sert l'API.
+    command:
+      - sh
+      - -c
+      - >-
+        php bin/console doctrine:database:create --if-not-exists --no-interaction &&
+        php bin/console doctrine:migrations:migrate --no-interaction &&
+        php bin/console app:e2e:seed --no-interaction &&
+        exec frankenphp run --config /etc/caddy/Caddyfile --adapter caddyfile
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(false === @file_get_contents('http://localhost:8080/api/health') ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  web:
+    build:
+      context: ./web
+      target: prod
+    ports: !override
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      API_INTERNAL_URL: http://api:8080
+    volumes: !reset []
+    depends_on: !override
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s

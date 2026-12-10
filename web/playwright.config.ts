@@ -3,7 +3,10 @@ import { defineConfig, devices } from "@playwright/test";
 // Specs e2e ajoutees aux Tasks 9 a 11. Deux projets : mobile d'abord.
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: true,
+  // La disponibilite est un singleton en base : les deux projets partagent
+  // le meme etat, donc execution strictement sequentielle.
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
