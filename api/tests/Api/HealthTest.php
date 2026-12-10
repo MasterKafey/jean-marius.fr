@@ -8,9 +8,9 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 final class HealthTest extends WebTestCase
 {
-    public function test_health_returns_ok(): void
+    public function testHealthReturnsOk(): void
     {
-        $client = static::createClient();
+        $client = self::createClient();
 
         $client->request('GET', '/api/health');
 

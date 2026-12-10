@@ -13,6 +13,7 @@
     <php>
         <ini name="display_errors" value="1" />
         <ini name="error_reporting" value="-1" />
+        <ini name="date.timezone" value="UTC" />
         <server name="APP_ENV" value="test" force="true" />
         <server name="SHELL_VERBOSITY" value="-1" />
     </php>
@@ -29,7 +30,8 @@
             restrictWarnings="true"
     >
         <include>
-            <directory>src</directory>
+            <directory>src/*/Domain</directory>
+            <directory>src/*/Application</directory>
         </include>
 
         <deprecationTrigger>

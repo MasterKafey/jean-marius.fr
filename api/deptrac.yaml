@@ -1,0 +1,29 @@
+deptrac:
+  cache_file: var/cache/.deptrac.cache
+  paths:
+    - ./src
+  layers:
+    - name: Domain
+      collectors:
+        - type: directory
+          value: src/.*/Domain/.*
+    - name: Application
+      collectors:
+        - type: directory
+          value: src/.*/Application/.*
+    - name: Infrastructure
+      collectors:
+        - type: directory
+          value: src/.*/Infrastructure/.*
+    - name: Vendor
+      collectors:
+        - type: classLike
+          value: ^(Symfony|Doctrine)\\
+  ruleset:
+    Domain: []
+    Application:
+      - Domain
+    Infrastructure:
+      - Application
+      - Domain
+      - Vendor

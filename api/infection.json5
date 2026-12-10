@@ -1,0 +1,16 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    // Perimetre : src/*/Domain. Infection ne sait pas utiliser un glob comme
+    // dossier source (pcov.directory serait invalide) : on parcourt src et on
+    // exclut tout ce qui n'est pas du Domain.
+    "source": {
+        "directories": ["src"],
+        "excludes": ["Application", "Infrastructure", "Kernel.php"]
+    },
+    "minMsi": 85,
+    "minCoveredMsi": 85,
+    "tmpDir": "var/infection",
+    "logs": {
+        "text": "var/infection/infection.log"
+    }
+}
