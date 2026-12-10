@@ -94,7 +94,7 @@ final class ArticleContentTest extends TestCase
         self::assertSame([], $at('description', 160));
         self::assertSame([['field' => 'description', 'message' => '160 caractères maximum.']], $at('description', 161));
         self::assertSame([], $at('body', 100_000));
-        self::assertSame([['field' => 'body', 'message' => '100000 caractères maximum.']], $at('body', 100_001));
+        self::assertSame([['field' => 'body', 'message' => "100\u{00A0}000 caractères maximum."]], $at('body', 100_001));
         self::assertSame([], $at('coverAlt', 200));
         self::assertSame([['field' => 'coverAlt', 'message' => '200 caractères maximum.']], $at('coverAlt', 201));
     }
@@ -174,6 +174,12 @@ final class ArticleContentTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         $this->draft()->withChanges(['slug' => 12]);
+    }
+
+    public function testWithChangesRefusesNullSlug(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->draft()->withChanges(['slug' => null]);
     }
 
     public function testEquals(): void

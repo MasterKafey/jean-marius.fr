@@ -11,15 +11,25 @@ interface ArticleRepository
      */
     public function get(string $id): Article;
 
-    /** Cherche parmi les slugs courants et les anciens slugs. */
-    public function findBySlug(string $slug): ?Article;
-
-    /** Vrai si un autre article (hors $exceptArticleId) utilise ce slug, courant ou ancien. */
-    public function slugTaken(Slug $slug, ?string $exceptArticleId = null): bool;
-
-    public function countInCategory(string $categoryId): int;
-
     public function save(Article $article): void;
 
     public function remove(Article $article): void;
+
+    /** Vrai si un autre article (hors $exceptArticleId) utilise ce slug, courant ou ancien. */
+    public function slugTaken(Slug $slug, ?string $exceptArticleId): bool;
+
+    /**
+     * Articles publiés et déjà visibles, du plus récent au plus ancien (publishedAt).
+     *
+     * @return array{items: list<Article>, total: int}
+     */
+    public function findVisible(\DateTimeImmutable $now, ?string $categoryId, int $page, int $pageSize): array;
+
+    /** Article visible à $now dont le slug courant ou un ancien slug correspond. */
+    public function findVisibleBySlug(string $slug, \DateTimeImmutable $now): ?Article;
+
+    /**
+     * @return list<Article>
+     */
+    public function findForAdmin(?ArticleStatus $status): array;
 }

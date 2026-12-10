@@ -58,7 +58,7 @@ final readonly class ArticleContent
             throw new \InvalidArgumentException(\sprintf('Champ inconnu : %s.', implode(', ', $unknown)));
         }
 
-        $slug = $fields['slug'] ?? $this->slug;
+        $slug = \array_key_exists('slug', $fields) ? $fields['slug'] : $this->slug;
         if (\is_string($slug)) {
             $slug = Slug::fromString($slug);
         }
@@ -132,7 +132,7 @@ final readonly class ArticleContent
     private function checkLength(array &$violations, string $field, string $value, int $max): void
     {
         if (mb_strlen($value) > $max) {
-            $violations[] = ['field' => $field, 'message' => \sprintf('%d caractères maximum.', $max)];
+            $violations[] = ['field' => $field, 'message' => \sprintf('%s caractères maximum.', number_format($max, 0, '', "\u{00A0}"))];
         }
     }
 

@@ -62,7 +62,7 @@ final class Article
      */
     public function backToDraft(Actor $actor, \DateTimeImmutable $at): void
     {
-        $this->assertStatusIn([ArticleStatus::InReview, ArticleStatus::Unpublished]);
+        $this->assertStatusIn([ArticleStatus::InReview]);
 
         $this->status = ArticleStatus::Draft;
         $this->record(ArticleEvent::sentBackToDraft($this, $actor, $at));
@@ -80,10 +80,17 @@ final class Article
         if (ActorRole::Agent === $actor->role && !$agentCanPublish) {
             throw Forbidden::agentCannotPublish();
         }
+        if (ArticleStatus::Unpublished === $this->status) {
+            self::assertOwner($actor);
+        }
         $this->assertStatusIn([ArticleStatus::Draft, ArticleStatus::InReview, ArticleStatus::Unpublished]);
         self::assertValid($this->content, true);
 
-        $this->publishedAt = $publishedAt ?? $this->publishedAt ?? $at;
+        $previous = $this->publishedAt;
+        if (!$previous instanceof \DateTimeImmutable || $previous > $at) {
+            $previous = null;
+        }
+        $this->publishedAt = $publishedAt ?? $previous ?? $at;
         $this->status = ArticleStatus::Published;
         $this->record(ArticleEvent::published($this, $this->publishedAt, $actor, $at));
     }
