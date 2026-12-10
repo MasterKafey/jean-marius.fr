@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Api\Availability;
 
+use App\AuditLog\Domain\AuditEntry;
+use App\AuditLog\Domain\AuditLogRepository;
 use App\Identity\Application\CreateAccount;
 use App\Identity\Application\IssuePersonalToken;
 use App\Shared\Domain\ActorRole;
@@ -11,6 +13,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
 
 final class ChangeAvailabilityTest extends WebTestCase
 {
@@ -75,6 +78,31 @@ final class ChangeAvailabilityTest extends WebTestCase
 
         $this->assertViolation('availableFrom', 'La date doit être postérieure à aujourd\'hui.');
         $this->assertNothingChanged();
+    }
+
+    public function testFailingAuditWriteRollsBackTheAvailabilityChange(): void
+    {
+        $this->account(ActorRole::Owner);
+        $token = $this->token();
+        self::getContainer()->set(AuditLogRepository::class, new class implements AuditLogRepository {
+            public function save(AuditEntry $entry): void
+            {
+                throw new \RuntimeException('audit indisponible');
+            }
+        });
+
+        // Sans catchExceptions, l'exception remonte au lieu d'être journalisée puis convertie en 500.
+        $this->client->catchExceptions(false);
+        try {
+            $this->put(['status' => 'on_mission'], $token);
+            self::fail('HandlerFailedException attendue (le noyau la traduit en 500).');
+        } catch (HandlerFailedException) {
+        }
+
+        $this->assertNothingChanged();
+        $this->client->catchExceptions(true);
+        $this->client->request('GET', '/api/availability');
+        self::assertSame('available', $this->json()['status']);
     }
 
     public function testMissingDate422(): void

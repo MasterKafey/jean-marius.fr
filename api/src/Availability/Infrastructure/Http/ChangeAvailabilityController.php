@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Availability\Infrastructure\Http;
 
+use App\Availability\Application\AvailabilityView;
 use App\Availability\Application\ChangeAvailability;
 use App\Availability\Application\ChangeAvailabilityHandler;
 use App\Availability\Domain\AvailabilityStatus;
@@ -58,7 +59,8 @@ final readonly class ChangeAvailabilityController
 
         try {
             // Disponibilité et ligne d'audit (écouteur synchrone) : une seule transaction.
-            $view = $this->entityManager->wrapInTransaction(fn(): \App\Availability\Application\AvailabilityView => ($this->handler)($command));
+            // HandlerFailedException est laissée volontairement au gestionnaire d'erreurs par défaut (500 + rollback).
+            $view = $this->entityManager->wrapInTransaction(fn(): AvailabilityView => ($this->handler)($command));
         } catch (InvalidAvailability $e) {
             return $this->violations([['field' => $e->field(), 'message' => $e->getMessage()]]);
         }
