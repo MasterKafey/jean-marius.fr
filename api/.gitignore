@@ -21,3 +21,6 @@
 
 /.deptrac.cache
 /bin/.phpunit/
+
+# Metadonnees de configuration generees par le warmup du cache (varient selon l'env)
+/config/reference.php

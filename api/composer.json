@@ -100,12 +100,12 @@
             "@qa:deptrac",
             "@qa:rector",
             "@qa:cs",
+            "@qa:openapi",
             "@qa:tests",
             "@qa:coverage",
             "@qa:infection",
             "@qa:audit",
             "@qa:doctrine",
-            "@qa:openapi",
             "@qa:prod-boot"
         ]
     },
