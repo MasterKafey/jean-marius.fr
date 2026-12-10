@@ -21,6 +21,11 @@ final class IdentityError extends \RuntimeException
         return new self(\sprintf('Aucun compte pour l\'adresse "%s".', $email));
     }
 
+    public static function personalTokenReservedToAgent(): self
+    {
+        return new self('Les jetons personnels sont réservés au compte agent.');
+    }
+
     public static function tokenNotFound(string $tokenId): self
     {
         return new self(\sprintf('Aucun jeton d\'identifiant "%s".', $tokenId));

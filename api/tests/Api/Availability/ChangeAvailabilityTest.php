@@ -7,7 +7,7 @@ namespace App\Tests\Api\Availability;
 use App\AuditLog\Domain\AuditEntry;
 use App\AuditLog\Domain\AuditLogRepository;
 use App\Identity\Application\CreateAccount;
-use App\Identity\Application\IssuePersonalToken;
+use App\Identity\Application\Login;
 use App\Shared\Domain\ActorRole;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -221,9 +221,10 @@ final class ChangeAvailabilityTest extends WebTestCase
 
     private function token(): string
     {
-        $issue = self::getContainer()->get(IssuePersonalToken::class);
+        // Jeton de session : valable pour tout rôle (les jetons personnels sont réservés à l'agent).
+        $login = self::getContainer()->get(Login::class);
 
-        return $issue($this->email, 'test')->token;
+        return $login($this->email, self::PASSWORD)->token;
     }
 
     /**

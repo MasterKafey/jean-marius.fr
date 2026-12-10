@@ -108,7 +108,7 @@ final class TokenAccessTest extends WebTestCase
 
     public function testPersonalTokenStillWorksFarInTheFuture(): void
     {
-        $this->createAccount(ActorRole::Owner);
+        $this->createAccount(ActorRole::Agent);
         $issue = self::getContainer()->get(IssuePersonalToken::class);
         $clock = self::getContainer()->get(MockClock::class);
         self::assertInstanceOf(MockClock::class, $clock);
