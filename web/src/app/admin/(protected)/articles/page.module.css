@@ -170,6 +170,41 @@
   color: #7c2d12;
 }
 
+/* Badge cliquable : cible de 44 px de haut, le badge garde sa pastille. */
+.revisionLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #7c2d12;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  max-width: 48rem;
+  margin: 0 0 1.5rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid #c2410c;
+  border-radius: 0.5rem;
+  background: #fff7ed;
+  color: #7c2d12;
+}
+
+.bannerText {
+  margin: 0;
+  font-weight: 600;
+}
+
+.bannerLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #7c2d12;
+  font-weight: 600;
+}
+
 @media (min-width: 40rem) {
   .table {
     display: table;

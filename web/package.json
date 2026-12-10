@@ -21,6 +21,7 @@
     "qa": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm test && pnpm qa:api"
   },
   "dependencies": {
+    "diff": "9.0.0",
     "next": "16.5.1",
     "openapi-fetch": "^0.17.0",
     "react": "19.3.1",

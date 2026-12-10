@@ -175,6 +175,15 @@ describe("ArticlesPage", () => {
     ).toHaveAttribute("href", "/admin/articles");
   });
 
+  it("links the « Révision en attente » badge to the revision, named per article", async () => {
+    render(await ArticlesPage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.getByRole("link", {
+        name: "Révision en attente : Un article programmé",
+      }),
+    ).toHaveAttribute("href", `/admin/articles/${ID}/revision`);
+  });
+
   it("confirms a deletion", async () => {
     render(
       await ArticlesPage({ searchParams: Promise.resolve({ supprime: "1" }) }),
@@ -211,6 +220,65 @@ describe("EditArticlePage", () => {
       "canPublish=true at=2027-07-14T09:00",
     );
     expect(screen.getByText("Révision en attente")).toBeInTheDocument();
+  });
+
+  it("shows a banner linking to the pending revision", async () => {
+    render(await EditArticlePage(params()));
+    const banner = screen
+      .getByText("Une révision est en attente")
+      .closest("div") as HTMLElement;
+    expect(
+      within(banner).getByRole("link", { name: "Voir la révision" }),
+    ).toHaveAttribute("href", `/admin/articles/${ID}/revision`);
+  });
+
+  it("shows no banner without a pending revision", async () => {
+    vi.mocked(getAdminArticle).mockResolvedValue({
+      ...view,
+      pendingRevision: null,
+    } as never);
+    render(await EditArticlePage(params()));
+    expect(screen.queryByText("Une révision est en attente")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Voir la révision" })).toBeNull();
+  });
+
+  it.each([
+    ["validee", "Révision validée."],
+    ["rejetee", "Révision rejetée."],
+  ])("approve shows Révision validée. (revision=%s)", async (flag, message) => {
+    render(await EditArticlePage(params({ revision: flag })));
+    expect(screen.getByLabelText("article")).toHaveTextContent(message);
+  });
+
+  it("flash not re-shown on reload: the page removes its flag from the URL", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      `/admin/articles/${ID}?revision=validee`,
+    );
+    try {
+      render(await EditArticlePage(params({ revision: "validee" })));
+      expect(screen.getByLabelText("article")).toHaveTextContent(
+        "Révision validée.",
+      );
+      expect(window.location.search).toBe("");
+      cleanup();
+
+      // Rechargement : l'URL n'a plus le drapeau, donc plus de message.
+      render(await EditArticlePage(params()));
+      expect(screen.getByLabelText("article")).not.toHaveTextContent(
+        "Révision validée.",
+      );
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
+  it("shows no flash for an unknown flag or on a plain reload", async () => {
+    render(await EditArticlePage(params({ revision: "x" })));
+    expect(screen.getByLabelText("article")).toHaveTextContent(
+      /^owner v9 En ligne\s*$/,
+    );
   });
 
   it("gives the agent the pending revision to edit (its edits land there)", async () => {

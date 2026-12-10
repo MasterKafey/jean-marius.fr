@@ -12,8 +12,32 @@ import { fromIso } from "@/features/articles/parisDateTime";
 import { statusLabel } from "@/features/articles/statusLabel";
 import { UnsavedChangesProvider } from "@/features/articles/unsavedChanges";
 import { requireSession } from "@/features/auth/requireSession";
-import { SAVED_MESSAGE } from "@/features/articles/messages";
+import {
+  REVISION_APPROVED_MESSAGE,
+  REVISION_REJECTED_MESSAGE,
+  SAVED_MESSAGE,
+} from "@/features/articles/messages";
+import { ClearFlash } from "@/lib/ClearFlash";
 import styles from "../page.module.css";
+
+/** Drapeaux d'URL poses apres une action, effaces une fois affiches. */
+const FLASH_PARAMS = ["cree", "revision"] as const;
+
+function flashMessage(
+  cree: string | string[] | undefined,
+  revision: string | string[] | undefined,
+): string | undefined {
+  if (cree === "1") {
+    return SAVED_MESSAGE;
+  }
+  if (revision === "validee") {
+    return REVISION_APPROVED_MESSAGE;
+  }
+  if (revision === "rejetee") {
+    return REVISION_REJECTED_MESSAGE;
+  }
+  return undefined;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,7 +46,10 @@ export default async function EditArticlePage({
   searchParams,
 }: Readonly<{
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ cree?: string | string[] }>;
+  searchParams: Promise<{
+    cree?: string | string[];
+    revision?: string | string[];
+  }>;
 }>) {
   const { id } = await params;
   if (!UUID.test(id)) {
@@ -30,7 +57,7 @@ export default async function EditArticlePage({
   }
   const path = `/admin/articles/${id}`;
   const session = await requireSession(path);
-  const { cree } = await searchParams;
+  const { cree, revision } = await searchParams;
 
   const [article, categories, agentCanPublish] = await Promise.all([
     getAdminArticle(session.token, id),
@@ -75,6 +102,15 @@ export default async function EditArticlePage({
           <span className={styles.revision}>Révision en attente</span>
         ) : null}
       </p>
+      {article.pendingRevision ? (
+        <div className={styles.banner}>
+          <p className={styles.bannerText}>Une révision est en attente</p>
+          <Link href={`${path}/revision`} className={styles.bannerLink}>
+            Voir la révision
+          </Link>
+        </div>
+      ) : null}
+      <ClearFlash params={FLASH_PARAMS} />
       <UnsavedChangesProvider>
         <ArticleForm
           article={{
@@ -85,7 +121,7 @@ export default async function EditArticlePage({
           role={session.role}
           categories={categories}
           initial={initialValues(article, session.role)}
-          initialMessage={cree === "1" ? SAVED_MESSAGE : undefined}
+          initialMessage={flashMessage(cree, revision)}
         />
         <ArticleActions
           id={article.id}

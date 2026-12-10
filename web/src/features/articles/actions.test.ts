@@ -345,8 +345,6 @@ describe("runLifecycle", () => {
     ["submit", "submit-for-review"],
     ["back_to_draft", "back-to-draft"],
     ["unpublish", "unpublish"],
-    ["approve", "revision/approve"],
-    ["reject", "revision/reject"],
   ])("%s posts the rendered version to %s", async (intent, path) => {
     apiRoute = () => json(200, article());
 
@@ -363,6 +361,48 @@ describe("runLifecycle", () => {
     expect(await sentJson()).toEqual({ version: 7 });
     expect(result.message).not.toBeNull();
     expect(revalidatePath).toHaveBeenCalledWith(`/admin/articles/${ID}`);
+  });
+
+  it.each([
+    ["approve", "revision/approve", "validee"],
+    ["reject", "revision/reject", "rejetee"],
+  ])(
+    "%s posts the rendered version to %s, then opens the article with a one-time flash",
+    async (intent, path, flag) => {
+      apiRoute = () => json(200, article({ status: "published" }));
+
+      await expect(
+        runLifecycle(
+          INITIAL_LIFECYCLE_STATE,
+          form({ id: ID, version: "7", intent }),
+        ),
+      ).rejects.toThrow("NEXT_REDIRECT");
+
+      const request = apiCalls()[0];
+      expect(request?.method).toBe("POST");
+      expect(request?.url).toBe(
+        `http://api.test:8080/api/admin/articles/${ID}/${path}`,
+      );
+      expect(await sentJson()).toEqual({ version: 7 });
+      expect(revalidatePath).toHaveBeenCalledWith(`/admin/articles/${ID}`);
+      expect(redirect).toHaveBeenCalledWith(
+        `/admin/articles/${ID}?revision=${flag}`,
+      );
+    },
+  );
+
+  it("409 on approve keeps the revision page with the reload message", async () => {
+    apiRoute = () => json(409, { error: "conflict" });
+
+    const result = await runLifecycle(
+      INITIAL_LIFECYCLE_STATE,
+      form({ id: ID, version: "7", intent: "approve" }),
+    );
+
+    expect(result.formError).toBe(CONFLICT_MESSAGE);
+    expect(result.conflict).toBe(true);
+    expect(redirect).not.toHaveBeenCalled();
+    expect(apiCalls()).toHaveLength(1);
   });
 
   it("publishes at the Paris date of the field", async () => {
