@@ -1,0 +1,49 @@
+{
+  "name": "web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "api:generate": "openapi-typescript ../api/openapi.json -o src/lib/api/schema.d.ts",
+    "qa:api": "node scripts/check-api-schema.mjs",
+    "e2e": "playwright test",
+    "lhci": "lhci autorun",
+    "qa": "pnpm lint && pnpm typecheck && pnpm format:check && pnpm test && pnpm qa:api"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "openapi-fetch": "^0.17.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@lhci/cli": "^0.17.0",
+    "@playwright/test": "^1.65.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.19.4",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "jsdom": "^31.1.0",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.10.2",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=24"
+  }
+}

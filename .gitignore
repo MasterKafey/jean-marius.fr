@@ -6,3 +6,10 @@
 .env.local
 node_modules/
 .DS_Store
+
+# Front (web/)
+web/node_modules/
+web/.next/
+web/coverage/
+web/playwright-report/
+web/test-results/
