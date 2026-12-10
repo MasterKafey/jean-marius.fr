@@ -6,10 +6,16 @@ namespace App\Availability\Domain;
 
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\RecordsEvents;
+use Doctrine\ORM\EntityManagerInterface;
 
 final class Availability
 {
     use RecordsEvents;
+
+    public static function persistWith(EntityManagerInterface $entityManager, self $availability): void
+    {
+        $entityManager->persist($availability);
+    }
 
     public const string ID = 'site';
 
