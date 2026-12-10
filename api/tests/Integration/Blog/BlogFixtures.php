@@ -68,6 +68,25 @@ trait BlogFixtures
         return $category;
     }
 
+    /** Une image enregistrée : la couverture d'un article doit exister (clé étrangère). */
+    private function newMediaId(): string
+    {
+        $id = Uuid::v7()->toRfc4122();
+        $sha256 = hash('sha256', $id);
+        $this->entityManager()->getConnection()->insert('media', [
+            'id' => $id,
+            'sha256' => $sha256,
+            'file' => substr($sha256, 0, 32) . '.png',
+            'mime_type' => 'image/png',
+            'width' => 1,
+            'height' => 1,
+            'bytes' => 1,
+            'uploaded_at' => '2026-12-01 09:00:00+00',
+        ]);
+
+        return $id;
+    }
+
     private function content(string $slug, string $categoryId, string $title = 'Un titre'): ArticleContent
     {
         return new ArticleContent(
@@ -77,7 +96,7 @@ trait BlogFixtures
             description: 'Une description.',
             body: "# Corps\n\nDu texte.",
             categoryId: $categoryId,
-            coverMediaId: Uuid::v7()->toRfc4122(),
+            coverMediaId: $this->newMediaId(),
             coverAlt: 'Une image',
         );
     }

@@ -7,6 +7,11 @@ RUN install-php-extensions pdo_pgsql intl opcache zip
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
+# Envoi d'images : l'API refuse au-dessus de 5 Mo avec un message en français. PHP doit donc laisser
+# passer un peu plus (6 Mo, corps de 8 Mo) pour que le contrôle de l'application voie le fichier ;
+# au-delà, l'API répond quand même « 5 Mo maximum. » (voir UploadMediaController).
+RUN printf 'upload_max_filesize=6M\npost_max_size=8M\n' > /usr/local/etc/php/conf.d/zz-uploads.ini
+
 ENV SERVER_NAME=:8080 \
     COMPOSER_ALLOW_SUPERUSER=1
 
@@ -40,6 +45,10 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 
 COPY composer.json composer.lock symfony.lock ./
 RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader
+
+# Dossier des images (MEDIA_DIR) : à monter sur un volume ; l'utilisateur d'exécution (root dans l'image
+# FrankenPHP) y écrit. Avec un autre utilisateur, il faut lui donner ce dossier.
+RUN mkdir -p var/media
 
 COPY . .
 # .env est exclu de l image (valeurs de dev) ; fichier vide requis par symfony/runtime.

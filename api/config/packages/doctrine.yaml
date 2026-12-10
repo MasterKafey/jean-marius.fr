@@ -41,6 +41,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Blog/Infrastructure/Doctrine/mapping'
                 prefix: 'App\Blog\Domain'
+            Media:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Media/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Media\Domain'
             Identity:
                 type: xml
                 is_bundle: false

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Media\Domain\Media" table="media">
+        <unique-constraints>
+            <unique-constraint name="uniq_media_sha256" columns="sha256"/>
+            <unique-constraint name="uniq_media_file" columns="file"/>
+        </unique-constraints>
+        <id name="id" type="guid"/>
+        <field name="sha256" type="string" length="64"/>
+        <field name="file" type="string" length="40"/>
+        <field name="mimeType" column="mime_type" type="string" length="32"/>
+        <field name="width" type="integer"/>
+        <field name="height" type="integer"/>
+        <field name="bytes" type="integer"/>
+        <field name="uploadedAt" column="uploaded_at" type="datetimetz_immutable"/>
+    </entity>
+</doctrine-mapping>
