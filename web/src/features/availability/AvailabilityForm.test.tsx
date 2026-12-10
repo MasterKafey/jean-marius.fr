@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -26,6 +32,8 @@ function renderForm(overrides: Partial<AvailabilityFormValues> = {}) {
 }
 
 beforeEach(() => {
+  // mockReset : aucune reponse « Once » d'un test ne deborde sur le suivant.
+  vi.mocked(saveAvailability).mockReset();
   vi.mocked(saveAvailability).mockResolvedValue({ ok: false, errors: {} });
 });
 afterEach(cleanup);
@@ -38,7 +46,9 @@ describe("AvailabilityForm", () => {
       screen.getByRole("radio", { name: "Disponible à partir du" }),
     ).not.toBeChecked();
     expect(screen.getByRole("radio", { name: "En mission" })).not.toBeChecked();
-    expect(screen.getByRole("group")).toBeInTheDocument();
+    expect(
+      screen.getByRole("radiogroup", { name: "Statut" }),
+    ).toBeInTheDocument();
   });
 
   it("shows the date field only when 'Disponible à partir du' is checked", () => {
@@ -98,6 +108,58 @@ describe("AvailabilityForm", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Disponibilité enregistrée.",
     );
+  });
+
+  it("announces a second successful save again (status emptied while saving)", async () => {
+    let resolveSecond: (state: FormState) => void = () => {};
+    vi.mocked(saveAvailability)
+      .mockResolvedValueOnce({ ok: true, errors: {} })
+      .mockImplementationOnce(
+        () =>
+          new Promise<FormState>((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+    renderForm();
+    const button = screen.getByRole("button", { name: "Enregistrer" });
+    fireEvent.click(button);
+    await screen.findByText("Disponibilité enregistrée.");
+
+    fireEvent.click(button);
+
+    // Le texte disparait pendant l'enregistrement, puis revient : le lecteur
+    // d'ecran annonce l'insertion, meme identique au message precedent.
+    // try/finally : une action jamais resolue bloquerait les transitions des
+    // tests suivants (React enchevetre les actions asynchrones en cours).
+    try {
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toBeEmptyDOMElement(),
+      );
+    } finally {
+      resolveSecond({ ok: true, errors: {} });
+    }
+    expect(await screen.findByText("Disponibilité enregistrée.")).toBeVisible();
+  });
+
+  // `aria-invalid` n'est pas pris en charge par le role radio (ARIA 1.2) : il
+  // est porte par le groupe de radios, et chaque radio renvoie a l'erreur.
+  it("marks the status radio group invalid when the status is refused", async () => {
+    vi.mocked(saveAvailability).mockResolvedValue({
+      ok: false,
+      errors: { status: "Choisissez un statut." },
+    });
+    renderForm();
+    const group = screen.getByRole("radiogroup", { name: "Statut" });
+    expect(group).not.toHaveAttribute("aria-invalid");
+
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    const error = await screen.findByText("Choisissez un statut.");
+    expect(group).toHaveAttribute("aria-invalid", "true");
+    expect(group.getAttribute("aria-describedby")).toBe(error.id);
+    for (const radio of screen.getAllByRole("radio")) {
+      expect(radio.getAttribute("aria-describedby")).toBe(error.id);
+    }
   });
 
   it("announces a generic server error in an alert", async () => {
