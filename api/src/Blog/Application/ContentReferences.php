@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Application;
 
+use App\Blog\Domain\ArticleContent;
 use App\Blog\Domain\ArticleRepository;
 use App\Blog\Domain\CategoryNotFound;
 use App\Blog\Domain\CategoryRepository;
@@ -57,7 +58,7 @@ final readonly class ContentReferences
 
         $body = $fields['body'] ?? null;
         if (null !== $body) {
-            $violations = [...$violations, ...$this->siteImages->violations('body', $body)];
+            $violations = [...$violations, ...$this->siteImages->violations('body', $body, ArticleContent::BODY_MAX)];
         }
 
         return $violations;
