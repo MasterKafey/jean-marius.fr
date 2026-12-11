@@ -12,7 +12,7 @@ type ReadInit = { cache: RequestCache; signal: AbortSignal };
  * Un echec (reseau, delai, 5xx) est journalise et renvoie `null` : la page
  * affiche alors une alerte plutot qu'un formulaire perime.
  */
-async function read<T>(
+export async function read<T>(
   context: string,
   request: (init: ReadInit) => Promise<{ data?: T; response: Response }>,
 ): Promise<{ data: T } | { status: number } | null> {
