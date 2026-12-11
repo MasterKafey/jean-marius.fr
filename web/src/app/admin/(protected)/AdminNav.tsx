@@ -7,6 +7,9 @@ import styles from "./layout.module.css";
 
 const LINKS: { href: string; label: string; ownerOnly?: boolean }[] = [
   { href: "/admin/disponibilite", label: "Disponibilité" },
+  { href: "/admin/pages", label: "Pages" },
+  { href: "/admin/realisations", label: "Réalisations" },
+  { href: "/admin/avis", label: "Avis" },
   { href: "/admin/articles", label: "Articles" },
   { href: "/admin/categories", label: "Catégories" },
   { href: "/admin/reglages", label: "Réglages", ownerOnly: true },

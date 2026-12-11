@@ -1,0 +1,90 @@
+/* Editeur de blocs, mobile first : une colonne, cibles de 44 px. */
+.heading {
+  margin: 1rem 0 0;
+}
+
+.seo,
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+}
+
+.legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
+}
+
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.block {
+  border: 1px solid #9ca3af;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  list-style: none;
+}
+
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary::before {
+  content: "▸" / "";
+  flex: none;
+}
+
+.block[open] > .summary::before {
+  content: "▾" / "";
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 0 0.75rem 1rem;
+}
+
+.anchor {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  color: #4b5563;
+  overflow-wrap: anywhere;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid #d1d5db;
+}

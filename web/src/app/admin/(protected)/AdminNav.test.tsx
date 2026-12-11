@@ -18,13 +18,40 @@ describe("AdminNav", () => {
     render(<AdminNav role="owner" />);
     expect(names()).toEqual([
       "Disponibilité",
+      "Pages",
+      "Réalisations",
+      "Avis",
       "Articles",
       "Catégories",
       "Réglages",
     ]);
     cleanup();
     render(<AdminNav role="agent" />);
-    expect(names()).toEqual(["Disponibilité", "Articles", "Catégories"]);
+    expect(names()).toEqual([
+      "Disponibilité",
+      "Pages",
+      "Réalisations",
+      "Avis",
+      "Articles",
+      "Catégories",
+    ]);
+  });
+
+  it("links Pages, Réalisations and Avis to their sections", () => {
+    vi.mocked(usePathname).mockReturnValue("/admin/pages/offre");
+    render(<AdminNav role="agent" />);
+    expect(screen.getByRole("link", { name: "Pages" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Réalisations" })).toHaveAttribute(
+      "href",
+      "/admin/realisations",
+    );
+    expect(screen.getByRole("link", { name: "Avis" })).toHaveAttribute(
+      "href",
+      "/admin/avis",
+    );
   });
 
   it("marks the current section, sub-pages included", () => {
