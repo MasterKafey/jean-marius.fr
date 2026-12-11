@@ -19,6 +19,89 @@ final class GdImageSanitizerTest extends TestCase
     protected function tearDown(): void
     {
         array_map(unlink(...), array_filter($this->tempFiles, is_file(...)));
+        if (is_file($this->lockFile())) {
+            unlink($this->lockFile());
+        }
+    }
+
+    public function testMemoryLimitIsRestoredAfterSanitize(): void
+    {
+        $before = ini_get('memory_limit');
+
+        $this->sanitize(ImageFixtures::png(), 'image/png');
+
+        self::assertSame($before, ini_get('memory_limit'));
+    }
+
+    public function testMemoryLimitIsRaisedOnlyWhileSanitizing(): void
+    {
+        $sanitizer = new GdImageSanitizer($this->lockFile(), '1G');
+        $before = ini_get('memory_limit');
+        $sanitizer->sanitize($this->tempFiles[] = ImageFixtures::tempFile(ImageFixtures::png()), 'image/png');
+
+        self::assertSame($before, ini_get('memory_limit'));
+    }
+
+    public function testMemoryLimitIsRestoredWhenDecodingFails(): void
+    {
+        $before = ini_get('memory_limit');
+
+        try {
+            $this->sanitize('pas une image', 'image/jpeg');
+            self::fail('Une image illisible aurait dû être refusée.');
+        } catch (InvalidUpload) {
+        }
+
+        self::assertSame($before, ini_get('memory_limit'));
+    }
+
+    public function testLockIsReleased(): void
+    {
+        $this->sanitize(ImageFixtures::png(), 'image/png');
+        $handle = fopen($this->lockFile(), 'c');
+        self::assertIsResource($handle);
+
+        try {
+            self::assertTrue(flock($handle, \LOCK_EX | \LOCK_NB));
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    public function testLockIsReleasedWhenDecodingFails(): void
+    {
+        try {
+            $this->sanitize('pas une image', 'image/jpeg');
+        } catch (InvalidUpload) {
+        }
+        $handle = fopen($this->lockFile(), 'c');
+        self::assertIsResource($handle);
+
+        try {
+            self::assertTrue(flock($handle, \LOCK_EX | \LOCK_NB));
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    public function testLockDirectoryIsCreatedWhenMissing(): void
+    {
+        $dir = sys_get_temp_dir() . '/gd-sanitizer-' . bin2hex(random_bytes(4));
+        $sanitizer = new GdImageSanitizer($dir . '/locks/media.lock');
+
+        try {
+            $sanitizer->sanitize($this->tempFiles[] = ImageFixtures::tempFile(ImageFixtures::png()), 'image/png');
+            self::assertFileExists($dir . '/locks/media.lock');
+        } finally {
+            @unlink($dir . '/locks/media.lock');
+            @rmdir($dir . '/locks');
+            @rmdir($dir);
+        }
+    }
+
+    private function lockFile(): string
+    {
+        return sys_get_temp_dir() . '/media-sanitize-test.lock';
     }
 
     public function testJpegLosesItsExifAndGpsBlock(): void
@@ -167,7 +250,7 @@ final class GdImageSanitizerTest extends TestCase
 
     private function sanitize(string $bytes, string $mimeType): SanitizedImage
     {
-        return new GdImageSanitizer()->sanitize($this->tempFiles[] = ImageFixtures::tempFile($bytes), $mimeType);
+        return new GdImageSanitizer($this->lockFile())->sanitize($this->tempFiles[] = ImageFixtures::tempFile($bytes), $mimeType);
     }
 
     private function decode(string $bytes): \GdImage

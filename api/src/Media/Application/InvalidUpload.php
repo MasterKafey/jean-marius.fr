@@ -20,6 +20,11 @@ final class InvalidUpload extends \DomainException
         return new self('Format accepté : JPEG, PNG ou WebP.');
     }
 
+    public static function tooManyPixels(): self
+    {
+        return new self('24 mégapixels maximum.');
+    }
+
     public static function missing(): self
     {
         return new self('Choisissez une image.');

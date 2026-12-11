@@ -30,6 +30,11 @@ services:
         arguments:
             $directory: '%env(MEDIA_DIR)%'
 
+    # Réencodage GD : un verrou exclusif borne la mémoire à une image à la fois (FrankenPHP ZTS).
+    App\Media\Infrastructure\GdImageSanitizer:
+        arguments:
+            $lockFile: '%kernel.project_dir%/var/locks/media-sanitize.lock'
+
     App\AuditLog\Application\RecordAuditEntry:
         tags:
             - { name: messenger.message_handler, bus: event.bus, handles: App\Shared\Domain\AuditableEvent }

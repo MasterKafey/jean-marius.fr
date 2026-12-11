@@ -118,7 +118,7 @@ final class ImageFixtures
     {
         $path = self::tempFile($bytes);
         try {
-            return new GdImageSanitizer()->sanitize($path, $mimeType)->bytes;
+            return new GdImageSanitizer(sys_get_temp_dir() . '/media-sanitize-fixtures.lock')->sanitize($path, $mimeType)->bytes;
         } finally {
             unlink($path);
         }

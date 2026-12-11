@@ -44,7 +44,7 @@ final readonly class UploadMediaController
             mediaType: 'multipart/form-data',
             schema: new OA\Schema(
                 required: ['file'],
-                properties: [new OA\Property(property: 'file', description: 'L\'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px et 40 mégapixels au plus. Elle est réencodée : ses métadonnées (EXIF, GPS…) ne sont jamais publiées.', type: 'string', format: 'binary')],
+                properties: [new OA\Property(property: 'file', description: 'L\'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px et 24 mégapixels au plus. Elle est réencodée : ses métadonnées (EXIF, GPS…) ne sont jamais publiées.', type: 'string', format: 'binary')],
             ),
         ),
     )]

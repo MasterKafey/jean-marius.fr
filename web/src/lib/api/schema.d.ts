@@ -2147,7 +2147,7 @@ export interface operations {
                 "multipart/form-data": {
                     /**
                      * Format: binary
-                     * @description L'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px et 40 mégapixels au plus. Elle est réencodée : ses métadonnées (EXIF, GPS…) ne sont jamais publiées.
+                     * @description L'image : JPEG, PNG ou WebP, 5 Mo au plus, 8000 px et 24 mégapixels au plus. Elle est réencodée : ses métadonnées (EXIF, GPS…) ne sont jamais publiées.
                      */
                     file: string;
                 };
