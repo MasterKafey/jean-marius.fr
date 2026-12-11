@@ -7,24 +7,45 @@ import { runLifecycle } from "./actions";
 import { INITIAL_LIFECYCLE_STATE, type LifecycleState } from "./messages";
 import styles from "./ArticleForm.module.css";
 
+/** Action serveur de la decision : recoit `intent` (`approve` ou `reject`) et `version`. */
+export type DecisionAction = (
+  previous: LifecycleState,
+  data: FormData,
+) => Promise<LifecycleState>;
+
 /**
  * « Valider la révision » / « Rejeter la révision » (Jean seulement), avec la
  * version que la page a rendue : Jean valide exactement le contenu affiche.
  * Si l'agent a remplace la revision entre-temps, l'API repond 409 et l'alerte
  * propose « Recharger » ; jamais de nouvel essai automatique. En cas de
- * succes, l'action redirige vers l'article.
+ * succes, l'action redirige vers le contenu.
+ *
+ * Par defaut, la decision porte sur l'article `id` (`runLifecycle`). Un autre
+ * contenu (une page) passe son action, ses champs caches et son lien de
+ * rechargement.
  */
 export function RevisionDecision({
   id,
   version,
-}: Readonly<{ id: string; version: number }>) {
+  action: decide = runLifecycle,
+  fields,
+  reloadHref,
+}: Readonly<{
+  id?: string;
+  version: number;
+  action?: DecisionAction;
+  /** Champs caches envoyes avec la decision (par defaut : `id`). */
+  fields?: Readonly<Record<string, string>>;
+  reloadHref?: string;
+}>) {
   const [state, action, pending] = useActionState<LifecycleState, FormData>(
-    runLifecycle,
+    decide,
     INITIAL_LIFECYCLE_STATE,
   );
   const intent = useRef("");
   const mounted = useMounted();
   const disabled = pending || !mounted;
+  const hidden = fields ?? { id: id ?? "" };
 
   const button = (value: "approve" | "reject", label: string) => (
     <button
@@ -60,7 +81,9 @@ export function RevisionDecision({
       aria-label="Décision sur la révision"
       noValidate
     >
-      <input type="hidden" name="id" value={id} />
+      {Object.entries(hidden).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <input type="hidden" name="version" value={String(version)} />
       <div className={styles.buttons}>
         {button("approve", "Valider la révision")}
@@ -70,7 +93,7 @@ export function RevisionDecision({
         message={state.message}
         formError={state.formError}
         conflict={state.conflict}
-        reloadHref={`/admin/articles/${id}/revision`}
+        reloadHref={reloadHref ?? `/admin/articles/${id ?? ""}/revision`}
       />
     </form>
   );

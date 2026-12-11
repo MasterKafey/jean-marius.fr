@@ -13,11 +13,24 @@ export type DiffPart = { value: string; added?: boolean; removed?: boolean };
  */
 export type CoverSide = { url: string | null; alt: string } | null;
 
-export type FieldDiff = {
-  field: ArticleField;
+/**
+ * Champ texte a comparer : sa cle, son libelle (celui du formulaire
+ * d'edition) et sa forme, qui choisit le diff (`markdown` : ligne par ligne ;
+ * `text` : mot par mot).
+ */
+export type FieldDescriptor<Key extends string = string> = {
+  key: Key;
+  label: string;
+  kind: "text" | "markdown";
+};
+
+export type FieldDiff<Key extends string = ArticleField> = {
+  field: Key;
   /** Libelle identique a celui du formulaire d'edition. */
   label: string;
   kind: "unchanged" | "changed";
+  /** Forme d'un champ texte : `markdown` s'affiche ligne par ligne. */
+  format?: FieldDescriptor["kind"];
   /** Champs texte et categorie (par son nom). Absent pour la couverture. */
   parts?: DiffPart[];
   /** Couverture : miniatures en ligne et proposee (`null` : aucune image). */
@@ -40,6 +53,20 @@ export const NO_CATEGORY = "Aucune catégorie";
 
 type TextField = Exclude<ArticleField, "categoryId" | "coverMediaId">;
 
+/** Champs texte d'un article, compares par `diffFields`. */
+const ARTICLE_TEXT_FIELDS: Record<TextField, FieldDescriptor<TextField>> = {
+  title: { key: "title", label: FIELD_LABELS.title, kind: "text" },
+  seoTitle: { key: "seoTitle", label: FIELD_LABELS.seoTitle, kind: "text" },
+  slug: { key: "slug", label: FIELD_LABELS.slug, kind: "text" },
+  description: {
+    key: "description",
+    label: FIELD_LABELS.description,
+    kind: "text",
+  },
+  coverAlt: { key: "coverAlt", label: FIELD_LABELS.coverAlt, kind: "text" },
+  body: { key: "body", label: FIELD_LABELS.body, kind: "markdown" },
+};
+
 function clean(parts: readonly DiffPart[]): DiffPart[] {
   return parts
     .filter((part) => part.value !== "")
@@ -48,10 +75,6 @@ function clean(parts: readonly DiffPart[]): DiffPart[] {
       ...(part.added ? { added: true } : {}),
       ...(part.removed ? { removed: true } : {}),
     }));
-}
-
-function textOf(content: ContentView, field: TextField): string {
-  return content[field] ?? "";
 }
 
 /** Seuls les fichiers servis par `/media` (nom = empreinte) deviennent un `src`. */
@@ -141,36 +164,72 @@ export function diffContent(
       };
     }
 
-    const before = textOf(live, field);
-    const after = textOf(revision, field);
-    if (before === after) {
-      return {
-        field,
-        label,
-        kind: "unchanged",
-        parts: clean([{ value: after }]),
-      };
-    }
-    return {
-      field,
-      label,
-      kind: "changed",
-      parts: ensureMarked(
-        clean(
-          field === "body"
-            ? diffLines(before, after)
-            : diffWordsWithSpace(before, after),
-        ),
-        before,
-        after,
-      ),
-    };
+    return diffField(ARTICLE_TEXT_FIELDS[field], live, revision);
   });
 
+  return changedFirst(fields);
+}
+
+/** Valeurs texte comparees : une valeur absente ou `null` vaut le texte vide. */
+export type TextValues = Readonly<Record<string, string | null | undefined>>;
+
+function changedFirst<Key extends string>(
+  fields: readonly FieldDiff<Key>[],
+): FieldDiff<Key>[] {
   return [
     ...fields.filter((field) => field.kind === "changed"),
     ...fields.filter((field) => field.kind === "unchanged"),
   ];
+}
+
+function diffField<Key extends string>(
+  descriptor: FieldDescriptor<Key>,
+  live: TextValues,
+  revision: TextValues,
+): FieldDiff<Key> {
+  const { key: field, label, kind: format } = descriptor;
+  const before = live[field] ?? "";
+  const after = revision[field] ?? "";
+  if (before === after) {
+    return {
+      field,
+      label,
+      kind: "unchanged",
+      format,
+      parts: clean([{ value: after }]),
+    };
+  }
+  return {
+    field,
+    label,
+    kind: "changed",
+    format,
+    parts: ensureMarked(
+      clean(
+        format === "markdown"
+          ? diffLines(before, after)
+          : diffWordsWithSpace(before, after),
+      ),
+      before,
+      after,
+    ),
+  };
+}
+
+/**
+ * Compare des champs texte decrits par `descriptors` (libelle et forme) :
+ * Markdown ligne par ligne, texte mot par mot. Champs modifies d'abord, dans
+ * l'ordre des descripteurs, puis inchanges. Sert aux articles (champs texte)
+ * comme aux pages (referencement, champs des blocs).
+ */
+export function diffFields<Key extends string>(
+  live: TextValues,
+  revision: TextValues,
+  descriptors: readonly FieldDescriptor<Key>[],
+): FieldDiff<Key>[] {
+  return changedFirst(
+    descriptors.map((descriptor) => diffField(descriptor, live, revision)),
+  );
 }
 
 export type BodyLine = {
