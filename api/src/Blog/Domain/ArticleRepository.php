@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Blog\Domain;
 
-use App\Shared\Domain\Revision\StaleVersion;
 use App\Shared\Domain\Publication\PublicationStatus;
+use App\Shared\Domain\Revision\StaleVersion;
+use App\Shared\Domain\Slug;
 
 interface ArticleRepository
 {

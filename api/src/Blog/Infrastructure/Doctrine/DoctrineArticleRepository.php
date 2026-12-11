@@ -9,7 +9,7 @@ use App\Blog\Domain\ArticleNotFound;
 use App\Blog\Domain\ArticleRepository;
 use App\Shared\Domain\Publication\PublicationStatus;
 use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\Slug;
 use App\Shared\Domain\Revision\StaleVersion;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;

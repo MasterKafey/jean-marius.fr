@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Blog\Domain;
+namespace App\Tests\Unit\Shared\Domain;
 
-use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\InvalidSlug;
+use App\Shared\Domain\Slug;
 use PHPUnit\Framework\TestCase;
 
 final class SlugTest extends TestCase
@@ -48,8 +48,8 @@ final class SlugTest extends TestCase
     {
         try {
             Slug::fromTitle('!!!');
-            self::fail('InvalidArticle attendue.');
-        } catch (InvalidArticle $e) {
+            self::fail('InvalidSlug attendue.');
+        } catch (InvalidSlug $e) {
             self::assertSame(
                 [['field' => 'slug', 'message' => 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.']],
                 $e->violations,
@@ -63,7 +63,7 @@ final class SlugTest extends TestCase
             try {
                 Slug::fromString($bad);
                 self::fail(\sprintf('"%s" aurait dû être refusé.', $bad));
-            } catch (InvalidArticle $e) {
+            } catch (InvalidSlug $e) {
                 self::assertSame('slug', $e->violations[0]['field']);
                 self::assertSame(
                     'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.',
@@ -79,8 +79,8 @@ final class SlugTest extends TestCase
 
         try {
             Slug::fromString(str_repeat('a', 101));
-            self::fail('InvalidArticle attendue.');
-        } catch (InvalidArticle $e) {
+            self::fail('InvalidSlug attendue.');
+        } catch (InvalidSlug $e) {
             self::assertSame('100 caractères maximum.', $e->violations[0]['message']);
         }
     }

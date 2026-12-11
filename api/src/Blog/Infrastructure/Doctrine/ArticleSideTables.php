@@ -7,7 +7,7 @@ namespace App\Blog\Infrastructure\Doctrine;
 use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleContent;
 use App\Shared\Domain\Revision\PendingRevision;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\Slug;
 use App\Shared\Domain\ActorRole;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Types\Type;

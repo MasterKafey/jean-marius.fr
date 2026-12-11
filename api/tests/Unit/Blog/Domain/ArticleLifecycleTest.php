@@ -9,7 +9,7 @@ use App\Blog\Domain\ArticleContent;
 use App\Blog\Domain\ArticleEvent;
 use App\Shared\Domain\Publication\PublicationStatus;
 use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\Slug;
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
 use App\Shared\Domain\AuditableEvent;

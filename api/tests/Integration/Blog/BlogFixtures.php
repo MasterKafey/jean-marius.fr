@@ -9,7 +9,7 @@ use App\Blog\Domain\ArticleContent;
 use App\Blog\Domain\ArticleRepository;
 use App\Blog\Domain\Category;
 use App\Blog\Domain\CategoryRepository;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\Slug;
 use App\Blog\Infrastructure\Doctrine\DoctrineArticleRepository;
 use App\Blog\Infrastructure\Doctrine\DoctrineCategoryRepository;
 use App\Shared\Domain\Actor;

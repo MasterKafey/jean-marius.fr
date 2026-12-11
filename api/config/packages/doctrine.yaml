@@ -21,6 +21,11 @@ doctrine:
         auto_mapping: false
         # Mapping XML par module : ajouter une entree par module.
         mappings:
+            Shared:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Shared/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Shared\Domain'
             Availability:
                 type: xml
                 is_bundle: false

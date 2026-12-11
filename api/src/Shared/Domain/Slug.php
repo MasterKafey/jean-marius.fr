@@ -2,8 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Blog\Domain;
+namespace App\Shared\Domain;
 
+/**
+ * Identifiant d'URL d'un contenu : article, catégorie, étude de cas.
+ */
 final readonly class Slug
 {
     public const int MAX_LENGTH = 100;
@@ -27,22 +30,22 @@ final readonly class Slug
     private function __construct(public string $value) {}
 
     /**
-     * @throws InvalidArticle
+     * @throws InvalidSlug
      */
     public static function fromString(string $value): self
     {
         if (1 !== preg_match(self::PATTERN, $value)) {
-            throw InvalidArticle::because('slug', self::PATTERN_MESSAGE);
+            throw InvalidSlug::because(self::PATTERN_MESSAGE);
         }
         if (\strlen($value) > self::MAX_LENGTH) {
-            throw InvalidArticle::because('slug', \sprintf('%d caractères maximum.', self::MAX_LENGTH));
+            throw InvalidSlug::because(\sprintf('%d caractères maximum.', self::MAX_LENGTH));
         }
 
         return new self($value);
     }
 
     /**
-     * @throws InvalidArticle si le titre ne donne aucun caractère exploitable
+     * @throws InvalidSlug si le titre ne donne aucun caractère exploitable
      */
     public static function fromTitle(string $title): self
     {

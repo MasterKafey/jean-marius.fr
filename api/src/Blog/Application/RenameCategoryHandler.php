@@ -8,7 +8,8 @@ use App\Blog\Domain\Category;
 use App\Blog\Domain\CategoryNotFound;
 use App\Blog\Domain\CategoryRepository;
 use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\InvalidSlug;
+use App\Shared\Domain\Slug;
 use App\Shared\Application\EventPublisher;
 use Psr\Clock\ClockInterface;
 
@@ -45,7 +46,7 @@ final readonly class RenameCategoryHandler
     {
         try {
             $homonym = $this->categories->findBySlug(Slug::fromTitle($category->name())->value);
-        } catch (InvalidArticle) {
+        } catch (InvalidSlug) {
             return false;
         }
 
