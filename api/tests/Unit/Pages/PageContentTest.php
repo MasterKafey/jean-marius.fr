@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Pages;
 
 use App\Blog\Domain\ArticleContent;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\Slug;
 use App\Pages\Domain\Block\Blocks;
 use App\Pages\Domain\InvalidPage;
 use App\Pages\Domain\PageContent;

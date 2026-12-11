@@ -6,7 +6,7 @@ namespace App\Tests\Unit\Blog\Domain;
 
 use App\Blog\Domain\ArticleContent;
 use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\Slug;
 use App\Shared\Domain\Revision\RevisableContent;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;

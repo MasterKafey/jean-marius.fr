@@ -7,7 +7,9 @@ namespace App\Blog\Domain;
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
 use App\Shared\Domain\Forbidden;
+use App\Shared\Domain\InvalidSlug;
 use App\Shared\Domain\RecordsEvents;
+use App\Shared\Domain\Slug;
 
 final class Category
 {
@@ -31,7 +33,7 @@ final class Category
         $name = self::validName($name);
         try {
             $slug = Slug::fromTitle($name);
-        } catch (InvalidArticle) {
+        } catch (InvalidSlug) {
             throw InvalidArticle::because('name', 'Le nom doit contenir au moins une lettre ou un chiffre.');
         }
         $category = new self($id, $name, $slug);

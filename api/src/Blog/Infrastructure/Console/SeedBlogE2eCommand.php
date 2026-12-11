@@ -15,7 +15,7 @@ use App\Blog\Application\PublishArticleHandler;
 use App\Blog\Domain\ArticleRepository;
 use App\Blog\Domain\Category;
 use App\Blog\Domain\CategoryRepository;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\Slug;
 use App\Identity\Application\ActorOfEmail;
 use App\Shared\Domain\Actor;
 use Doctrine\ORM\EntityManagerInterface;

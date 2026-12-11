@@ -8,8 +8,8 @@ use App\Blog\Domain\ArticleContent;
 use App\Blog\Domain\ArticleRepository;
 use App\Blog\Domain\CategoryNotFound;
 use App\Blog\Domain\CategoryRepository;
-use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\InvalidSlug;
+use App\Shared\Domain\Slug;
 use App\Shared\Application\MediaCatalog;
 use App\Shared\Application\SiteImages;
 
@@ -71,7 +71,7 @@ final readonly class ContentReferences
     {
         try {
             return $this->articles->slugTaken(Slug::fromString($slug), $exceptArticleId);
-        } catch (InvalidArticle) {
+        } catch (InvalidSlug) {
             return false;
         }
     }

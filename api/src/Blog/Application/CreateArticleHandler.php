@@ -8,7 +8,8 @@ use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleContent;
 use App\Blog\Domain\ArticleRepository;
 use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\InvalidSlug;
+use App\Shared\Domain\Slug;
 use App\Shared\Domain\UuidV7;
 
 final readonly class CreateArticleHandler
@@ -67,7 +68,7 @@ final readonly class CreateArticleHandler
     {
         try {
             return Slug::fromString($value);
-        } catch (InvalidArticle $e) {
+        } catch (InvalidSlug $e) {
             array_push($violations, ...$e->violations);
 
             return null;
@@ -88,7 +89,7 @@ final readonly class CreateArticleHandler
         }
         try {
             $base = Slug::fromTitle($title);
-        } catch (InvalidArticle $e) {
+        } catch (InvalidSlug $e) {
             array_push($violations, ...$e->violations);
 
             return null;

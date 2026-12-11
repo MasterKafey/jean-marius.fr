@@ -10,7 +10,7 @@ use App\Shared\Domain\Publication\PublicationStatus;
 use App\Shared\Domain\Revision\EditOutcome;
 use App\Blog\Domain\InvalidArticle;
 use App\Shared\Domain\Revision\PendingRevision;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\Slug;
 use App\Shared\Domain\Revision\StaleVersion;
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;

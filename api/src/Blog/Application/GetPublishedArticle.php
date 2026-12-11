@@ -6,8 +6,8 @@ namespace App\Blog\Application;
 
 use App\Blog\Domain\ArticleNotFound;
 use App\Blog\Domain\ArticleRepository;
-use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\Slug;
+use App\Shared\Domain\InvalidSlug;
+use App\Shared\Domain\Slug;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -29,7 +29,7 @@ final readonly class GetPublishedArticle
     {
         try {
             $valid = Slug::fromString($slug)->value;
-        } catch (InvalidArticle) {
+        } catch (InvalidSlug) {
             throw ArticleNotFound::withId($slug);
         }
 

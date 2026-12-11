@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Blog\Domain;
 
+use App\Shared\Domain\InvalidSlug;
 use App\Shared\Domain\Revision\RevisableContent;
+use App\Shared\Domain\Slug;
 
 /**
  * Contenu éditable d'un article. La validité se lit avec violations() : elle
@@ -62,7 +64,11 @@ final readonly class ArticleContent implements RevisableContent
 
         $slug = \array_key_exists('slug', $fields) ? $fields['slug'] : $this->slug;
         if (\is_string($slug)) {
-            $slug = Slug::fromString($slug);
+            try {
+                $slug = Slug::fromString($slug);
+            } catch (InvalidSlug $e) {
+                throw InvalidArticle::withViolations($e->violations);
+            }
         }
         if (!$slug instanceof Slug) {
             throw new \InvalidArgumentException('Le slug doit être un Slug ou une chaîne.');

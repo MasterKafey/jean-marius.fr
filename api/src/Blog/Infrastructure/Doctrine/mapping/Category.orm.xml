@@ -8,6 +8,6 @@
         </unique-constraints>
         <id name="id" type="guid"/>
         <field name="name" type="string" length="60"/>
-        <embedded name="slug" class="App\Blog\Domain\Slug" use-column-prefix="false"/>
+        <embedded name="slug" class="App\Shared\Domain\Slug" use-column-prefix="false"/>
     </entity>
 </doctrine-mapping>
