@@ -55,7 +55,7 @@ final class ReviewRepositoryTest extends KernelTestCase
     private function newReview(string $author, ?string $receivedOn, string $createdAt = '2026-12-01 09:00:00', array $data = []): Review
     {
         $at = $this->at($createdAt);
-        $content = ReviewContent::fromArray($data + ['text' => 'Avis de ' . $author, 'author' => $author, 'source' => 'malt', 'receivedOn' => $receivedOn], $at);
+        $content = ReviewContent::fromArray($data + ['text' => 'Avis de ' . $author, 'author' => $author, 'source' => 'malt', 'sourceUrl' => 'https://www.malt.fr/profile/x', 'receivedOn' => $receivedOn], $at);
         $review = Review::create(UuidV7::generate($at), $content, $this->owner(), $at);
         $this->reviews()->save($review);
 

@@ -394,7 +394,7 @@ export interface paths {
         put?: never;
         /**
          * Enregistre un avis client.
-         * @description Un nouvel avis n'est pas affiché sur le site.
+         * @description Un nouvel avis n'est pas affiché sur le site : Jean seul l'y affiche. Sources vérifiables uniquement (Malt, Codeur, LinkedIn), avec le lien vers l'avis d'origine.
          */
         post: operations["createReview"];
         delete?: never;
@@ -413,7 +413,7 @@ export interface paths {
         get?: never;
         /**
          * Modifie un avis.
-         * @description Seuls les champs présents changent. Sur un avis affiché, l'agent ne peut pas changer le texte, l'auteur ni son rôle (403) ; les autres champs restent ouverts. Sans changement réel, rien n'est écrit et la version ne bouge pas.
+         * @description Seuls les champs présents changent. Sur un avis affiché, l'agent ne peut pas changer le texte, l'auteur ni son rôle (403) ; les autres champs restent ouverts. Changer la plateforme seule revérifie le lien conservé (422 sur sourceUrl). Sans changement réel, rien n'est écrit et la version ne bouge pas.
          */
         put: operations["editReview"];
         post?: never;
@@ -434,8 +434,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Affiche un avis sur le site.
-         * @description Immédiat pour Jean comme pour l'agent, sans révision. Sans effet si l'avis est déjà affiché.
+         * Affiche un avis sur le site (compte de Jean uniquement).
+         * @description Immédiat, sans révision. Réservé à Jean : l'agent prépare les avis, Jean seul les publie. Sans effet si l'avis est déjà affiché.
          */
         post: operations["selectReview"];
         delete?: never;
@@ -455,7 +455,7 @@ export interface paths {
         put?: never;
         /**
          * Retire un avis du site.
-         * @description Immédiat pour Jean comme pour l'agent. Sans effet si l'avis n'est pas affiché.
+         * @description Immédiat pour Jean comme pour l'agent : retirer ne publie rien. Sans effet si l'avis n'est pas affiché.
          */
         post: operations["unselectReview"];
         delete?: never;
@@ -846,15 +846,16 @@ export interface components {
             /** @example CTO */
             authorRole: string | null;
             /**
-             * @description Plateforme où l'avis a été laissé.
+             * @description Plateforme vérifiable où l'avis a été laissé.
              * @enum {string}
              */
-            source: "codeur" | "linkedin" | "malt" | "google" | "autre";
+            source: "malt" | "codeur" | "linkedin";
             /**
              * Format: uri
-             * @description Adresse https:// de l'avis.
+             * @description Lien https:// vers l'avis d'origine, sur la plateforme.
+             * @example https://www.malt.fr/profile/exemple
              */
-            sourceUrl: string | null;
+            sourceUrl: string;
             /** @description Note de 1 à 5. */
             rating: number | null;
             /**
@@ -895,14 +896,16 @@ export interface components {
             author: string;
             /** @default null */
             authorRole: string | null;
-            /** @enum {string} */
-            source: "codeur" | "linkedin" | "malt" | "google" | "autre";
+            /**
+             * @description Plateforme vérifiable où l'avis a été laissé.
+             * @enum {string}
+             */
+            source: "malt" | "codeur" | "linkedin";
             /**
              * Format: uri
-             * @description Adresse https:// avec un hôte.
-             * @default null
+             * @description Lien https:// vers l'avis d'origine, sur la plateforme : malt.fr ou malt.com, codeur.com, linkedin.com (ou un sous-domaine). Sinon 422 « Le lien doit mener à l'avis sur {Malt|Codeur|LinkedIn}. ».
              */
-            sourceUrl: string | null;
+            sourceUrl: string;
             /**
              * @description Note de 1 à 5.
              * @default null
@@ -924,15 +927,17 @@ export interface components {
             /** @default null */
             authorRole: string | null;
             /**
+             * @description Changer la plateforme revérifie le lien conservé.
              * @default null
              * @enum {string}
              */
-            source: "codeur" | "linkedin" | "malt" | "google" | "autre";
+            source: "malt" | "codeur" | "linkedin";
             /**
              * Format: uri
+             * @description Lien https:// vers l'avis d'origine, sur la plateforme : malt.fr ou malt.com, codeur.com, linkedin.com (ou un sous-domaine). Sinon 422 « Le lien doit mener à l'avis sur {Malt|Codeur|LinkedIn}. ». Obligatoire : null ou vide donne « Ce champ est obligatoire. ».
              * @default null
              */
-            sourceUrl: string | null;
+            sourceUrl: string;
             /** @default null */
             rating: number | null;
             /**
@@ -2624,6 +2629,15 @@ export interface operations {
             };
             /** @description Jeton absent, invalide ou expiré. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -47,6 +47,7 @@ final class ReviewTest extends TestCase
             'author' => 'Claire',
             'authorRole' => 'CTO',
             'source' => 'malt',
+            'sourceUrl' => 'https://www.malt.fr/profile/claire',
             'rating' => 5,
             'receivedOn' => '2026-11-02',
         ], $this->createdAt);
@@ -105,23 +106,50 @@ final class ReviewTest extends TestCase
         yield 'agent' => [self::agent()];
     }
 
-    #[DataProvider('bothRoles')]
-    public function testSelectionIsImmediateForBothRoles(Actor $actor): void
+    public function testOwnerSelectsImmediately(): void
     {
         $review = $this->review();
         $review->pullEvents();
 
-        $review->select($actor, $this->later);
+        $review->select(self::owner(), $this->later);
 
         self::assertTrue($review->isSelected());
         self::assertSame($this->later, $review->updatedAt());
-        self::assertSame([['action' => 'review.selected', 'role' => $actor->role->value, 'payload' => ['author' => 'Claire', 'source' => 'malt']]], $this->audit($review->pullEvents()));
+        self::assertSame([['action' => 'review.selected', 'role' => 'owner', 'payload' => ['author' => 'Claire', 'source' => 'malt']]], $this->audit($review->pullEvents()));
+    }
 
-        $evenLater = $this->later->modify('+1 hour');
-        $review->unselect($actor, $evenLater);
+    public function testAgentCannotSelect(): void
+    {
+        $review = $this->review();
+        $review->pullEvents();
+
+        try {
+            $review->select(self::agent(), $this->later);
+            self::fail('Forbidden attendu.');
+        } catch (Forbidden $e) {
+            self::assertSame('Action réservée au compte de Jean.', $e->getMessage());
+        }
 
         self::assertFalse($review->isSelected());
-        self::assertSame($evenLater, $review->updatedAt());
+        self::assertSame($this->createdAt, $review->updatedAt());
+        self::assertSame([], $review->pullEvents());
+
+        // Même sur un avis déjà affiché : le droit est vérifié avant l'état.
+        $review->select(self::owner(), $this->later);
+        $review->pullEvents();
+        $this->expectException(Forbidden::class);
+        $review->select(self::agent(), $this->later);
+    }
+
+    #[DataProvider('bothRoles')]
+    public function testBothRolesUnselectImmediately(Actor $actor): void
+    {
+        $review = $this->selectedReview();
+
+        $review->unselect($actor, $this->later);
+
+        self::assertFalse($review->isSelected());
+        self::assertSame($this->later, $review->updatedAt());
         self::assertSame([['action' => 'review.unselected', 'role' => $actor->role->value, 'payload' => ['author' => 'Claire', 'source' => 'malt']]], $this->audit($review->pullEvents()));
     }
 
@@ -135,7 +163,7 @@ final class ReviewTest extends TestCase
         self::assertSame([], $review->pullEvents());
         self::assertSame($this->createdAt, $review->updatedAt());
 
-        $review->select(self::agent(), $this->later);
+        $review->select(self::owner(), $this->later);
         $review->pullEvents();
         $review->select(self::owner(), $this->later->modify('+1 hour'));
         self::assertTrue($review->isSelected());
@@ -205,12 +233,28 @@ final class ReviewTest extends TestCase
         self::assertSame([], $review->pullEvents());
     }
 
+    public function testAgentCannotPutRewrittenWordsBackOnTheSite(): void
+    {
+        $review = $this->selectedReview();
+
+        // Retirer puis réécrire reste permis ; remettre l'avis en ligne, non.
+        $review->unselect(self::agent(), $this->later);
+        $review->edit(['text' => 'Réécrit par l\'agent.'], 1, self::agent(), $this->later);
+
+        try {
+            $review->select(self::agent(), $this->later);
+            self::fail('Forbidden attendu.');
+        } catch (Forbidden) {
+            self::assertFalse($review->isSelected());
+        }
+    }
+
     public function testAgentCanEditOtherFieldsOfASelectedReviewAndResendTheSameWords(): void
     {
         $review = $this->selectedReview();
 
         $review->edit(
-            ['text' => 'Très bon travail.', 'author' => ' Claire ', 'authorRole' => 'CTO', 'source' => 'codeur', 'sourceUrl' => 'https://codeur.com/x', 'rating' => 4, 'receivedOn' => '2026-11-03'],
+            ['text' => 'Très bon travail.', 'author' => ' Claire ', 'authorRole' => 'CTO', 'source' => 'codeur', 'sourceUrl' => 'https://www.codeur.com/-claire', 'rating' => 4, 'receivedOn' => '2026-11-03'],
             1,
             self::agent(),
             $this->later,

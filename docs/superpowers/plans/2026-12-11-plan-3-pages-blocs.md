@@ -5,7 +5,7 @@
 **Goal :** le site public prend son identité visuelle validée (direction C « Signature », accent violet, clair et sombre) et ses pages Accueil, Offre, À propos et Réalisations. Ces pages sont des suites de blocs typés que Jean ou l'agent éditent depuis l'admin ou l'API, sous le même régime de révisions que les articles. Les études de cas et les avis rejoignent l'admin.
 
 **Architecture :**
-- **Le mécanisme de révision** du plan 2 sort de l'agrégat `Article`. Il devient un jeu de règles pures dans `Shared/Domain/Revision`, que réutilisent trois agrégats : `Article`, `CaseStudy` (nouveau module `Portfolio`) et `Page` (nouveau module `Pages`). Le module `Reviews` gère les avis ; leur sélection est une action immédiate.
+- **Le mécanisme de révision** du plan 2 sort de l'agrégat `Article`. Il devient un jeu de règles pures dans `Shared/Domain/Revision`, que réutilisent trois agrégats : `Article`, `CaseStudy` (nouveau module `Portfolio`) et `Page` (nouveau module `Pages`). Le module `Reviews` gère les avis ; leur sélection, réservée à Jean, est une action immédiate.
 - **Les nouveaux agrégats** stockent leur contenu en `jsonb`, à travers des types Doctrine propres à l'infrastructure, et seuls les champs interrogés (slug, statut, dates) ont leurs colonnes.
 - **Côté front**, les pages publiques passent dans un groupe de routes `(site)`, avec un en-tête et un pied de page. Un composant React existe par type de bloc. L'admin gagne un éditeur de blocs piloté par formulaires, sans glisser-déposer.
 
@@ -28,8 +28,12 @@
 - **Le badge de disponibilité n'apparaît qu'une fois par page,** dans l'en-tête public. L'accroche n'en affiche pas. Le bloc `cta` peut rappeler la disponibilité en une ligne de texte, sans badge. Cela règle le doublon signalé au plan 1.
 - **Les études de cas** ont les mêmes états et les mêmes règles que les articles (§6.3) : brouillon, relecture, publication programmable, révisions, anciens slugs redirigés en 308.
 - **Les avis :**
-  - Sélectionner un avis, ou le retirer du site, est une action immédiate, y compris pour l'agent. Elle est tracée dans le journal.
-  - L'agent peut créer des avis et modifier ceux qui ne sont pas affichés. Modifier le texte ou l'auteur d'un avis affiché est réservé à Jean, sinon l'agent changerait le site public sans relecture.
+  - **Source vérifiable** (décision de Jean, 11/12/2026 : « Les avis clients doivent venir de source fiable, genre sur Malt, Codeur ou mon profil LinkedIn. ») :
+    - les sources sont Malt, Codeur et LinkedIn, rien d'autre ;
+    - le lien vers l'avis d'origine est obligatoire ;
+    - son hôte doit être celui de la plateforme ou l'un de ses sous-domaines (`malt.fr`, `malt.com`, `codeur.com`, `linkedin.com`).
+  - **Jean seul affiche un avis sur le site.** L'action est immédiate et tracée dans le journal. L'agent prépare les avis et peut en retirer un du site : retirer ne publie rien.
+  - L'agent peut créer des avis et modifier ceux qui ne sont pas affichés. Modifier le texte, l'auteur ou le rôle de l'auteur d'un avis affiché est réservé à Jean, sinon l'agent changerait le site public sans relecture. Retirer un avis, le réécrire puis le remettre en ligne passe donc toujours par Jean.
   - Seul Jean supprime un avis.
   - Les avis affichés sont triés par date de réception, du plus récent au plus ancien.
   - Aucune donnée structurée d'avis n'est produite : Google ne les affiche pas pour un site qui parle de son propre service.
@@ -100,6 +104,7 @@ Toutes les contraintes des plans 1 et 2 s'appliquent : versions, Deptrac, franç
   - « La date ne peut pas être dans le futur. »
   - « Cette étude de cas est utilisée sur une page. »
   - « 24 mégapixels maximum. »
+  - « Le lien doit mener à l'avis sur {Malt|Codeur|LinkedIn}. »
 - **Libellés des pages :** `accueil` « Accueil », `offre` « Offre », `a-propos` « À propos », `realisations` « Réalisations ».
 - **URL publiques :** `/`, `/offre`, `/a-propos`, `/realisations`, `/realisations/[slug]`.
 - **Textes de l'admin exacts** (en plus de ceux du plan 2) :
@@ -125,6 +130,13 @@ Toutes les contraintes des plans 1 et 2 s'appliquent : versions, Deptrac, franç
    - le bouton du bandeau final est lisible.
 
    *Tests : Tasks 10, 11, 16.*
+6. **Avis de source douteuse ou affiché par l'agent :**
+   - un lien `https://evilmalt.fr/…` ou `https://malt.fr.evil.com/…` pour une source Malt est refusé en 422 ;
+   - changer seulement la source revérifie le lien conservé ;
+   - l'agent qui demande l'affichage d'un avis reçoit 403 et rien n'est journalisé ;
+   - retirer, réécrire puis remettre en ligne un avis passe toujours par Jean.
+
+   *Tests : Tasks 6, 15, 16.*
 
 ---
 
@@ -365,14 +377,15 @@ Toutes les contraintes des plans 1 et 2 s'appliquent : versions, Deptrac, franç
     - `text` ≤ 1 000, required ;
     - `author` ≤ 80, required ;
     - `authorRole?` ≤ 120 ;
-    - `source: ReviewSource` (`codeur`, `linkedin`, `malt`, `google`, `autre`) ;
-    - `sourceUrl?` : `https://` only ;
+    - `source: ReviewSource` (`malt`, `codeur`, `linkedin`), required, with `label()` « Malt », « Codeur », « LinkedIn » ;
+    - `sourceUrl` ≤ 500, required (« Ce champ est obligatoire. ») : a valid `HttpsUrl` whose host is the platform's domain or a subdomain of it, case-insensitive (malt : `malt.fr`, `malt.com` ; codeur : `codeur.com` ; linkedin : `linkedin.com`). `evilmalt.fr` and `malt.fr.evil.com` are refused. A mismatch gives 422 on `sourceUrl` « Le lien doit mener à l'avis sur {Malt|Codeur|LinkedIn}. ». Changing `source` alone re-validates the existing URL ;
     - `rating?` : 1–5 ;
     - `receivedOn?` : date, not in the future.
   - `Review` :
     - `create(id, ReviewContent, Actor, at)` ;
     - `edit(array $changes, int $expectedVersion, Actor, at)` : raises `Forbidden` if the review is selected, the actor is the agent, and `text`, `author` or `authorRole` change ;
-    - `select(Actor, at)` and `unselect(Actor, at)` : immediate for both roles, no-op if already in that state (no event) ;
+    - `select(Actor, at)` : owner only (`Forbidden::ownerOnly()`, checked before the state), immediate, no-op if already selected (no event) ;
+    - `unselect(Actor, at)` : immediate for both roles (removing publishes nothing), no-op if not selected (no event) ;
     - `markDeleted(Actor, at)` : owner only ;
     - `isSelected()`, `version()`.
   - `ReviewRepository` : `get`, `save`, `remove`, `all(): list<Review>` (from the most recent `receivedOn` to the oldest, nulls last, then `createdAt`), `selected(int $limit): list<Review>` (same order).
@@ -380,12 +393,14 @@ Toutes les contraintes des plans 1 et 2 s'appliquent : versions, Deptrac, franç
     - `GET /reviews` → `ReviewView[]` `{id, version, selected, content: {...}, createdAt, updatedAt}` ;
     - `POST /reviews` → 201 ;
     - `PUT /reviews/{id}` `{version, changes}` → 200 ;
-    - `POST /reviews/{id}/select` and `POST /reviews/{id}/unselect` → 200 `ReviewView` ;
+    - `POST /reviews/{id}/select` (owner, 403 for the agent) and `POST /reviews/{id}/unselect` → 200 `ReviewView` ;
     - `DELETE /reviews/{id}` (owner) → 204.
   - Port for Pages : `App\Pages\Application\SelectedReviews { /** @return list<PublicReview> */ public function selected(int $limit): array; }`, implemented by `App\Reviews\Infrastructure\PagesSelectedReviews`. `PublicReview` lives in `Pages\Application` : `{text, author, authorRole, source, sourceUrl, rating}`.
 
 - [ ] **Step 1 : tests qui échouent.**
-  - `testAgentSelectsReviewImmediatelyAndItIsAudited`.
+  - `testOwnerSelectsReviewImmediatelyAndItIsAudited`.
+  - `testAgentCannotSelect` → 403.
+  - `testSourceUrlIsRequiredAndMustLeadToTheSource` (host per platform, suffix tricks, `source` changed alone).
   - `testAgentCannotEditTextOfSelectedReview` → 403.
   - `testAgentCanEditUnselectedReview`.
   - `testAgentCannotDelete`.
@@ -730,12 +745,14 @@ Toutes les contraintes des plans 1 et 2 s'appliquent : versions, Deptrac, franç
 **Interfaces :**
 - Consumes : Task 6.
 - Produces :
-  - **List :** each review shows its text (truncated to 160 characters), author, source and state « Affiché » or « Masqué », the « Afficher sur le site » / « Retirer du site » button, and a link to edit it. Selection is immediate, and its message is « Avis affiché sur le site. » or « Avis retiré du site. ».
-  - **Form :** « Texte », « Auteur », « Rôle de l'auteur », « Source » (`select` : Codeur, LinkedIn, Malt, Google, Autre), « Lien vers l'avis (https) », « Note (1 à 5) » and « Date de réception ».
+  - **List :** each review shows its text (truncated to 160 characters), author, source and state « Affiché » or « Masqué », and a link to edit it. « Afficher sur le site » is shown to Jean only ; « Retirer du site » is shown to both roles. Selection is immediate, and its message is « Avis affiché sur le site. » or « Avis retiré du site. ».
+  - **Form :** « Texte », « Auteur », « Rôle de l'auteur », « Source » (`select` : Malt, Codeur, LinkedIn), « Lien vers l'avis (https) » (required), « Note (1 à 5) » and « Date de réception ». A link from another platform shows the API message « Le lien doit mener à l'avis sur {Malt|Codeur|LinkedIn}. » under the field.
   - « Supprimer » is shown to Jean only. If the agent edits a displayed review, the API answers 403 and the page shows « Action réservée au compte de Jean. ».
 
 - [ ] **Step 1 : tests qui échouent.**
   - `toggle shows immediate message`.
+  - `select button hidden from agent, remove button shown`.
+  - `source lists only Malt, Codeur and LinkedIn; link is required`.
   - `agent editing displayed review sees owner-only message`.
   - `delete hidden from agent`.
 - [ ] **Step 2 : lancer** `pnpm test`. Attendu : FAIL.
@@ -761,15 +778,15 @@ Toutes les contraintes des plans 1 et 2 s'appliquent : versions, Deptrac, franç
     - reviews ;
     - cta.
 
-    It also creates 2 reviews, one of them displayed. Texts come from the spec and the mockup, with **no** forbidden word and no price.
-  - **README :** section « Piloter les pages avec un agent ». It covers the block JSON format with one example per type, `PUT /api/admin/pages/{key}` with `version`, the rule « toute modification de l'agent est une révision », the immediate selection of reviews, and the restriction on Markdown images.
+    It also creates 2 reviews, one of them displayed, each with a source (Malt, Codeur or LinkedIn) and a link to the original review on that platform. Texts come from the spec and the mockup, with **no** forbidden word and no price.
+  - **README :** section « Piloter les pages avec un agent ». It covers the block JSON format with one example per type, `PUT /api/admin/pages/{key}` with `version`, the rule « toute modification de l'agent est une révision », reviews (verifiable sources only, the agent prepares and can withdraw, Jean alone displays), and the restriction on Markdown images.
 
 - [ ] **Step 1 : specs Playwright** (projets `mobile` et `desktop`, sélecteurs par libellés accessibles) :
   - `agent edits a home block and moves it; public home is unchanged until owner approves` ;
   - `owner edits a page block directly and it appears on /` ;
   - `agent publishes nothing: case study stays out of /realisations until owner publishes` ;
   - `case study appears in the home highlight once published` ;
-  - `agent selects a review and it appears on / immediately` ;
+  - `owner selects a review and it appears on / immediately; agent cannot select` ;
   - `external image in a rich text block is refused with the French message` ;
   - `layout.spec` : add `/`, `/offre`, `/a-propos`, `/realisations`, a case study, `/admin/pages/accueil` ; light and dark ; at 390 × 664 the « Parlons de votre équipe » button of the seed is visible without scrolling.
 - [ ] **Step 2 : Lighthouse** (émulation mobile) sur `/`, `/offre`, `/articles` et un article. Les seuils restent inchangés et ne peuvent que monter.
@@ -790,9 +807,9 @@ Toutes les contraintes des plans 1 et 2 s'appliquent : versions, Deptrac, franç
 | §6.2 Disponibilité en en-tête, sur l'accueil et dans l'appel à l'action ; doublon et zone vide corrigés | Tasks 10, 11 | 3 |
 | §6.3 Études de cas (états, SEO) | Tasks 5, 7, 8, 14 | 3 |
 | §6.3 Pages fixes en blocs typés, SEO des pages | Tasks 4, 7, 8, 11, 13 | 3 (Contact : 4) |
-| §6.3 Avis : texte, auteur, source, sélection | Tasks 6, 15 | 3 |
+| §6.3 Avis : texte, auteur, source vérifiable (Malt, Codeur, LinkedIn) avec lien, sélection par Jean | Tasks 6, 15 | 3 |
 | §6.4 Révisions pour études de cas et pages fixes | Tasks 1, 4, 5, 8, 13, 14, 16 | 3 |
-| §6.4 Actions immédiates : sélection des avis | Tasks 6, 15, 16 | 3 |
+| §6.4 Actions immédiates : sélection des avis (Jean seul ; l'agent peut retirer) | Tasks 6, 15, 16 | 3 |
 | §5 Mobile first, 44 px, Lighthouse mobile | Tasks 10–16 | 3 |
 | §9 Identité visuelle claire et sombre, validée par Jean | Tasks 10, 11 | 3 |
 | Décision de Jean : images du Markdown limitées au site | Task 3 | 3 |

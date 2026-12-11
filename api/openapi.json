@@ -1814,7 +1814,7 @@
                     "Avis"
                 ],
                 "summary": "Enregistre un avis client.",
-                "description": "Un nouvel avis n'est pas affiché sur le site.",
+                "description": "Un nouvel avis n'est pas affiché sur le site : Jean seul l'y affiche. Sources vérifiables uniquement (Malt, Codeur, LinkedIn), avec le lien vers l'avis d'origine.",
                 "operationId": "createReview",
                 "requestBody": {
                     "required": true,
@@ -1881,7 +1881,7 @@
                     "Avis"
                 ],
                 "summary": "Modifie un avis.",
-                "description": "Seuls les champs présents changent. Sur un avis affiché, l'agent ne peut pas changer le texte, l'auteur ni son rôle (403) ; les autres champs restent ouverts. Sans changement réel, rien n'est écrit et la version ne bouge pas.",
+                "description": "Seuls les champs présents changent. Sur un avis affiché, l'agent ne peut pas changer le texte, l'auteur ni son rôle (403) ; les autres champs restent ouverts. Changer la plateforme seule revérifie le lien conservé (422 sur sourceUrl). Sans changement réel, rien n'est écrit et la version ne bouge pas.",
                 "operationId": "editReview",
                 "parameters": [
                     {
@@ -2044,8 +2044,8 @@
                 "tags": [
                     "Avis"
                 ],
-                "summary": "Affiche un avis sur le site.",
-                "description": "Immédiat pour Jean comme pour l'agent, sans révision. Sans effet si l'avis est déjà affiché.",
+                "summary": "Affiche un avis sur le site (compte de Jean uniquement).",
+                "description": "Immédiat, sans révision. Réservé à Jean : l'agent prépare les avis, Jean seul les publie. Sans effet si l'avis est déjà affiché.",
                 "operationId": "selectReview",
                 "parameters": [
                     {
@@ -2070,6 +2070,16 @@
                     },
                     "401": {
                         "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -2112,7 +2122,7 @@
                     "Avis"
                 ],
                 "summary": "Retire un avis du site.",
-                "description": "Immédiat pour Jean comme pour l'agent. Sans effet si l'avis n'est pas affiché.",
+                "description": "Immédiat pour Jean comme pour l'agent : retirer ne publie rien. Sans effet si l'avis n'est pas affiché.",
                 "operationId": "unselectReview",
                 "parameters": [
                     {
@@ -3067,23 +3077,19 @@
                         "maxLength": 120
                     },
                     "source": {
-                        "description": "Plateforme où l'avis a été laissé.",
+                        "description": "Plateforme vérifiable où l'avis a été laissé.",
                         "type": "string",
                         "enum": [
-                            "codeur",
-                            "linkedin",
                             "malt",
-                            "google",
-                            "autre"
+                            "codeur",
+                            "linkedin"
                         ]
                     },
                     "sourceUrl": {
-                        "description": "Adresse https:// de l'avis.",
-                        "type": [
-                            "string",
-                            "null"
-                        ],
+                        "description": "Lien https:// vers l'avis d'origine, sur la plateforme.",
+                        "type": "string",
                         "format": "uri",
+                        "example": "https://www.malt.fr/profile/exemple",
                         "maxLength": 500
                     },
                     "rating": {
@@ -3154,7 +3160,8 @@
                 "required": [
                     "text",
                     "author",
-                    "source"
+                    "source",
+                    "sourceUrl"
                 ],
                 "properties": {
                     "text": {
@@ -3174,23 +3181,18 @@
                         "maxLength": 120
                     },
                     "source": {
+                        "description": "Plateforme vérifiable où l'avis a été laissé.",
                         "type": "string",
                         "enum": [
-                            "codeur",
-                            "linkedin",
                             "malt",
-                            "google",
-                            "autre"
+                            "codeur",
+                            "linkedin"
                         ]
                     },
                     "sourceUrl": {
-                        "description": "Adresse https:// avec un hôte.",
-                        "type": [
-                            "string",
-                            "null"
-                        ],
+                        "description": "Lien https:// vers l'avis d'origine, sur la plateforme : malt.fr ou malt.com, codeur.com, linkedin.com (ou un sous-domaine). Sinon 422 « Le lien doit mener à l'avis sur {Malt|Codeur|LinkedIn}. ».",
+                        "type": "string",
                         "format": "uri",
-                        "default": null,
                         "maxLength": 500
                     },
                     "rating": {
@@ -3238,21 +3240,18 @@
                         "maxLength": 120
                     },
                     "source": {
+                        "description": "Changer la plateforme revérifie le lien conservé.",
                         "type": "string",
                         "default": null,
                         "enum": [
-                            "codeur",
-                            "linkedin",
                             "malt",
-                            "google",
-                            "autre"
+                            "codeur",
+                            "linkedin"
                         ]
                     },
                     "sourceUrl": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
+                        "description": "Lien https:// vers l'avis d'origine, sur la plateforme : malt.fr ou malt.com, codeur.com, linkedin.com (ou un sous-domaine). Sinon 422 « Le lien doit mener à l'avis sur {Malt|Codeur|LinkedIn}. ». Obligatoire : null ou vide donne « Ce champ est obligatoire. ».",
+                        "type": "string",
                         "format": "uri",
                         "default": null,
                         "maxLength": 500
