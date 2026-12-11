@@ -457,6 +457,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pages/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Une page fixe du site.
+         * @description Contenu en ligne seulement, jamais la révision en attente. Les références sont résolues à l'instant de la requête : une étude de cas mise en avant qui n'est pas visible et un bloc d'avis sans avis sélectionné sont omis, une référence vers une étude non visible n'a pas de slug, un portrait dont l'image n'existe plus vaut null. Markdown et liens sont renvoyés tels qu'enregistrés.
+         */
+        get: operations["getPublicPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/case-studies": {
         parameters: {
             query?: never;
@@ -605,6 +625,46 @@ export interface paths {
         put?: never;
         /** Rejette la révision en attente (compte de Jean uniquement). */
         post: operations["rejectCaseStudyRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/case-studies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Études de cas publiées.
+         * @description Études de cas visibles à l'instant de la requête, de la plus récente à la plus ancienne.
+         */
+        get: operations["listPublishedCaseStudies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/case-studies/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Une étude de cas publiée.
+         * @description Le slug peut être un ancien slug : la réponse porte alors le slug courant, et le front redirige. Contenu en ligne seulement, jamais la révision en attente. Un slug qui ne respecte pas le motif, une étude absente ou non visible : 404.
+         */
+        get: operations["getPublishedCaseStudy"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1241,7 +1301,10 @@ export interface components {
         RichTextBlock: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
             type: "rich_text";
             title: string | null;
             /** @description Markdown ; seules les images du site sont acceptées. */
@@ -1257,7 +1320,10 @@ export interface components {
         StepsBlock: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
             type: "steps";
             title: string;
             numbered: boolean;
@@ -1292,7 +1358,10 @@ export interface components {
         ChecklistBlock: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
             type: "checklist";
             title: string;
             items: string[];
@@ -1339,7 +1408,10 @@ export interface components {
         FaqBlock: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
             type: "faq";
             title: string;
             items: components["schemas"]["FaqItem"][];
@@ -1348,7 +1420,10 @@ export interface components {
         CtaBlock: {
             /** Format: uuid */
             id: string;
-            /** @enum {string} */
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
             type: "cta";
             title: string;
             /** @description Markdown. */
@@ -1450,6 +1525,162 @@ export interface components {
              * @example 3
              */
             version: number;
+        };
+        /** @description Portrait de l'accroche. */
+        PublicPortrait: {
+            /**
+             * @description Chemin relatif servi par le front.
+             * @example /media/0123456789abcdef0123456789abcdef.png
+             */
+            url: string;
+            alt: string;
+        };
+        /** @description Accroche : premier bloc de la page, une seule fois. */
+        PublicHeroBlock: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "hero";
+            eyebrow: string | null;
+            title: string;
+            lead: string;
+            primaryCta: components["schemas"]["Link"];
+            secondaryCta: components["schemas"]["Link"] | null;
+            /** @description Portrait, ou null s'il est absent ou si l'image n'existe plus. */
+            portrait: components["schemas"]["PublicPortrait"] | null;
+            /** @description Markdown brut, rendu par le front. */
+            bio: string | null;
+        };
+        /** @description Chiffre clé d'une étude de cas mise en avant. */
+        PublicFigure: {
+            /**
+             * @description Nombre, formaté par le front.
+             * @example 86.8
+             */
+            value: number;
+            /** @example % */
+            unit: string | null;
+            /** @description Valeur approchée : affichée précédée de « ≈ ». */
+            approximate: boolean;
+            /** @example Couverture de tests */
+            label: string;
+            /**
+             * Format: date
+             * @description Date du chiffre, AAAA-MM-JJ.
+             * @example 2026-11-30
+             */
+            asOf: string;
+            /** @description Source, adresse https://. */
+            sourceUrl: string | null;
+        };
+        /** @description Étude de cas mise en avant, visible à l'instant de la requête. */
+        PublicHighlightedCaseStudy: {
+            /**
+             * @description Slug courant (GET /api/case-studies/{slug}).
+             * @example plateforme-archilan
+             */
+            slug: string;
+            title: string;
+            summary: string;
+            figures: components["schemas"]["PublicFigure"][];
+            /**
+             * Format: date
+             * @description Date du plus ancien chiffre (AAAA-MM-JJ), ou null sans chiffre.
+             * @example 2025-06-30
+             */
+            asOf: string | null;
+        };
+        /** @description Étude de cas mise en avant, avec son résumé public. Sans titre ni introduction, le site reprend le titre et le résumé de l'étude. */
+        PublicCaseStudyHighlightBlock: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "case_study_highlight";
+            eyebrow: string | null;
+            title: string | null;
+            /** @description Markdown brut, rendu par le front. */
+            intro: string | null;
+            quote: string | null;
+            checklist: components["schemas"]["ChecklistParts"] | null;
+            links: components["schemas"]["Link"][];
+            caseStudy: components["schemas"]["PublicHighlightedCaseStudy"];
+        };
+        /** @description Une mission passée. */
+        PublicReferenceItem: {
+            period: string | null;
+            title: string;
+            text: string;
+            /**
+             * @description Slug courant de l'étude de cas citée si elle est visible, sinon null.
+             * @example plateforme-archilan
+             */
+            caseStudySlug: string | null;
+        };
+        /** @description Références : missions passées, chacune pouvant renvoyer à une étude de cas visible. */
+        PublicReferencesBlock: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "references";
+            title: string;
+            items: components["schemas"]["PublicReferenceItem"][];
+            footnote: string | null;
+        };
+        /** @description Avis client, avec le lien vers l'avis d'origine. */
+        PublicReview: {
+            text: string;
+            /** @example Claire Martin */
+            author: string;
+            /** @example CTO */
+            authorRole: string | null;
+            /**
+             * @description Plateforme vérifiable où l'avis a été laissé.
+             * @enum {string}
+             */
+            source: "malt" | "codeur" | "linkedin";
+            /**
+             * Format: uri
+             * @description Lien https:// vers l'avis d'origine, sur la plateforme.
+             * @example https://www.malt.fr/profile/exemple
+             */
+            sourceUrl: string;
+            /** @description Note de 1 à 5. */
+            rating: number | null;
+        };
+        /** @description Avis affichés : au plus max, parmi ceux que Jean a choisi d'afficher, du plus récent au plus ancien. Omis sans avis. */
+        PublicReviewsBlock: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reviews";
+            title: string;
+            /** @example 3 */
+            max: number;
+            reviews: components["schemas"]["PublicReview"][];
+        };
+        /** @description Bloc de page publique ; le champ type distingue les blocs. */
+        PublicBlock: components["schemas"]["PublicHeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["PublicCaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["PublicReferencesBlock"] | components["schemas"]["PublicReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"];
+        /** @description Page fixe telle que le site l'affiche : contenu en ligne, références résolues à l'instant de la requête. */
+        PublicPageView: {
+            /** @enum {string} */
+            key: "accueil" | "offre" | "a-propos" | "realisations";
+            /** @description Titre pour les moteurs de recherche, ou null. */
+            seoTitle: string | null;
+            description: string;
+            /** @description Blocs, dans l'ordre d'affichage. Une mise en avant dont l'étude n'est pas visible et un bloc d'avis sans avis sélectionné sont omis. */
+            blocks: components["schemas"]["PublicBlock"][];
         };
         /** @description Chiffre clé d'une étude de cas. */
         Figure: {
@@ -1710,6 +1941,69 @@ export interface components {
              * @example 2027-01-05T09:00:00+01:00
              */
             publishedAt: string | null;
+        };
+        /** @description Image de couverture d'une étude de cas. */
+        PublicCaseStudyCover: {
+            /**
+             * @description Chemin relatif servi par le front.
+             * @example /media/0123456789abcdef0123456789abcdef.png
+             */
+            url: string;
+            /** @description Texte alternatif. */
+            alt: string;
+        };
+        /** @description Étude de cas dans la liste publique. */
+        PublicCaseStudySummaryView: {
+            /** @example plateforme-archilan */
+            slug: string;
+            title: string;
+            summary: string;
+            /** @example ArchiLAN */
+            client: string | null;
+            /** @example 2024 – 2026 */
+            period: string | null;
+            /** @example Architecte */
+            role: string | null;
+            stack: string[];
+            /** @description Couverture, ou null. */
+            cover: components["schemas"]["PublicCaseStudyCover"] | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            publishedAt: string;
+        };
+        /** @description Étude de cas publique : le résumé, le référencement, le corps, les chiffres et les liens. */
+        PublicCaseStudyView: {
+            /**
+             * @description Toujours le slug courant, même si la requête utilisait un ancien slug.
+             * @example plateforme-archilan
+             */
+            slug: string;
+            title: string;
+            summary: string;
+            /** @example ArchiLAN */
+            client: string | null;
+            /** @example 2024 – 2026 */
+            period: string | null;
+            /** @example Architecte */
+            role: string | null;
+            stack: string[];
+            /** @description Couverture, ou null. */
+            cover: components["schemas"]["PublicCaseStudyCover"] | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            publishedAt: string;
+            /** @description Titre pour les moteurs de recherche, ou null. */
+            seoTitle: string | null;
+            description: string;
+            /** @description Corps en Markdown brut (HTML non interprété), rendu par le front. */
+            body: string;
+            figures: components["schemas"]["Figure"][];
+            /** @description Cibles telles qu'enregistrées (validées à l'écriture). */
+            links: components["schemas"]["Link"][];
         };
         /** @description Erreur applicative. */
         Error: {
@@ -3460,6 +3754,38 @@ export interface operations {
             };
         };
     };
+    getPublicPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Clé de la page. */
+                key: "accueil" | "offre" | "a-propos" | "realisations";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La page (Cache-Control: no-store). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPageView"];
+                };
+            };
+            /** @description Page inconnue. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listCaseStudies: {
         parameters: {
             query?: {
@@ -4199,6 +4525,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    listPublishedCaseStudies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Études de cas (Cache-Control: no-store). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCaseStudySummaryView"][];
+                };
+            };
+        };
+    };
+    getPublishedCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'étude de cas (Cache-Control: no-store). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicCaseStudyView"];
+                };
+            };
+            /** @description Étude de cas introuvable ou pas encore visible. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
