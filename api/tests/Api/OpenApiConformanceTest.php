@@ -337,6 +337,59 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/categories', 'get');
     }
 
+    public function testReviewsMatchContract(): void
+    {
+        $owner = $this->token();
+        $agent = $this->agentToken();
+
+        $review = $this->blog($agent, 'POST', '/api/admin/reviews', ['text' => 'Très bon travail.', 'author' => 'Claire', 'authorRole' => 'CTO', 'source' => 'malt', 'sourceUrl' => 'https://malt.fr/x', 'rating' => 5, 'receivedOn' => '2026-11-02']);
+        $this->assertMatchesContract('/api/admin/reviews', 'post', 201);
+        $id = $review['id'];
+        self::assertIsString($id);
+        $this->blog($agent, 'POST', '/api/admin/reviews', ['text' => 'Minimal.', 'author' => 'Paul', 'source' => 'autre']);
+        $this->assertMatchesContract('/api/admin/reviews', 'post', 201);
+        $this->blog($agent, 'POST', '/api/admin/reviews', ['text' => '', 'author' => 'Paul', 'source' => 'malt', 'rating' => 6]);
+        $this->assertMatchesContract('/api/admin/reviews', 'post', 422);
+        $this->blog($agent, 'POST', '/api/admin/reviews', '{');
+        $this->assertMatchesContract('/api/admin/reviews', 'post', 400);
+        $this->client->request('POST', '/api/admin/reviews', content: '{}');
+        $this->assertMatchesContract('/api/admin/reviews', 'post', 401);
+
+        $this->blog($agent, 'GET', '/api/admin/reviews');
+        $this->assertMatchesContract('/api/admin/reviews', 'get');
+        $this->client->request('GET', '/api/admin/reviews');
+        $this->assertMatchesContract('/api/admin/reviews', 'get', 401);
+
+        $this->blog($agent, 'PUT', '/api/admin/reviews/' . $id, ['version' => 1, 'changes' => ['rating' => 4]]);
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'put');
+        $this->blog($agent, 'PUT', '/api/admin/reviews/' . $id, ['version' => 1, 'changes' => ['rating' => 3]]);
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'put', 409);
+        $this->blog($agent, 'PUT', '/api/admin/reviews/' . $id, ['version' => 2, 'changes' => ['rating' => '3']]);
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'put', 422);
+        $this->blog($agent, 'PUT', '/api/admin/reviews/0190aaaa-0000-7000-8000-000000000000', ['version' => 1, 'changes' => []]);
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'put', 404);
+        $this->blog($agent, 'PUT', '/api/admin/reviews/' . $id, '{');
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'put', 400);
+
+        $this->blog($agent, 'POST', \sprintf('/api/admin/reviews/%s/select', $id));
+        $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post');
+        $this->blog($agent, 'POST', '/api/admin/reviews/0190aaaa-0000-7000-8000-000000000000/select');
+        $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post', 404);
+        $this->blog($agent, 'PUT', '/api/admin/reviews/' . $id, ['version' => 3, 'changes' => ['text' => 'Réécrit.']]);
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'put', 403);
+        $this->blog($agent, 'POST', \sprintf('/api/admin/reviews/%s/unselect', $id));
+        $this->assertMatchesContract('/api/admin/reviews/{id}/unselect', 'post');
+        $this->blog($agent, 'POST', '/api/admin/reviews/0190aaaa-0000-7000-8000-000000000000/unselect');
+        $this->assertMatchesContract('/api/admin/reviews/{id}/unselect', 'post', 404);
+
+        $this->blog($agent, 'DELETE', '/api/admin/reviews/' . $id);
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'delete', 403);
+        $this->blog($owner, 'DELETE', '/api/admin/reviews/' . $id);
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'delete', 204);
+        $this->blog($owner, 'DELETE', '/api/admin/reviews/' . $id);
+        $this->assertMatchesContract('/api/admin/reviews/{id}', 'delete', 404);
+    }
+
     private function assertMatchesContract(string $path, string $method, int $status = 200): void
     {
         self::assertResponseStatusCodeSame($status);

@@ -39,6 +39,9 @@ deptrac:
     - { name: Portfolio.Domain, collectors: [{ type: directory, value: 'src/Portfolio/Domain/.*' }] }
     - { name: Portfolio.Application, collectors: [{ type: directory, value: 'src/Portfolio/Application/.*' }] }
     - { name: Portfolio.Infrastructure, collectors: [{ type: directory, value: 'src/Portfolio/Infrastructure/.*' }] }
+    - { name: Reviews.Domain, collectors: [{ type: directory, value: 'src/Reviews/Domain/.*' }] }
+    - { name: Reviews.Application, collectors: [{ type: directory, value: 'src/Reviews/Application/.*' }] }
+    - { name: Reviews.Infrastructure, collectors: [{ type: directory, value: 'src/Reviews/Infrastructure/.*' }] }
     - { name: Vendor, collectors: [{ type: classLike, value: '^(Symfony|Doctrine)\\' }] }
   ruleset:
     Shared.Domain: []
@@ -61,6 +64,7 @@ deptrac:
       - Media.Application
       - Pages.Application
       - Portfolio.Application
+      - Reviews.Application
 
     Identity.Domain: [Shared.Domain]
     Identity.Application: [Identity.Domain, Shared.Application, Shared.Domain]
@@ -78,6 +82,7 @@ deptrac:
       - Media.Application
       - Pages.Application
       - Portfolio.Application
+      - Reviews.Application
 
     AuditLog.Domain: [Shared.Domain]
     AuditLog.Application: [AuditLog.Domain, Shared.Application, Shared.Domain]
@@ -95,6 +100,7 @@ deptrac:
       - Media.Application
       - Pages.Application
       - Portfolio.Application
+      - Reviews.Application
 
     Blog.Domain: [Shared.Domain]
     Blog.Application: [Blog.Domain, Shared.Application, Shared.Domain]
@@ -112,6 +118,7 @@ deptrac:
       - Media.Application
       - Pages.Application
       - Portfolio.Application
+      - Reviews.Application
 
     Settings.Domain: [Shared.Domain]
     Settings.Application: [Settings.Domain, Shared.Application, Shared.Domain]
@@ -129,6 +136,7 @@ deptrac:
       - Media.Application
       - Pages.Application
       - Portfolio.Application
+      - Reviews.Application
 
     Media.Domain: [Shared.Domain]
     Media.Application: [Media.Domain, Shared.Application, Shared.Domain]
@@ -146,6 +154,7 @@ deptrac:
       - Settings.Application
       - Pages.Application
       - Portfolio.Application
+      - Reviews.Application
 
     Pages.Domain: [Shared.Domain]
     Pages.Application: [Pages.Domain, Shared.Application, Shared.Domain]
@@ -163,6 +172,7 @@ deptrac:
       - Settings.Application
       - Media.Application
       - Portfolio.Application
+      - Reviews.Application
 
     Portfolio.Domain: [Shared.Domain]
     Portfolio.Application: [Portfolio.Domain, Shared.Application, Shared.Domain]
@@ -180,3 +190,22 @@ deptrac:
       - Settings.Application
       - Media.Application
       - Pages.Application
+      - Reviews.Application
+
+    Reviews.Domain: [Shared.Domain]
+    Reviews.Application: [Reviews.Domain, Shared.Application, Shared.Domain]
+    Reviews.Infrastructure:
+      - Reviews.Application
+      - Reviews.Domain
+      - Shared.Application
+      - Shared.Domain
+      - Shared.Infrastructure
+      - Vendor
+      - Availability.Application
+      - Identity.Application
+      - AuditLog.Application
+      - Blog.Application
+      - Settings.Application
+      - Media.Application
+      - Pages.Application
+      - Portfolio.Application

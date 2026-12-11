@@ -1771,6 +1771,408 @@
                 ]
             }
         },
+        "/api/admin/reviews": {
+            "get": {
+                "tags": [
+                    "Avis"
+                ],
+                "summary": "Avis, du plus récemment reçu au plus ancien (sans date à la fin).",
+                "operationId": "listReviews",
+                "responses": {
+                    "200": {
+                        "description": "Liste des avis, affichés ou non.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ReviewView"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Avis"
+                ],
+                "summary": "Enregistre un avis client.",
+                "description": "Un nouvel avis n'est pas affiché sur le site.",
+                "operationId": "createReview",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReviewContentInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Avis enregistré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReviewView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Données invalides : valeur mal typée ou clé inconnue (« Valeur invalide. »), ou règle du contenu. Champs possibles : text, author, authorRole, source, sourceUrl, rating, receivedOn.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/reviews/{id}": {
+            "put": {
+                "tags": [
+                    "Avis"
+                ],
+                "summary": "Modifie un avis.",
+                "description": "Seuls les champs présents changent. Sur un avis affiché, l'agent ne peut pas changer le texte, l'auteur ni son rôle (403) ; les autres champs restent ouverts. Sans changement réel, rien n'est écrit et la version ne bouge pas.",
+                "operationId": "editReview",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EditReviewRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Avis modifié, ou inchangé.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReviewView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean : l'agent change les mots d'un avis affiché.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Avis introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée : l'avis a été modifié entre-temps.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Données invalides. Champs possibles : version, changes, text, author, authorRole, source, sourceUrl, rating, receivedOn.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Avis"
+                ],
+                "summary": "Supprime un avis (compte de Jean uniquement).",
+                "operationId": "deleteReview",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Avis supprimé."
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Avis introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/reviews/{id}/select": {
+            "post": {
+                "tags": [
+                    "Avis"
+                ],
+                "summary": "Affiche un avis sur le site.",
+                "description": "Immédiat pour Jean comme pour l'agent, sans révision. Sans effet si l'avis est déjà affiché.",
+                "operationId": "selectReview",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Avis affiché sur le site.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReviewView"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Avis introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "L'avis a été modifié pendant l'opération.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/reviews/{id}/unselect": {
+            "post": {
+                "tags": [
+                    "Avis"
+                ],
+                "summary": "Retire un avis du site.",
+                "description": "Immédiat pour Jean comme pour l'agent. Sans effet si l'avis n'est pas affiché.",
+                "operationId": "unselectReview",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Avis retiré du site.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ReviewView"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Avis introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "L'avis a été modifié pendant l'opération.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
         "/api/admin/settings": {
             "get": {
                 "tags": [
@@ -2635,6 +3037,265 @@
                 },
                 "type": "object"
             },
+            "ReviewContentViewSchema": {
+                "description": "Contenu d'un avis client.",
+                "required": [
+                    "text",
+                    "author",
+                    "authorRole",
+                    "source",
+                    "sourceUrl",
+                    "rating",
+                    "receivedOn"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "author": {
+                        "type": "string",
+                        "example": "Claire Martin",
+                        "maxLength": 80
+                    },
+                    "authorRole": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "CTO",
+                        "maxLength": 120
+                    },
+                    "source": {
+                        "description": "Plateforme où l'avis a été laissé.",
+                        "type": "string",
+                        "enum": [
+                            "codeur",
+                            "linkedin",
+                            "malt",
+                            "google",
+                            "autre"
+                        ]
+                    },
+                    "sourceUrl": {
+                        "description": "Adresse https:// de l'avis.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "maxLength": 500
+                    },
+                    "rating": {
+                        "description": "Note de 1 à 5.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 5,
+                        "minimum": 1
+                    },
+                    "receivedOn": {
+                        "description": "Jour de réception (AAAA-MM-JJ, heure de Paris).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2026-11-02"
+                    }
+                },
+                "type": "object"
+            },
+            "ReviewView": {
+                "description": "Avis client vu par l'administration.",
+                "required": [
+                    "id",
+                    "version",
+                    "selected",
+                    "content",
+                    "createdAt",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "version": {
+                        "description": "Verrou optimiste : à renvoyer pour modifier l'avis. Monte à chaque changement, sélection comprise.",
+                        "type": "integer",
+                        "example": 2
+                    },
+                    "selected": {
+                        "description": "Avis affiché sur le site.",
+                        "type": "boolean"
+                    },
+                    "content": {
+                        "$ref": "#/components/schemas/ReviewContentViewSchema"
+                    },
+                    "createdAt": {
+                        "description": "Création (ISO 8601, heure de Paris).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "updatedAt": {
+                        "description": "Dernier changement : contenu ou sélection (ISO 8601, heure de Paris).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    }
+                },
+                "type": "object"
+            },
+            "ReviewContentInput": {
+                "description": "Contenu d'un nouvel avis client.",
+                "required": [
+                    "text",
+                    "author",
+                    "source"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "author": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "authorRole": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 120
+                    },
+                    "source": {
+                        "type": "string",
+                        "enum": [
+                            "codeur",
+                            "linkedin",
+                            "malt",
+                            "google",
+                            "autre"
+                        ]
+                    },
+                    "sourceUrl": {
+                        "description": "Adresse https:// avec un hôte.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "default": null,
+                        "maxLength": 500
+                    },
+                    "rating": {
+                        "description": "Note de 1 à 5.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "default": null,
+                        "maximum": 5,
+                        "minimum": 1
+                    },
+                    "receivedOn": {
+                        "description": "Jour de réception (AAAA-MM-JJ), pas dans le futur (heure de Paris).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "default": null
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "ReviewContentChanges": {
+                "description": "Champs de l'avis modifiés (les autres sont conservés).",
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 1000
+                    },
+                    "author": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 80
+                    },
+                    "authorRole": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 120
+                    },
+                    "source": {
+                        "type": "string",
+                        "default": null,
+                        "enum": [
+                            "codeur",
+                            "linkedin",
+                            "malt",
+                            "google",
+                            "autre"
+                        ]
+                    },
+                    "sourceUrl": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uri",
+                        "default": null,
+                        "maxLength": 500
+                    },
+                    "rating": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "default": null,
+                        "maximum": 5,
+                        "minimum": 1
+                    },
+                    "receivedOn": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "default": null
+                    }
+                },
+                "type": "object",
+                "additionalProperties": false
+            },
+            "EditReviewRequest": {
+                "description": "Modification d'un avis client.",
+                "required": [
+                    "version",
+                    "changes"
+                ],
+                "properties": {
+                    "version": {
+                        "description": "Version lue par le client (409 si elle n'est plus courante).",
+                        "type": "integer",
+                        "example": 2
+                    },
+                    "changes": {
+                        "$ref": "#/components/schemas/ReviewContentChanges"
+                    }
+                },
+                "type": "object"
+            },
             "Error": {
                 "description": "Erreur applicative.",
                 "required": [
@@ -2930,6 +3591,10 @@
         {
             "name": "Médias",
             "description": "Médias"
+        },
+        {
+            "name": "Avis",
+            "description": "Avis"
         },
         {
             "name": "Réglages",

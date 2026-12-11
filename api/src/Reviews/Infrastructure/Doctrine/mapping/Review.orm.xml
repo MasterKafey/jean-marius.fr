@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <!-- Un avis est petit et aucun champ n'est imbriqué : colonnes typées (ReviewContent est un embeddable). -->
+    <entity name="App\Reviews\Domain\Review" table="reviews">
+        <indexes>
+            <index name="idx_reviews_selected_received_on" columns="selected,received_on"/>
+        </indexes>
+        <id name="id" type="guid"/>
+        <field name="selected" type="boolean"/>
+        <field name="version" type="integer" version="true"/>
+        <field name="createdAt" column="created_at" type="datetimetz_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
+        <embedded name="content" class="App\Reviews\Domain\ReviewContent" use-column-prefix="false"/>
+    </entity>
+</doctrine-mapping>

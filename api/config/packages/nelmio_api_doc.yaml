@@ -37,6 +37,11 @@ when@dev:
                 - { alias: VersionRequest, type: App\Blog\Infrastructure\Http\Admin\Schema\VersionRequestSchema }
                 - { alias: PublishArticleRequest, type: App\Blog\Infrastructure\Http\Admin\Schema\PublishArticleRequestSchema }
                 - { alias: CategoryNameRequest, type: App\Blog\Infrastructure\Http\Admin\Schema\CategoryNameRequestSchema }
+                - { alias: ReviewView, type: App\Reviews\Infrastructure\Http\Admin\Schema\ReviewViewSchema }
+                - { alias: ReviewContentView, type: App\Reviews\Infrastructure\Http\Admin\Schema\ReviewContentViewSchema }
+                - { alias: ReviewContentInput, type: App\Reviews\Infrastructure\Http\Admin\Schema\ReviewContentInputSchema }
+                - { alias: ReviewContentChanges, type: App\Reviews\Infrastructure\Http\Admin\Schema\ReviewContentChangesSchema }
+                - { alias: EditReviewRequest, type: App\Reviews\Infrastructure\Http\Admin\Schema\EditReviewRequestSchema }
                 - { alias: Error, type: App\Shared\Infrastructure\Http\Schema\ErrorSchema }
                 - { alias: Violation, type: App\Shared\Infrastructure\Http\Schema\ViolationSchema }
                 - { alias: Violations, type: App\Shared\Infrastructure\Http\Schema\ViolationsSchema }

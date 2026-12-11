@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <embeddable name="App\Reviews\Domain\ReviewContent">
+        <field name="text" type="string" length="1000"/>
+        <field name="author" type="string" length="80"/>
+        <field name="authorRole" column="author_role" type="string" length="120" nullable="true"/>
+        <field name="source" type="string" length="16" enum-type="App\Reviews\Domain\ReviewSource"/>
+        <field name="sourceUrl" column="source_url" type="string" length="500" nullable="true"/>
+        <field name="rating" type="smallint" nullable="true"/>
+        <!-- Jour à Paris : relu à minuit Europe/Paris. -->
+        <field name="receivedOn" column="received_on" type="paris_date_immutable" nullable="true"/>
+    </embeddable>
+</doctrine-mapping>
