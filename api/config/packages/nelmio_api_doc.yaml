@@ -64,6 +64,17 @@ when@dev:
                 - { alias: FaqBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\FaqBlockSchema }
                 - { alias: FaqItem, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\FaqItemSchema }
                 - { alias: CtaBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\CtaBlockSchema }
+                - { alias: PublicPageView, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicPageViewSchema }
+                - { alias: PublicBlock, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicBlockSchema }
+                - { alias: PublicHeroBlock, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicHeroBlockSchema }
+                - { alias: PublicPortrait, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicPortraitSchema }
+                - { alias: PublicCaseStudyHighlightBlock, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicCaseStudyHighlightBlockSchema }
+                - { alias: PublicHighlightedCaseStudy, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicHighlightedCaseStudySchema }
+                - { alias: PublicFigure, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicFigureSchema }
+                - { alias: PublicReferencesBlock, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicReferencesBlockSchema }
+                - { alias: PublicReferenceItem, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicReferenceItemSchema }
+                - { alias: PublicReviewsBlock, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicReviewsBlockSchema }
+                - { alias: PublicReview, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicReviewSchema }
                 - { alias: CaseStudyAdminView, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyAdminViewSchema }
                 - { alias: CaseStudyAdminSummary, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyAdminSummarySchema }
                 - { alias: CaseStudyContentView, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyContentViewSchema }
@@ -74,6 +85,9 @@ when@dev:
                 - { alias: EditCaseStudyResult, type: App\Portfolio\Infrastructure\Http\Admin\Schema\EditCaseStudyResultSchema }
                 - { alias: CaseStudyVersionRequest, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyVersionRequestSchema }
                 - { alias: PublishCaseStudyRequest, type: App\Portfolio\Infrastructure\Http\Admin\Schema\PublishCaseStudyRequestSchema }
+                - { alias: PublicCaseStudySummaryView, type: App\Portfolio\Infrastructure\Http\PublicApi\Schema\PublicCaseStudySummaryViewSchema }
+                - { alias: PublicCaseStudyView, type: App\Portfolio\Infrastructure\Http\PublicApi\Schema\PublicCaseStudyViewSchema }
+                - { alias: PublicCaseStudyCover, type: App\Portfolio\Infrastructure\Http\PublicApi\Schema\PublicCaseStudyCoverSchema }
                 - { alias: Figure, type: App\Portfolio\Infrastructure\Http\Admin\Schema\FigureSchema }
                 - { alias: Link, type: App\Shared\Infrastructure\Http\Schema\LinkSchema }
                 - { alias: Error, type: App\Shared\Infrastructure\Http\Schema\ErrorSchema }

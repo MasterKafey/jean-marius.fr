@@ -2202,6 +2202,55 @@
                 ]
             }
         },
+        "/api/pages/{key}": {
+            "get": {
+                "tags": [
+                    "Pages publiques"
+                ],
+                "summary": "Une page fixe du site.",
+                "description": "Contenu en ligne seulement, jamais la révision en attente. Les références sont résolues à l'instant de la requête : une étude de cas mise en avant qui n'est pas visible et un bloc d'avis sans avis sélectionné sont omis, une référence vers une étude non visible n'a pas de slug, un portrait dont l'image n'existe plus vaut null. Markdown et liens sont renvoyés tels qu'enregistrés.",
+                "operationId": "getPublicPage",
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "description": "Clé de la page.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "accueil",
+                                "offre",
+                                "a-propos",
+                                "realisations"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "La page (Cache-Control: no-store).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PublicPageView"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Page inconnue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/admin/case-studies": {
             "get": {
                 "tags": [
@@ -3198,6 +3247,73 @@
                         "bearer": []
                     }
                 ]
+            }
+        },
+        "/api/case-studies": {
+            "get": {
+                "tags": [
+                    "Réalisations publiques"
+                ],
+                "summary": "Études de cas publiées.",
+                "description": "Études de cas visibles à l'instant de la requête, de la plus récente à la plus ancienne.",
+                "operationId": "listPublishedCaseStudies",
+                "responses": {
+                    "200": {
+                        "description": "Études de cas (Cache-Control: no-store).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PublicCaseStudySummaryView"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/case-studies/{slug}": {
+            "get": {
+                "tags": [
+                    "Réalisations publiques"
+                ],
+                "summary": "Une étude de cas publiée.",
+                "description": "Le slug peut être un ancien slug : la réponse porte alors le slug courant, et le front redirige. Contenu en ligne seulement, jamais la révision en attente. Un slug qui ne respecte pas le motif, une étude absente ou non visible : 404.",
+                "operationId": "getPublishedCaseStudy",
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "L'étude de cas (Cache-Control: no-store).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PublicCaseStudyView"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable ou pas encore visible.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         "/api/admin/reviews": {
@@ -5596,6 +5712,530 @@
                 },
                 "type": "object"
             },
+            "PublicPortrait": {
+                "description": "Portrait de l'accroche.",
+                "required": [
+                    "url",
+                    "alt"
+                ],
+                "properties": {
+                    "url": {
+                        "description": "Chemin relatif servi par le front.",
+                        "type": "string",
+                        "example": "/media/0123456789abcdef0123456789abcdef.png"
+                    },
+                    "alt": {
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
+            "PublicHeroBlock": {
+                "description": "Accroche : premier bloc de la page, une seule fois.",
+                "required": [
+                    "id",
+                    "type",
+                    "eyebrow",
+                    "title",
+                    "lead",
+                    "primaryCta",
+                    "secondaryCta",
+                    "portrait",
+                    "bio"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "hero"
+                        ]
+                    },
+                    "eyebrow": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 80
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "lead": {
+                        "type": "string",
+                        "maxLength": 400
+                    },
+                    "primaryCta": {
+                        "$ref": "#/components/schemas/Link"
+                    },
+                    "secondaryCta": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Link"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "portrait": {
+                        "description": "Portrait, ou null s'il est absent ou si l'image n'existe plus.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicPortrait"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "bio": {
+                        "description": "Markdown brut, rendu par le front.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 300
+                    }
+                },
+                "type": "object"
+            },
+            "PublicFigure": {
+                "description": "Chiffre clé d'une étude de cas mise en avant.",
+                "required": [
+                    "value",
+                    "unit",
+                    "approximate",
+                    "label",
+                    "asOf",
+                    "sourceUrl"
+                ],
+                "properties": {
+                    "value": {
+                        "description": "Nombre, formaté par le front.",
+                        "type": "number",
+                        "example": 86.8
+                    },
+                    "unit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "%",
+                        "maxLength": 8
+                    },
+                    "approximate": {
+                        "description": "Valeur approchée : affichée précédée de « ≈ ».",
+                        "type": "boolean"
+                    },
+                    "label": {
+                        "type": "string",
+                        "example": "Couverture de tests",
+                        "maxLength": 80
+                    },
+                    "asOf": {
+                        "description": "Date du chiffre, AAAA-MM-JJ.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-30"
+                    },
+                    "sourceUrl": {
+                        "description": "Source, adresse https://.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "type": "object"
+            },
+            "PublicHighlightedCaseStudy": {
+                "description": "Étude de cas mise en avant, visible à l'instant de la requête.",
+                "required": [
+                    "slug",
+                    "title",
+                    "summary",
+                    "figures",
+                    "asOf"
+                ],
+                "properties": {
+                    "slug": {
+                        "description": "Slug courant (GET /api/case-studies/{slug}).",
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "example": "plateforme-archilan",
+                        "maxLength": 100
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "summary": {
+                        "type": "string",
+                        "maxLength": 300
+                    },
+                    "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicFigure"
+                        },
+                        "maxItems": 8
+                    },
+                    "asOf": {
+                        "description": "Date du plus ancien chiffre (AAAA-MM-JJ), ou null sans chiffre.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date",
+                        "example": "2025-06-30"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicCaseStudyHighlightBlock": {
+                "description": "Étude de cas mise en avant, avec son résumé public. Sans titre ni introduction, le site reprend le titre et le résumé de l'étude.",
+                "required": [
+                    "id",
+                    "type",
+                    "eyebrow",
+                    "title",
+                    "intro",
+                    "quote",
+                    "checklist",
+                    "links",
+                    "caseStudy"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "case_study_highlight"
+                        ]
+                    },
+                    "eyebrow": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 120
+                    },
+                    "intro": {
+                        "description": "Markdown brut, rendu par le front.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 1000
+                    },
+                    "quote": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 300
+                    },
+                    "checklist": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ChecklistParts"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Link"
+                        },
+                        "maxItems": 3
+                    },
+                    "caseStudy": {
+                        "$ref": "#/components/schemas/PublicHighlightedCaseStudy"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicReferenceItem": {
+                "description": "Une mission passée.",
+                "required": [
+                    "period",
+                    "title",
+                    "text",
+                    "caseStudySlug"
+                ],
+                "properties": {
+                    "period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 300
+                    },
+                    "caseStudySlug": {
+                        "description": "Slug courant de l'étude de cas citée si elle est visible, sinon null.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "plateforme-archilan"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicReferencesBlock": {
+                "description": "Références : missions passées, chacune pouvant renvoyer à une étude de cas visible.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "items",
+                    "footnote"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "references"
+                        ]
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicReferenceItem"
+                        },
+                        "maxItems": 4,
+                        "minItems": 1
+                    },
+                    "footnote": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
+            "PublicReview": {
+                "description": "Avis client, avec le lien vers l'avis d'origine.",
+                "required": [
+                    "text",
+                    "author",
+                    "authorRole",
+                    "source",
+                    "sourceUrl",
+                    "rating"
+                ],
+                "properties": {
+                    "text": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "author": {
+                        "type": "string",
+                        "example": "Claire Martin",
+                        "maxLength": 80
+                    },
+                    "authorRole": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "CTO",
+                        "maxLength": 120
+                    },
+                    "source": {
+                        "description": "Plateforme vérifiable où l'avis a été laissé.",
+                        "type": "string",
+                        "enum": [
+                            "malt",
+                            "codeur",
+                            "linkedin"
+                        ]
+                    },
+                    "sourceUrl": {
+                        "description": "Lien https:// vers l'avis d'origine, sur la plateforme.",
+                        "type": "string",
+                        "format": "uri",
+                        "example": "https://www.malt.fr/profile/exemple",
+                        "maxLength": 500
+                    },
+                    "rating": {
+                        "description": "Note de 1 à 5.",
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "maximum": 5,
+                        "minimum": 1
+                    }
+                },
+                "type": "object"
+            },
+            "PublicReviewsBlock": {
+                "description": "Avis affichés : au plus max, parmi ceux que Jean a choisi d'afficher, du plus récent au plus ancien. Omis sans avis.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "max",
+                    "reviews"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "reviews"
+                        ]
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "max": {
+                        "type": "integer",
+                        "example": 3,
+                        "maximum": 6,
+                        "minimum": 1
+                    },
+                    "reviews": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicReview"
+                        },
+                        "maxItems": 6,
+                        "minItems": 1
+                    }
+                },
+                "type": "object"
+            },
+            "PublicBlock": {
+                "description": "Bloc de page publique ; le champ type distingue les blocs.",
+                "type": "object",
+                "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                        "hero": "#/components/schemas/PublicHeroBlock",
+                        "rich_text": "#/components/schemas/RichTextBlock",
+                        "steps": "#/components/schemas/StepsBlock",
+                        "case_study_highlight": "#/components/schemas/PublicCaseStudyHighlightBlock",
+                        "checklist": "#/components/schemas/ChecklistBlock",
+                        "references": "#/components/schemas/PublicReferencesBlock",
+                        "reviews": "#/components/schemas/PublicReviewsBlock",
+                        "faq": "#/components/schemas/FaqBlock",
+                        "cta": "#/components/schemas/CtaBlock"
+                    }
+                },
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/PublicHeroBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/RichTextBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/StepsBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/PublicCaseStudyHighlightBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/ChecklistBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/PublicReferencesBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/PublicReviewsBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/FaqBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/CtaBlock"
+                    }
+                ]
+            },
+            "PublicPageView": {
+                "description": "Page fixe telle que le site l'affiche : contenu en ligne, références résolues à l'instant de la requête.",
+                "required": [
+                    "key",
+                    "seoTitle",
+                    "description",
+                    "blocks"
+                ],
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "enum": [
+                            "accueil",
+                            "offre",
+                            "a-propos",
+                            "realisations"
+                        ]
+                    },
+                    "seoTitle": {
+                        "description": "Titre pour les moteurs de recherche, ou null.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 70
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "blocks": {
+                        "description": "Blocs, dans l'ordre d'affichage. Une mise en avant dont l'étude n'est pas visible et un bloc d'avis sans avis sélectionné sont omis.",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicBlock"
+                        }
+                    }
+                },
+                "type": "object"
+            },
             "Figure": {
                 "description": "Chiffre clé d'une étude de cas.",
                 "required": [
@@ -6249,6 +6889,222 @@
                 },
                 "type": "object"
             },
+            "PublicCaseStudyCover": {
+                "description": "Image de couverture d'une étude de cas.",
+                "required": [
+                    "url",
+                    "alt"
+                ],
+                "properties": {
+                    "url": {
+                        "description": "Chemin relatif servi par le front.",
+                        "type": "string",
+                        "example": "/media/0123456789abcdef0123456789abcdef.png"
+                    },
+                    "alt": {
+                        "description": "Texte alternatif.",
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
+            "PublicCaseStudySummaryView": {
+                "description": "Étude de cas dans la liste publique.",
+                "required": [
+                    "slug",
+                    "title",
+                    "summary",
+                    "client",
+                    "period",
+                    "role",
+                    "stack",
+                    "cover",
+                    "publishedAt"
+                ],
+                "properties": {
+                    "slug": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "example": "plateforme-archilan",
+                        "maxLength": 100
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "summary": {
+                        "type": "string",
+                        "maxLength": 300
+                    },
+                    "client": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "ArchiLAN",
+                        "maxLength": 80
+                    },
+                    "period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "2024 – 2026",
+                        "maxLength": 40
+                    },
+                    "role": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Architecte",
+                        "maxLength": 80
+                    },
+                    "stack": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 40
+                        },
+                        "maxItems": 20
+                    },
+                    "cover": {
+                        "description": "Couverture, ou null.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicCaseStudyCover"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "publishedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    }
+                },
+                "type": "object"
+            },
+            "PublicCaseStudyView": {
+                "description": "Étude de cas publique : le résumé, le référencement, le corps, les chiffres et les liens.",
+                "required": [
+                    "slug",
+                    "title",
+                    "summary",
+                    "client",
+                    "period",
+                    "role",
+                    "stack",
+                    "cover",
+                    "publishedAt",
+                    "seoTitle",
+                    "description",
+                    "body",
+                    "figures",
+                    "links"
+                ],
+                "properties": {
+                    "slug": {
+                        "description": "Toujours le slug courant, même si la requête utilisait un ancien slug.",
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "example": "plateforme-archilan",
+                        "maxLength": 100
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "summary": {
+                        "type": "string",
+                        "maxLength": 300
+                    },
+                    "client": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "ArchiLAN",
+                        "maxLength": 80
+                    },
+                    "period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "2024 – 2026",
+                        "maxLength": 40
+                    },
+                    "role": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "Architecte",
+                        "maxLength": 80
+                    },
+                    "stack": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 40
+                        },
+                        "maxItems": 20
+                    },
+                    "cover": {
+                        "description": "Couverture, ou null.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicCaseStudyCover"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "publishedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "seoTitle": {
+                        "description": "Titre pour les moteurs de recherche, ou null.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 70
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "body": {
+                        "description": "Corps en Markdown brut (HTML non interprété), rendu par le front.",
+                        "type": "string",
+                        "maxLength": 100000
+                    },
+                    "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Figure"
+                        },
+                        "maxItems": 8
+                    },
+                    "links": {
+                        "description": "Cibles telles qu'enregistrées (validées à l'écriture).",
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Link"
+                        },
+                        "maxItems": 5
+                    }
+                },
+                "type": "object"
+            },
             "Error": {
                 "description": "Erreur applicative.",
                 "required": [
@@ -6550,8 +7406,16 @@
             "description": "Pages"
         },
         {
+            "name": "Pages publiques",
+            "description": "Pages publiques"
+        },
+        {
             "name": "Réalisations",
             "description": "Réalisations"
+        },
+        {
+            "name": "Réalisations publiques",
+            "description": "Réalisations publiques"
         },
         {
             "name": "Avis",

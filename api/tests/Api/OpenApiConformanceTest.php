@@ -9,8 +9,10 @@ use App\Identity\Application\Login;
 use App\Identity\Infrastructure\Http\LoginThrottle;
 use App\Shared\Domain\ActorRole;
 use App\Tests\Support\OpenApiContract;
+use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Uid\Uuid;
 
 /**
  * Les reponses reelles doivent correspondre au contrat commite (api/openapi.json).
@@ -523,6 +525,100 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/case-studies/{id}', 'delete', 204);
         $this->blog($owner, 'GET', '/api/admin/case-studies/' . $id);
         $this->assertMatchesContract('/api/admin/case-studies/{id}', 'get', 404);
+    }
+
+    public function testPublicPagesMatchContract(): void
+    {
+        $owner = $this->token();
+        $caseStudy = $this->blog($owner, 'POST', '/api/admin/case-studies', [
+            'title' => 'Étude visible',
+            'description' => 'Une description.',
+            'summary' => 'Un résumé.',
+            'body' => 'Texte.',
+            'figures' => [['value' => 86.8, 'unit' => '%', 'approximate' => true, 'label' => 'Couverture', 'asOf' => '2025-06-30', 'sourceUrl' => null]],
+        ]);
+        self::assertIsString($caseStudy['id']);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/case-studies/%s/publish', $caseStudy['id']), ['version' => 1, 'publishedAt' => '2026-12-01T10:00:00+01:00']);
+        $draft = $this->blog($owner, 'POST', '/api/admin/case-studies', ['title' => 'Brouillon']);
+        $review = $this->blog($owner, 'POST', '/api/admin/reviews', ['text' => 'Très bon travail.', 'author' => 'Claire', 'authorRole' => 'CTO', 'source' => 'malt', 'sourceUrl' => 'https://malt.fr/x', 'rating' => 5]);
+        self::assertIsString($review['id']);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $review['id']));
+        $this->blog($owner, 'POST', '/api/admin/reviews', ['text' => 'Minimal.', 'author' => 'Paul', 'source' => 'linkedin', 'sourceUrl' => 'https://www.linkedin.com/in/paul']);
+        $link = ['label' => 'Voir', 'href' => '/offre'];
+        $blocks = [
+            ['id' => '00000000-0000-4000-8000-000000000001', 'type' => 'hero', 'eyebrow' => null, 'title' => 'Accroche', 'lead' => 'Texte.', 'primaryCta' => $link, 'secondaryCta' => null, 'portrait' => ['mediaId' => $this->mediaId(), 'alt' => 'Portrait'], 'bio' => null],
+            ['id' => '00000000-0000-4000-8000-000000000002', 'type' => 'rich_text', 'title' => null, 'body' => 'Texte.'],
+            ['id' => '00000000-0000-4000-8000-000000000003', 'type' => 'steps', 'title' => 'Étapes', 'numbered' => true, 'items' => [['label' => null, 'title' => 'Un', 'text' => 'Texte.']]],
+            ['id' => '00000000-0000-4000-8000-000000000004', 'type' => 'case_study_highlight', 'eyebrow' => null, 'caseStudyId' => $caseStudy['id'], 'title' => null, 'intro' => null, 'quote' => null, 'checklist' => null, 'links' => [$link]],
+            ['id' => '00000000-0000-4000-8000-000000000005', 'type' => 'checklist', 'title' => 'Liste', 'items' => ['Un'], 'footnote' => null],
+            ['id' => '00000000-0000-4000-8000-000000000006', 'type' => 'references', 'title' => 'Références', 'items' => [['period' => null, 'title' => 'Mission', 'text' => 'Texte.', 'caseStudyId' => $caseStudy['id']], ['period' => '2024', 'title' => 'Autre', 'text' => 'Texte.', 'caseStudyId' => $draft['id']]], 'footnote' => null],
+            ['id' => '00000000-0000-4000-8000-000000000007', 'type' => 'reviews', 'title' => 'Avis', 'max' => 3],
+            ['id' => '00000000-0000-4000-8000-000000000008', 'type' => 'faq', 'title' => 'Questions', 'items' => [['question' => 'Quoi ?', 'answer' => 'Ceci.']]],
+            ['id' => '00000000-0000-4000-8000-000000000009', 'type' => 'cta', 'title' => 'Parlons-en', 'text' => null, 'button' => $link, 'secondary' => $link, 'showAvailability' => false],
+        ];
+        $this->blog($owner, 'PUT', '/api/admin/pages/accueil', ['version' => 1, 'changes' => ['blocks' => $blocks]]);
+        self::assertResponseStatusCodeSame(200);
+
+        $this->client->request('GET', '/api/pages/accueil');
+        $this->assertMatchesContract('/api/pages/{key}', 'get');
+        $page = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($page);
+        self::assertIsArray($page['blocks']);
+        self::assertCount(9, $page['blocks']);
+        $this->client->request('GET', '/api/pages/a-propos');
+        $this->assertMatchesContract('/api/pages/{key}', 'get');
+        $this->client->request('GET', '/api/pages/contact');
+        $this->assertMatchesContract('/api/pages/{key}', 'get', 404);
+    }
+
+    public function testPublicCaseStudiesMatchContract(): void
+    {
+        $owner = $this->token();
+        $visible = $this->blog($owner, 'POST', '/api/admin/case-studies', [
+            'title' => 'Plateforme ArchiLAN',
+            'description' => 'Une plateforme.',
+            'client' => 'ArchiLAN',
+            'summary' => 'Un résumé.',
+            'body' => 'Texte.',
+            'stack' => ['PHP'],
+            'figures' => [['value' => 1142, 'unit' => null, 'approximate' => false, 'label' => 'Tests', 'asOf' => '2025-06-30', 'sourceUrl' => 'https://archilan.fr']],
+            'coverMediaId' => $this->mediaId(),
+            'coverAlt' => 'Capture',
+            'links' => [['label' => 'Site', 'href' => 'https://archilan.fr']],
+        ]);
+        $minimal = $this->blog($owner, 'POST', '/api/admin/case-studies', ['title' => 'Minimale', 'description' => 'D.', 'summary' => 'R.', 'body' => 'T.']);
+        foreach ([$visible, $minimal] as $caseStudy) {
+            self::assertIsString($caseStudy['id']);
+            $this->blog($owner, 'POST', \sprintf('/api/admin/case-studies/%s/publish', $caseStudy['id']), ['version' => 1, 'publishedAt' => '2026-12-01T10:00:00+01:00']);
+        }
+
+        $this->client->request('GET', '/api/case-studies');
+        $this->assertMatchesContract('/api/case-studies', 'get');
+        $this->client->request('GET', '/api/case-studies/plateforme-archilan');
+        $this->assertMatchesContract('/api/case-studies/{slug}', 'get');
+        $this->client->request('GET', '/api/case-studies/minimale');
+        $this->assertMatchesContract('/api/case-studies/{slug}', 'get');
+        $this->client->request('GET', '/api/case-studies/absente');
+        $this->assertMatchesContract('/api/case-studies/{slug}', 'get', 404);
+    }
+
+    /** Une image enregistrée (portrait, couverture). */
+    private function mediaId(): string
+    {
+        $id = Uuid::v7()->toRfc4122();
+        $sha256 = hash('sha256', $id);
+        self::getContainer()->get(Connection::class)->insert('media', [
+            'id' => $id,
+            'sha256' => $sha256,
+            'file' => substr($sha256, 0, 32) . '.png',
+            'mime_type' => 'image/png',
+            'width' => 1,
+            'height' => 1,
+            'bytes' => 1,
+            'uploaded_at' => '2026-12-01 09:00:00+00',
+        ]);
+
+        return $id;
     }
 
     private function assertMatchesContract(string $path, string $method, int $status = 200): void
