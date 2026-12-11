@@ -9,6 +9,9 @@ const SCHEME = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
 // retire un sur-ensemble, c'est plus strict, jamais plus permissif.
 const IGNORED_BY_BROWSERS = /[\s\u0000-\u001f\u007f-\u009f]/g;
 
+/** Hotes consideres comme « le site » : leurs liens ne sont pas externes. */
+export const SITE_HOSTS = ["jean-marius.fr", "www.jean-marius.fr"] as const;
+
 const LINK_SCHEMES = new Set(["http", "https", "mailto"]);
 
 /** Schema d'une URL telle que l'interpretera un navigateur, ou `null` si relative. */
