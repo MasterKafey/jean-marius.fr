@@ -56,6 +56,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Identity/Infrastructure/Doctrine/mapping'
                 prefix: 'App\Identity\Domain'
+            Reviews:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Reviews/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Reviews\Domain'
 
 when@test:
     doctrine:

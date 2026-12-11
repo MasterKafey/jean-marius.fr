@@ -382,6 +382,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avis, du plus récemment reçu au plus ancien (sans date à la fin). */
+        get: operations["listReviews"];
+        put?: never;
+        /**
+         * Enregistre un avis client.
+         * @description Un nouvel avis n'est pas affiché sur le site.
+         */
+        post: operations["createReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Modifie un avis.
+         * @description Seuls les champs présents changent. Sur un avis affiché, l'agent ne peut pas changer le texte, l'auteur ni son rôle (403) ; les autres champs restent ouverts. Sans changement réel, rien n'est écrit et la version ne bouge pas.
+         */
+        put: operations["editReview"];
+        post?: never;
+        /** Supprime un avis (compte de Jean uniquement). */
+        delete: operations["deleteReview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reviews/{id}/select": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Affiche un avis sur le site.
+         * @description Immédiat pour Jean comme pour l'agent, sans révision. Sans effet si l'avis est déjà affiché.
+         */
+        post: operations["selectReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/reviews/{id}/unselect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retire un avis du site.
+         * @description Immédiat pour Jean comme pour l'agent. Sans effet si l'avis n'est pas affiché.
+         */
+        post: operations["unselectReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/settings": {
         parameters: {
             query?: never;
@@ -755,6 +837,118 @@ export interface components {
         CategoryNameRequest: {
             /** @example Architecture */
             name: string;
+        };
+        /** @description Contenu d'un avis client. */
+        ReviewContentViewSchema: {
+            text: string;
+            /** @example Claire Martin */
+            author: string;
+            /** @example CTO */
+            authorRole: string | null;
+            /**
+             * @description Plateforme où l'avis a été laissé.
+             * @enum {string}
+             */
+            source: "codeur" | "linkedin" | "malt" | "google" | "autre";
+            /**
+             * Format: uri
+             * @description Adresse https:// de l'avis.
+             */
+            sourceUrl: string | null;
+            /** @description Note de 1 à 5. */
+            rating: number | null;
+            /**
+             * Format: date
+             * @description Jour de réception (AAAA-MM-JJ, heure de Paris).
+             * @example 2026-11-02
+             */
+            receivedOn: string | null;
+        };
+        /** @description Avis client vu par l'administration. */
+        ReviewView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Verrou optimiste : à renvoyer pour modifier l'avis. Monte à chaque changement, sélection comprise.
+             * @example 2
+             */
+            version: number;
+            /** @description Avis affiché sur le site. */
+            selected: boolean;
+            content: components["schemas"]["ReviewContentViewSchema"];
+            /**
+             * Format: date-time
+             * @description Création (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Dernier changement : contenu ou sélection (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            updatedAt: string;
+        };
+        /** @description Contenu d'un nouvel avis client. */
+        ReviewContentInput: {
+            text: string;
+            author: string;
+            /** @default null */
+            authorRole: string | null;
+            /** @enum {string} */
+            source: "codeur" | "linkedin" | "malt" | "google" | "autre";
+            /**
+             * Format: uri
+             * @description Adresse https:// avec un hôte.
+             * @default null
+             */
+            sourceUrl: string | null;
+            /**
+             * @description Note de 1 à 5.
+             * @default null
+             */
+            rating: number | null;
+            /**
+             * Format: date
+             * @description Jour de réception (AAAA-MM-JJ), pas dans le futur (heure de Paris).
+             * @default null
+             */
+            receivedOn: string | null;
+        };
+        /** @description Champs de l'avis modifiés (les autres sont conservés). */
+        ReviewContentChanges: {
+            /** @default null */
+            text: string;
+            /** @default null */
+            author: string;
+            /** @default null */
+            authorRole: string | null;
+            /**
+             * @default null
+             * @enum {string}
+             */
+            source: "codeur" | "linkedin" | "malt" | "google" | "autre";
+            /**
+             * Format: uri
+             * @default null
+             */
+            sourceUrl: string | null;
+            /** @default null */
+            rating: number | null;
+            /**
+             * Format: date
+             * @default null
+             */
+            receivedOn: string | null;
+        };
+        /** @description Modification d'un avis client. */
+        EditReviewRequest: {
+            /**
+             * @description Version lue par le client (409 si elle n'est plus courante).
+             * @example 2
+             */
+            version: number;
+            changes: components["schemas"]["ReviewContentChanges"];
         };
         /** @description Erreur applicative. */
         Error: {
@@ -2197,6 +2391,311 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    listReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste des avis, affichés ou non. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"][];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewContentInput"];
+            };
+        };
+        responses: {
+            /** @description Avis enregistré. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Données invalides : valeur mal typée ou clé inconnue (« Valeur invalide. »), ou règle du contenu. Champs possibles : text, author, authorRole, source, sourceUrl, rating, receivedOn. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    editReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Avis modifié, ou inchangé. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean : l'agent change les mots d'un avis affiché. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Avis introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : l'avis a été modifié entre-temps. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Données invalides. Champs possibles : version, changes, text, author, authorRole, source, sourceUrl, rating, receivedOn. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    deleteReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Avis supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Avis introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    selectReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Avis affiché sur le site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Avis introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description L'avis a été modifié pendant l'opération. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    unselectReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Avis retiré du site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewView"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Avis introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description L'avis a été modifié pendant l'opération. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
