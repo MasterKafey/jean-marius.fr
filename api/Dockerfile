@@ -16,9 +16,10 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 # (« POST Content-Length exceeds the limit ») serait écrit dans le corps de la réponse. Valable pour
 # dev et prod : les erreurs vont dans les journaux (stderr), jamais dans les réponses.
 #
-# memory_limit : GD décode une image de 40 mégapixels (plafond de l'API) en 160 Mo, et la rotation EXIF
-# en double un temps la mémoire (pic mesuré : 330 Mo). Les 128 Mo par défaut ne suffiraient pas.
-RUN printf 'upload_max_filesize=6M\npost_max_size=8M\ndisplay_errors=Off\ndisplay_startup_errors=Off\nlog_errors=On\nmemory_limit=512M\n' > /usr/local/etc/php/conf.d/zz-uploads.ini
+# memory_limit : 256M pour toutes les requêtes (FrankenPHP en ZTS : plusieurs requêtes dans un même
+# processus). Seul le réencodage GD d'une image de 24 mégapixels (96 Mo décodés, le double pendant la
+# rotation EXIF) relève la limite, une image à la fois, sous verrou (GdImageSanitizer).
+RUN printf 'upload_max_filesize=6M\npost_max_size=8M\ndisplay_errors=Off\ndisplay_startup_errors=Off\nlog_errors=On\nmemory_limit=256M\n' > /usr/local/etc/php/conf.d/zz-uploads.ini
 
 ENV SERVER_NAME=:8080 \
     COMPOSER_ALLOW_SUPERUSER=1

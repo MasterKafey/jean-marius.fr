@@ -115,14 +115,24 @@ final class MediaTest extends WebTestCase
         self::assertStringNotContainsString('GPS', $served);
     }
 
-    public function testImageOverFortyMegapixelsIsRefused(): void
+    public function testTwentyFiveMegapixelsIsRefusedWithMessage(): void
     {
         $this->signIn(ActorRole::Owner);
 
-        $this->upload(ImageFixtures::pngHeaderOnly(8000, 5001), 'bombe.png');
+        $this->upload(ImageFixtures::pngHeaderOnly(5000, 5000), 'bombe.png');
 
-        $this->assertViolation(self::FORMAT_MESSAGE);
+        $this->assertViolation('24 mégapixels maximum.');
         self::assertSame([], $this->files());
+    }
+
+    public function testTwentyFourMegapixelsIsAccepted(): void
+    {
+        $this->signIn(ActorRole::Owner);
+
+        $this->upload(ImageFixtures::png(6000, 4000), 'grande.png');
+
+        self::assertResponseStatusCodeSame(201);
+        self::assertSame([6000, 4000], [$this->json()['width'], $this->json()['height']]);
     }
 
     public function testAgentUploadIsAuditedAndStoresRow(): void

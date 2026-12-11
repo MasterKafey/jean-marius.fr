@@ -172,11 +172,11 @@ final class UploadMediaHandlerTest extends TestCase
         $this->assertRefused($this->file(ImageFixtures::png(1, 8001)), 'Format accepté : JPEG, PNG ou WebP.');
     }
 
-    public function testImageOverFortyMegapixelsIsRefusedBeforeDecoding(): void
+    public function testImageOverTwentyFourMegapixelsIsRefusedBeforeDecoding(): void
     {
-        // 8000 x 5001 : aucun côté ne dépasse 8000, mais la surface dépasse 40 mégapixels.
-        $this->assertRefused($this->file(ImageFixtures::pngHeaderOnly(8000, 5001)), 'Format accepté : JPEG, PNG ou WebP.');
-        $this->assertRefused($this->file(ImageFixtures::pngHeaderOnly(5001, 8000)), 'Format accepté : JPEG, PNG ou WebP.');
+        // 5000 x 5000 : aucun côté ne dépasse 8000, mais la surface dépasse 24 mégapixels.
+        $this->assertRefused($this->file(ImageFixtures::pngHeaderOnly(5000, 5000)), '24 mégapixels maximum.');
+        $this->assertRefused($this->file(ImageFixtures::pngHeaderOnly(8000, 3001)), '24 mégapixels maximum.');
     }
 
     public function testImageThatDoesNotDecodeIsRefused(): void
@@ -291,6 +291,6 @@ final class UploadMediaHandlerTest extends TestCase
             }
         };
 
-        return $this->handler = new UploadMediaHandler($repository, $storage, new GdImageSanitizer(), $events, new MockClock('2026-12-10 12:00:00', 'UTC'));
+        return $this->handler = new UploadMediaHandler($repository, $storage, new GdImageSanitizer(sys_get_temp_dir() . '/media-sanitize-test.lock'), $events, new MockClock('2026-12-10 12:00:00', 'UTC'));
     }
 }

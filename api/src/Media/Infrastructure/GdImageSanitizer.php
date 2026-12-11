@@ -12,29 +12,77 @@ use App\Media\Application\SanitizedImage;
  * Réencodage par GD : seuls les pixels survivent. JPEG en qualité 85, PNG sans
  * perte avec transparence, WebP en qualité 85 avec transparence. Le profil de
  * couleur ICC d'un JPEG est perdu lui aussi (les pixels sont gardés tels quels).
+ *
+ * Mémoire : l'API tourne sous FrankenPHP en ZTS, plusieurs requêtes décodent en même temps dans un
+ * seul processus. memory_limit global reste bas (256M) ; seul le réencodage le relève, une image à la
+ * fois (verrou exclusif), et le rétablit quoi qu'il arrive.
  */
 final readonly class GdImageSanitizer implements ImageSanitizer
 {
     public const int JPEG_QUALITY = 85;
     public const int WEBP_QUALITY = 85;
 
+    public function __construct(
+        private string $lockFile,
+        private string $memoryLimit = '512M',
+    ) {}
+
     #[\Override]
     public function sanitize(string $path, string $mimeType): SanitizedImage
     {
-        $image = match ($mimeType) {
+        $lock = $this->acquireLock();
+        $previousLimit = ini_get('memory_limit');
+        ini_set('memory_limit', $this->memoryLimit);
+
+        try {
+            return $this->reencode($path, $mimeType);
+        } finally {
+            ini_set('memory_limit', $previousLimit);
+            flock($lock, \LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    /** @return resource */
+    private function acquireLock()
+    {
+        $directory = \dirname($this->lockFile);
+        if (!is_dir($directory) && !@mkdir($directory, 0o775, true) && !is_dir($directory)) {
+            throw new \RuntimeException('Dossier de verrou impossible à créer.');
+        }
+        $lock = fopen($this->lockFile, 'c');
+        if (false === $lock || !flock($lock, \LOCK_EX)) {
+            throw new \RuntimeException('Verrou de réencodage impossible à prendre.');
+        }
+
+        return $lock;
+    }
+
+    private function reencode(string $path, string $mimeType): SanitizedImage
+    {
+        $decoded = match ($mimeType) {
             'image/jpeg' => @imagecreatefromjpeg($path),
             'image/png' => @imagecreatefrompng($path),
             'image/webp' => @imagecreatefromwebp($path),
             default => false,
         };
-        if (!$image instanceof \GdImage) {
+        if (!$decoded instanceof \GdImage) {
             throw InvalidUpload::unsupportedFormat();
         }
+        $image = $decoded;
         if ('image/jpeg' === $mimeType) {
-            $image = $this->applyExifOrientation($image, $path);
+            $rotated = $this->applyExifOrientation($decoded, $path);
+            if ($rotated !== $decoded) {
+                imagedestroy($decoded);
+            }
+            $image = $rotated;
         }
 
-        return new SanitizedImage($this->encode($image, $mimeType), imagesx($image), imagesy($image));
+        try {
+            return new SanitizedImage($this->encode($image, $mimeType), imagesx($image), imagesy($image));
+        } finally {
+            imagedestroy($image);
+        }
     }
 
     private function encode(\GdImage $image, string $mimeType): string

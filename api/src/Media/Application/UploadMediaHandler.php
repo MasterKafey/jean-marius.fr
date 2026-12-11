@@ -24,8 +24,8 @@ final readonly class UploadMediaHandler
     /** Au-delà, l'image pèse trop en mémoire une fois décodée (bombe de décompression). */
     public const int MAX_PIXELS_PER_SIDE = 8000;
 
-    /** Plafond de la surface décodée (40 mégapixels), contrôlé sur l'en-tête avant tout décodage. */
-    public const int MAX_PIXELS = 40_000_000;
+    /** Plafond de la surface décodée (24 mégapixels), contrôlé sur l'en-tête avant tout décodage. */
+    public const int MAX_PIXELS = 24_000_000;
 
     public function __construct(
         private MediaRepository $repository,
@@ -89,7 +89,7 @@ final readonly class UploadMediaHandler
             throw InvalidUpload::unsupportedFormat();
         }
         if ($width * $height > self::MAX_PIXELS) {
-            throw InvalidUpload::unsupportedFormat();
+            throw InvalidUpload::tooManyPixels();
         }
 
         return $detected;

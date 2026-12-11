@@ -122,7 +122,7 @@ Toute action d'un agent est enregistrée dans le journal d'audit, avec l'acteur 
 - publier un article **pas encore en ligne**, seulement si le propriétaire a coché « L'agent peut publier directement » dans `/admin/reglages` (désactivé par défaut) ;
 - proposer des modifications sur un article **déjà en ligne** : elles deviennent une révision en attente, et la page publique ne change pas tant que le propriétaire ne l'a pas validée. Le réglage ci-dessus n'y change rien ;
 - créer des catégories ;
-- téléverser des images de couverture (JPEG, PNG ou WebP, 5 Mo et 40 mégapixels maximum). Chaque image est réencodée à l'envoi : ses métadonnées (EXIF, coordonnées GPS, XMP, commentaires) sont supprimées et ne sont jamais publiées ; l'orientation d'une photo de téléphone est appliquée avant ;
+- téléverser des images de couverture (JPEG, PNG ou WebP, 5 Mo et 24 mégapixels maximum). Chaque image est réencodée à l'envoi : ses métadonnées (EXIF, coordonnées GPS, XMP, commentaires) sont supprimées et ne sont jamais publiées ; l'orientation d'une photo de téléphone est appliquée avant ;
 - mettre à jour la disponibilité affichée sur l'accueil.
 
 ### Ce que seul le propriétaire peut faire
