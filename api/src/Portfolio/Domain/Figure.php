@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portfolio\Domain;
 
+use App\Shared\Domain\HttpsUrl;
 use App\Shared\Domain\Validation\Fields;
 use App\Shared\Domain\Validation\Violations;
 
@@ -25,12 +26,9 @@ final readonly class Figure
     public const string TOO_MANY_DECIMALS = '2 décimales maximum.';
     public const string INVALID_DATE = 'Date invalide.';
     public const string FUTURE_DATE = 'La date ne peut pas être dans le futur.';
-    public const string INVALID_SOURCE_URL = 'Adresse invalide : utilisez une adresse https://.';
+    public const string INVALID_SOURCE_URL = HttpsUrl::INVALID;
 
     private const string TIMEZONE = 'Europe/Paris';
-
-    /** https:// suivi d'un hôte ; jamais d'espace, d'antislash ni de caractère de contrôle. */
-    private const string SOURCE_URL = '~^https://(?=[^/\\\\])[^\s\\\\\x00-\x1F\x7F]*$~iDu';
 
     /** Valeur absente ou d'un autre type que nombre dans la saisie : null, signalé par violations(). */
     public int|float|null $value;
@@ -100,7 +98,7 @@ final readonly class Figure
         $violations->required($path . '.label', $this->label, self::LABEL_MAX);
         $this->checkDate($violations, $path . '.asOf', $at);
         $violations->maxLength($path . '.sourceUrl', $this->sourceUrl, self::SOURCE_URL_MAX);
-        if (null !== $this->sourceUrl && 1 !== preg_match(self::SOURCE_URL, $this->sourceUrl)) {
+        if (null !== $this->sourceUrl && !HttpsUrl::isValid($this->sourceUrl)) {
             $violations->add($path . '.sourceUrl', self::INVALID_SOURCE_URL);
         }
 
