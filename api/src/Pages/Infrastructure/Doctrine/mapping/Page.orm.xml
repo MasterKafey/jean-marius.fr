@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <!--
+        Une ligne par page fixe, créée par la migration. Le contenu et la révision
+        en attente sont des documents jsonb (types page_content et
+        page_pending_revision) : les blocs sont imbriqués et rien n'y est filtré,
+        sauf les études de cas citées (pagesUsingCaseStudy, requête jsonpath).
+    -->
+    <entity name="App\Pages\Domain\Page" table="pages">
+        <id name="key" type="page_key" length="32"/>
+        <field name="content" type="page_content"/>
+        <field name="pendingRevision" column="pending_revision" type="page_pending_revision" nullable="true"/>
+        <field name="version" type="integer" version="true"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
+    </entity>
+</doctrine-mapping>
