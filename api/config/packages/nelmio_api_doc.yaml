@@ -42,6 +42,40 @@ when@dev:
                 - { alias: ReviewContentInput, type: App\Reviews\Infrastructure\Http\Admin\Schema\ReviewContentInputSchema }
                 - { alias: ReviewContentChanges, type: App\Reviews\Infrastructure\Http\Admin\Schema\ReviewContentChangesSchema }
                 - { alias: EditReviewRequest, type: App\Reviews\Infrastructure\Http\Admin\Schema\EditReviewRequestSchema }
+                - { alias: PageAdminSummary, type: App\Pages\Infrastructure\Http\Admin\Schema\PageAdminSummarySchema }
+                - { alias: PageAdminView, type: App\Pages\Infrastructure\Http\Admin\Schema\PageAdminViewSchema }
+                - { alias: PageContentView, type: App\Pages\Infrastructure\Http\Admin\Schema\PageContentViewSchema }
+                - { alias: PagePendingRevisionView, type: App\Pages\Infrastructure\Http\Admin\Schema\PagePendingRevisionViewSchema }
+                - { alias: PageContentChanges, type: App\Pages\Infrastructure\Http\Admin\Schema\PageContentChangesSchema }
+                - { alias: EditPageRequest, type: App\Pages\Infrastructure\Http\Admin\Schema\EditPageRequestSchema }
+                - { alias: EditPageResult, type: App\Pages\Infrastructure\Http\Admin\Schema\EditPageResultSchema }
+                - { alias: PageVersionRequest, type: App\Pages\Infrastructure\Http\Admin\Schema\PageVersionRequestSchema }
+                - { alias: HeroBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\HeroBlockSchema }
+                - { alias: Portrait, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\PortraitSchema }
+                - { alias: RichTextBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\RichTextBlockSchema }
+                - { alias: StepsBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\StepsBlockSchema }
+                - { alias: StepItem, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\StepItemSchema }
+                - { alias: CaseStudyHighlightBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\CaseStudyHighlightBlockSchema }
+                - { alias: ChecklistParts, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\ChecklistPartsSchema }
+                - { alias: ChecklistBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\ChecklistBlockSchema }
+                - { alias: ReferencesBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\ReferencesBlockSchema }
+                - { alias: ReferenceItem, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\ReferenceItemSchema }
+                - { alias: ReviewsBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\ReviewsBlockSchema }
+                - { alias: FaqBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\FaqBlockSchema }
+                - { alias: FaqItem, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\FaqItemSchema }
+                - { alias: CtaBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\CtaBlockSchema }
+                - { alias: CaseStudyAdminView, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyAdminViewSchema }
+                - { alias: CaseStudyAdminSummary, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyAdminSummarySchema }
+                - { alias: CaseStudyContentView, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyContentViewSchema }
+                - { alias: CaseStudyPendingRevisionView, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyPendingRevisionViewSchema }
+                - { alias: CaseStudyContentInput, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyContentInputSchema }
+                - { alias: CaseStudyContentChanges, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyContentChangesSchema }
+                - { alias: EditCaseStudyRequest, type: App\Portfolio\Infrastructure\Http\Admin\Schema\EditCaseStudyRequestSchema }
+                - { alias: EditCaseStudyResult, type: App\Portfolio\Infrastructure\Http\Admin\Schema\EditCaseStudyResultSchema }
+                - { alias: CaseStudyVersionRequest, type: App\Portfolio\Infrastructure\Http\Admin\Schema\CaseStudyVersionRequestSchema }
+                - { alias: PublishCaseStudyRequest, type: App\Portfolio\Infrastructure\Http\Admin\Schema\PublishCaseStudyRequestSchema }
+                - { alias: Figure, type: App\Portfolio\Infrastructure\Http\Admin\Schema\FigureSchema }
+                - { alias: Link, type: App\Shared\Infrastructure\Http\Schema\LinkSchema }
                 - { alias: Error, type: App\Shared\Infrastructure\Http\Schema\ErrorSchema }
                 - { alias: Violation, type: App\Shared\Infrastructure\Http\Schema\ViolationSchema }
                 - { alias: Violations, type: App\Shared\Infrastructure\Http\Schema\ViolationsSchema }

@@ -8,6 +8,7 @@ use App\Blog\Domain\Article;
 use App\Blog\Domain\Category;
 use App\Blog\Domain\CategoryRepository;
 use App\Shared\Application\MediaCatalog;
+use App\Shared\Application\ParisDate;
 
 /**
  * Construit les vues publiques d'articles visibles : le contenu en ligne

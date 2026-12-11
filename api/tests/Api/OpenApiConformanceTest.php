@@ -392,6 +392,139 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/reviews/{id}', 'delete', 404);
     }
 
+    public function testPagesMatchContract(): void
+    {
+        $owner = $this->token();
+        $agent = $this->agentToken();
+        $caseStudy = $this->blog($agent, 'POST', '/api/admin/case-studies', ['title' => 'Étude']);
+        $link = ['label' => 'Voir', 'href' => '/offre'];
+        $blocks = [
+            ['id' => '00000000-0000-4000-8000-000000000001', 'type' => 'hero', 'eyebrow' => null, 'title' => 'Accroche', 'lead' => 'Texte.', 'primaryCta' => $link, 'secondaryCta' => $link, 'portrait' => null, 'bio' => 'Bio.'],
+            ['id' => '00000000-0000-4000-8000-000000000002', 'type' => 'rich_text', 'title' => null, 'body' => 'Texte.'],
+            ['id' => '00000000-0000-4000-8000-000000000003', 'type' => 'steps', 'title' => 'Étapes', 'numbered' => true, 'items' => [['label' => null, 'title' => 'Un', 'text' => 'Texte.']]],
+            ['id' => '00000000-0000-4000-8000-000000000004', 'type' => 'case_study_highlight', 'eyebrow' => null, 'caseStudyId' => $caseStudy['id'], 'title' => null, 'intro' => null, 'quote' => null, 'checklist' => ['title' => 'Liste', 'items' => ['Un'], 'footnote' => null], 'links' => [$link]],
+            ['id' => '00000000-0000-4000-8000-000000000005', 'type' => 'checklist', 'title' => 'Liste', 'items' => ['Un'], 'footnote' => null],
+            ['id' => '00000000-0000-4000-8000-000000000006', 'type' => 'references', 'title' => 'Références', 'items' => [['period' => null, 'title' => 'Mission', 'text' => 'Texte.', 'caseStudyId' => null]], 'footnote' => null],
+            ['id' => '00000000-0000-4000-8000-000000000007', 'type' => 'reviews', 'title' => 'Avis', 'max' => 3],
+            ['id' => '00000000-0000-4000-8000-000000000008', 'type' => 'faq', 'title' => 'Questions', 'items' => [['question' => 'Quoi ?', 'answer' => 'Ceci.']]],
+            ['id' => '00000000-0000-4000-8000-000000000009', 'type' => 'cta', 'title' => 'Parlons-en', 'text' => null, 'button' => $link, 'secondary' => null, 'showAvailability' => false],
+        ];
+
+        $this->blog($agent, 'GET', '/api/admin/pages');
+        $this->assertMatchesContract('/api/admin/pages', 'get');
+        $this->client->request('GET', '/api/admin/pages');
+        $this->assertMatchesContract('/api/admin/pages', 'get', 401);
+
+        $this->blog($owner, 'PUT', '/api/admin/pages/accueil', ['version' => 1, 'changes' => ['seoTitle' => 'Accueil', 'description' => 'Texte.', 'blocks' => $blocks]]);
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'put');
+        $this->blog($agent, 'PUT', '/api/admin/pages/accueil', ['version' => 2, 'changes' => ['description' => 'Proposée.']]);
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'put');
+        $this->blog($agent, 'GET', '/api/admin/pages/accueil');
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'get');
+        $this->blog($agent, 'GET', '/api/admin/pages/contact');
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'get', 404);
+        $this->blog($agent, 'PUT', '/api/admin/pages/accueil', ['version' => 1, 'changes' => ['description' => 'Périmée.']]);
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 409);
+        $this->blog($agent, 'PUT', '/api/admin/pages/accueil', ['version' => 3, 'changes' => ['blocks' => [['type' => 4]]]]);
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 422);
+        $this->blog($agent, 'PUT', '/api/admin/pages/accueil', '{');
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 400);
+        $this->blog($agent, 'PUT', '/api/admin/pages/contact', ['version' => 1, 'changes' => ['description' => 'x']]);
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 404);
+
+        $this->blog($agent, 'POST', '/api/admin/pages/accueil/revision/approve', ['version' => 3]);
+        $this->assertMatchesContract('/api/admin/pages/{key}/revision/approve', 'post', 403);
+        $this->blog($owner, 'POST', '/api/admin/pages/accueil/revision/approve', ['version' => 2]);
+        $this->assertMatchesContract('/api/admin/pages/{key}/revision/approve', 'post', 409);
+        $this->blog($owner, 'POST', '/api/admin/pages/accueil/revision/approve', ['version' => 3]);
+        $this->assertMatchesContract('/api/admin/pages/{key}/revision/approve', 'post');
+        $this->blog($owner, 'POST', '/api/admin/pages/accueil/revision/reject', ['version' => 4]);
+        $this->assertMatchesContract('/api/admin/pages/{key}/revision/reject', 'post', 422);
+        $this->blog($agent, 'PUT', '/api/admin/pages/accueil', ['version' => 4, 'changes' => ['description' => 'Autre.']]);
+        $this->blog($owner, 'POST', '/api/admin/pages/accueil/revision/reject', ['version' => 5]);
+        $this->assertMatchesContract('/api/admin/pages/{key}/revision/reject', 'post');
+        $this->blog($owner, 'POST', '/api/admin/pages/contact/revision/reject', ['version' => 1]);
+        $this->assertMatchesContract('/api/admin/pages/{key}/revision/reject', 'post', 404);
+        $this->blog($owner, 'POST', '/api/admin/pages/accueil/revision/reject', '{');
+        $this->assertMatchesContract('/api/admin/pages/{key}/revision/reject', 'post', 400);
+    }
+
+    public function testCaseStudiesMatchContract(): void
+    {
+        $owner = $this->token();
+        $agent = $this->agentToken();
+        $input = [
+            'title' => 'Plateforme ArchiLAN',
+            'description' => 'Une plateforme.',
+            'summary' => 'Un résumé.',
+            'body' => 'Texte.',
+            'stack' => ['PHP'],
+            'figures' => [['value' => 86.8, 'unit' => '%', 'approximate' => true, 'label' => 'Couverture', 'asOf' => '2025-06-30', 'sourceUrl' => null]],
+            'links' => [['label' => 'Site', 'href' => 'https://archilan.fr']],
+        ];
+
+        $caseStudy = $this->blog($agent, 'POST', '/api/admin/case-studies', $input);
+        $this->assertMatchesContract('/api/admin/case-studies', 'post', 201);
+        $id = $caseStudy['id'];
+        self::assertIsString($id);
+        $this->blog($agent, 'POST', '/api/admin/case-studies', ['title' => '']);
+        $this->assertMatchesContract('/api/admin/case-studies', 'post', 422);
+        $this->blog($agent, 'POST', '/api/admin/case-studies', '{');
+        $this->assertMatchesContract('/api/admin/case-studies', 'post', 400);
+        $this->client->request('POST', '/api/admin/case-studies', content: '{}');
+        $this->assertMatchesContract('/api/admin/case-studies', 'post', 401);
+
+        $this->blog($agent, 'GET', '/api/admin/case-studies');
+        $this->assertMatchesContract('/api/admin/case-studies', 'get');
+        $this->blog($agent, 'GET', '/api/admin/case-studies?status=nope');
+        $this->assertMatchesContract('/api/admin/case-studies', 'get', 422);
+
+        $this->blog($agent, 'PUT', '/api/admin/case-studies/' . $id, ['version' => 1, 'changes' => ['seoTitle' => 'SEO']]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'put');
+        $this->blog($agent, 'PUT', '/api/admin/case-studies/' . $id, ['version' => 1, 'changes' => ['seoTitle' => 'SEO']]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'put', 409);
+        $this->blog($agent, 'PUT', '/api/admin/case-studies/' . $id, ['version' => 2, 'changes' => ['figures' => [['value' => '1']]]]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'put', 422);
+        $this->blog($agent, 'POST', \sprintf('/api/admin/case-studies/%s/submit-for-review', $id), ['version' => 2]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/submit-for-review', 'post');
+        $this->blog($agent, 'POST', \sprintf('/api/admin/case-studies/%s/back-to-draft', $id), ['version' => 3]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/back-to-draft', 'post');
+        $this->blog($agent, 'POST', \sprintf('/api/admin/case-studies/%s/publish', $id), ['version' => 4]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/publish', 'post', 403);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/case-studies/%s/publish', $id), ['version' => 4, 'publishedAt' => '2026-12-01T10:00:00+01:00']);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/publish', 'post');
+
+        $this->blog($agent, 'PUT', '/api/admin/case-studies/' . $id, ['version' => 5, 'changes' => ['body' => 'Révision']]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'put');
+        $this->blog($agent, 'GET', '/api/admin/case-studies/' . $id);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'get');
+        $this->blog($agent, 'POST', \sprintf('/api/admin/case-studies/%s/revision/approve', $id), ['version' => 6]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/revision/approve', 'post', 403);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/case-studies/%s/revision/approve', $id), ['version' => 6]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/revision/approve', 'post');
+        $this->blog($agent, 'PUT', '/api/admin/case-studies/' . $id, ['version' => 7, 'changes' => ['body' => 'Autre']]);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/case-studies/%s/revision/reject', $id), ['version' => 8]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/revision/reject', 'post');
+
+        $this->blog($owner, 'PUT', '/api/admin/pages/realisations', ['version' => 1, 'changes' => ['blocks' => [['id' => '00000000-0000-4000-8000-000000000001', 'type' => 'case_study_highlight', 'caseStudyId' => $id]]]]);
+        $this->blog($owner, 'DELETE', '/api/admin/case-studies/' . $id, ['version' => 9]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'delete', 422);
+        $this->blog($agent, 'POST', \sprintf('/api/admin/case-studies/%s/unpublish', $id), ['version' => 9]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/unpublish', 'post', 403);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/case-studies/%s/unpublish', $id), ['version' => 9]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}/unpublish', 'post');
+        $this->blog($owner, 'PUT', '/api/admin/pages/realisations', ['version' => 2, 'changes' => ['blocks' => []]]);
+
+        $this->blog($owner, 'DELETE', '/api/admin/case-studies/' . $id, ['version' => 1]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'delete', 409);
+        $this->blog($agent, 'DELETE', '/api/admin/case-studies/' . $id, ['version' => 10]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'delete', 403);
+        $this->blog($owner, 'DELETE', '/api/admin/case-studies/' . $id, ['version' => 10]);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'delete', 204);
+        $this->blog($owner, 'GET', '/api/admin/case-studies/' . $id);
+        $this->assertMatchesContract('/api/admin/case-studies/{id}', 'get', 404);
+    }
+
     private function assertMatchesContract(string $path, string $method, int $status = 200): void
     {
         self::assertResponseStatusCodeSame($status);
