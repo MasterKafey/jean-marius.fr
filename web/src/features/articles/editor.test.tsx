@@ -7,7 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ArticleActions } from "./ArticleActions";
+import { PublicationActions } from "./PublicationActions";
 import { ArticleForm, type ArticleFormProps } from "./ArticleForm";
 import { saveArticle } from "./actions";
 import { INITIAL_FORM_STATE, type ArticleFormState } from "./messages";
@@ -133,7 +133,8 @@ describe("unsaved changes", () => {
     render(
       <UnsavedChangesProvider>
         <ArticleForm {...props} />
-        <ArticleActions
+        <PublicationActions
+          resource="articles"
           id={ID}
           version={3}
           status="draft"

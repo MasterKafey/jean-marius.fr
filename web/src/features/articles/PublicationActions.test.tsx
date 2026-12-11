@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ArticleActions, type ArticleActionsProps } from "./ArticleActions";
+import {
+  PublicationActions,
+  type PublicationActionsProps,
+} from "./PublicationActions";
 import { runLifecycle } from "./actions";
 import {
   CONFLICT_MESSAGE,
@@ -21,7 +24,8 @@ vi.mock("./actions", () => ({ runLifecycle: vi.fn() }));
 
 const ID = "0190a0b4-2f1e-7c3a-9b1d-5e6f7a8b9c0d";
 
-const props: ArticleActionsProps = {
+const props: PublicationActionsProps = {
+  resource: "articles",
   id: ID,
   version: 5,
   status: "draft",
@@ -30,8 +34,8 @@ const props: ArticleActionsProps = {
   publishedAt: "",
 };
 
-function renderActions(overrides: Partial<ArticleActionsProps> = {}) {
-  return render(<ArticleActions {...props} {...overrides} />);
+function renderActions(overrides: Partial<PublicationActionsProps> = {}) {
+  return render(<PublicationActions {...props} {...overrides} />);
 }
 
 function buttonNames(): string[] {
@@ -48,7 +52,7 @@ function resolveWith(state: Partial<LifecycleState>) {
 beforeEach(() => resolveWith({}));
 afterEach(cleanup);
 
-describe("ArticleActions", () => {
+describe("PublicationActions (articles)", () => {
   it("agent does not see Publier when setting is off", () => {
     renderActions({ role: "agent", agentCanPublish: false });
     expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
@@ -204,7 +208,7 @@ describe("ArticleActions", () => {
   });
 
   it("disables the buttons before hydration", () => {
-    const html = renderToString(<ArticleActions {...props} />);
+    const html = renderToString(<PublicationActions {...props} />);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Publier<\/button>/);
   });
 
@@ -226,11 +230,103 @@ describe("ArticleActions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Publier" }));
     await screen.findByText("Article publié.");
     // La page relue : publie, l'agent n'a plus aucune action.
-    rerender(<ArticleActions {...props} {...agent} status="published" />);
+    rerender(<PublicationActions {...props} {...agent} status="published" />);
 
     expect(screen.queryAllByRole("button")).toEqual([]);
     // Meme region (pas recreee) : le message reste lu et visible.
     expect(screen.getByRole("status")).toBe(status);
     expect(status).toHaveTextContent("Article publié.");
+  });
+});
+
+describe("PublicationActions generalisation", () => {
+  it("article actions unchanged after generalisation", async () => {
+    renderActions();
+    expect(buttonNames()).toEqual([
+      "Envoyer en relecture",
+      "Publier",
+      "Supprimer",
+    ]);
+    expect(
+      screen.getByText(/Une date future programme l.article\./),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+
+    await vi.waitFor(() => expect(runLifecycle).toHaveBeenCalled());
+    const data = vi.mocked(runLifecycle).mock.calls[0]?.[1] as FormData;
+    expect(data.get("resource")).toBe("articles");
+  });
+});
+
+describe("PublicationActions (case studies)", () => {
+  const study = { resource: "case-studies" } as const;
+
+  it("agent does not see Publier when setting is off", () => {
+    renderActions({ ...study, role: "agent", agentCanPublish: false });
+    expect(screen.queryByRole("button", { name: "Publier" })).toBeNull();
+    expect(screen.queryByLabelText("Date de publication")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Envoyer en relecture" }),
+    ).toBeInTheDocument();
+  });
+
+  it("agent sees Publier when the setting allows it", () => {
+    renderActions({
+      ...study,
+      role: "agent",
+      agentCanPublish: true,
+      status: "in_review",
+    });
+    expect(buttonNames()).toEqual(["Renvoyer en brouillon", "Publier"]);
+  });
+
+  it("speaks of the case study and sends its resource", async () => {
+    renderActions(study);
+    expect(
+      screen.getByText(/Une date future programme l.étude de cas\./),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Publier" }));
+
+    await vi.waitFor(() => expect(runLifecycle).toHaveBeenCalled());
+    const data = vi.mocked(runLifecycle).mock.calls[0]?.[1] as FormData;
+    expect(data.get("resource")).toBe("case-studies");
+    expect(data.get("id")).toBe(ID);
+    expect(data.get("version")).toBe("5");
+  });
+
+  it("409 reloads the case study page", async () => {
+    resolveWith({ conflict: true, formError: CONFLICT_MESSAGE });
+    renderActions(study);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Envoyer en relecture" }),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(alert).getByRole("link", { name: "Recharger" }),
+    ).toHaveAttribute("href", `/admin/realisations/${ID}`);
+  });
+
+  it("confirms the deletion, then shows « utilisée sur une page »", async () => {
+    resolveWith({
+      formError: "Cette étude de cas est utilisée sur une page.",
+    });
+    renderActions(study);
+
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer" }));
+    expect(runLifecycle).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Confirmer la suppression" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Cette étude de cas est utilisée sur une page.",
+    );
+    const data = vi.mocked(runLifecycle).mock.calls[0]?.[1] as FormData;
+    expect(data.get("intent")).toBe("delete");
+    expect(data.get("resource")).toBe("case-studies");
   });
 });

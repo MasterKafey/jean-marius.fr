@@ -5,7 +5,7 @@ import {
   getAgentCanPublish,
   listAdminCategories,
 } from "@/features/articles/adminReads";
-import { ArticleActions } from "@/features/articles/ArticleActions";
+import { PublicationActions } from "@/features/articles/PublicationActions";
 import { ArticleForm } from "@/features/articles/ArticleForm";
 import { initialValues } from "@/features/articles/formValues";
 import { fromIso } from "@/features/articles/parisDateTime";
@@ -122,7 +122,8 @@ export default async function EditArticlePage({
           initial={initialValues(article, session.role)}
           initialMessage={flashMessage(cree, revision)}
         />
-        <ArticleActions
+        <PublicationActions
+          resource="articles"
           id={article.id}
           version={article.version}
           status={article.status}
