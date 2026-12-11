@@ -537,6 +537,128 @@ describe("runLifecycle", () => {
   });
 });
 
+describe("runLifecycle on a case study", () => {
+  const study = (fields: Record<string, string>) =>
+    form({ resource: "case-studies", id: ID, version: "7", ...fields });
+
+  it.each([
+    ["submit", "submit-for-review", "Étude de cas envoyée en relecture."],
+    ["back_to_draft", "back-to-draft", "Étude de cas renvoyée en brouillon."],
+    ["unpublish", "unpublish", "Étude de cas dépubliée."],
+  ])("%s posts to the case study route %s", async (intent, path, message) => {
+    apiRoute = () => json(200, article());
+
+    const result = await runLifecycle(
+      INITIAL_LIFECYCLE_STATE,
+      study({ intent }),
+    );
+
+    const request = apiCalls()[0];
+    expect(request?.url).toBe(
+      `http://api.test:8080/api/admin/case-studies/${ID}/${path}`,
+    );
+    expect(await sentJson()).toEqual({ version: 7 });
+    expect(result.message).toBe(message);
+    expect(revalidatePath).toHaveBeenCalledWith(`/admin/realisations/${ID}`);
+  });
+
+  it("publishes or schedules the case study", async () => {
+    apiRoute = () => json(200, { ...article(), scheduled: true });
+
+    const result = await runLifecycle(
+      INITIAL_LIFECYCLE_STATE,
+      study({ intent: "publish", publishedAt: "2027-07-14T09:00" }),
+    );
+
+    expect(apiCalls()[0]?.url).toBe(
+      `http://api.test:8080/api/admin/case-studies/${ID}/publish`,
+    );
+    expect(await sentJson()).toEqual({
+      version: 7,
+      publishedAt: "2027-07-14T09:00:00+02:00",
+    });
+    expect(result.message).toBe("Étude de cas programmée.");
+  });
+
+  it.each([
+    ["approve", "revision/approve", "validee"],
+    ["reject", "revision/reject", "rejetee"],
+  ])(
+    "%s goes back to the case study with a flash",
+    async (intent, path, flag) => {
+      apiRoute = () => json(200, article({ status: "published" }));
+
+      await expect(
+        runLifecycle(INITIAL_LIFECYCLE_STATE, study({ intent })),
+      ).rejects.toThrow("NEXT_REDIRECT");
+
+      expect(apiCalls()[0]?.url).toBe(
+        `http://api.test:8080/api/admin/case-studies/${ID}/${path}`,
+      );
+      expect(redirect).toHaveBeenCalledWith(
+        `/admin/realisations/${ID}?revision=${flag}`,
+      );
+    },
+  );
+
+  it("deletes, then returns to the case study list", async () => {
+    apiRoute = () => new Response(null, { status: 204 });
+
+    await expect(
+      runLifecycle(INITIAL_LIFECYCLE_STATE, study({ intent: "delete" })),
+    ).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(apiCalls()[0]?.method).toBe("DELETE");
+    expect(apiCalls()[0]?.url).toBe(
+      `http://api.test:8080/api/admin/case-studies/${ID}`,
+    );
+    expect(redirect).toHaveBeenCalledWith("/admin/realisations?supprime=1");
+  });
+
+  it("shows « utilisée sur une page » when the deletion is refused", async () => {
+    apiRoute = () =>
+      json(422, {
+        violations: [
+          {
+            field: "id",
+            message: "Cette étude de cas est utilisée sur une page.",
+          },
+        ],
+      });
+
+    const result = await runLifecycle(
+      INITIAL_LIFECYCLE_STATE,
+      study({ intent: "delete" }),
+    );
+
+    expect(result.formError).toBe(
+      "Cette étude de cas est utilisée sur une page.",
+    );
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("404 says the case study no longer exists", async () => {
+    apiRoute = () => json(404, { error: "not_found" });
+
+    const result = await runLifecycle(
+      INITIAL_LIFECYCLE_STATE,
+      study({ intent: "submit" }),
+    );
+
+    expect(result.formError).toBe("Cette étude de cas n'existe plus.");
+  });
+
+  it("refuses an unknown resource", async () => {
+    const result = await runLifecycle(
+      INITIAL_LIFECYCLE_STATE,
+      form({ resource: "pages", id: ID, version: "7", intent: "submit" }),
+    );
+
+    expect(result.formError).toBe("Erreur serveur, réessayez.");
+    expect(apiCalls()).toHaveLength(0);
+  });
+});
+
 describe("uploadCover", () => {
   const png = new File([new Uint8Array([137, 80, 78, 71])], "c.png", {
     type: "image/png",

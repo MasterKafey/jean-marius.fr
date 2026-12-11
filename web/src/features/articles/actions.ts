@@ -21,8 +21,6 @@ import {
   GENERIC_ERROR,
   INVALID_DATE,
   NOT_FOUND_MESSAGE,
-  REVISION_APPROVED_MESSAGE,
-  REVISION_REJECTED_MESSAGE,
   REVISION_SAVED_MESSAGE,
   SAVED_MESSAGE,
   UNCHANGED_MESSAGE,
@@ -90,6 +88,7 @@ async function failure<F extends string>(
   fields: readonly F[],
   path: string | null,
   context: string,
+  notFoundMessage: string = NOT_FOUND_MESSAGE,
 ): Promise<ActionState<F>> {
   const { status } = result.response;
   if (status === 401) {
@@ -100,7 +99,7 @@ async function failure<F extends string>(
     return state({ formError: FORBIDDEN_MESSAGE });
   }
   if (status === 404) {
-    return state({ formError: NOT_FOUND_MESSAGE });
+    return state({ formError: notFoundMessage });
   }
   if (status === 409) {
     return state({ formError: CONFLICT_MESSAGE, conflict: true });
@@ -239,23 +238,157 @@ type Intent =
   | "approve"
   | "reject";
 
-const SUCCESS: Record<Exclude<Intent, "delete" | "publish">, string> = {
-  submit: "Article envoyé en relecture.",
-  back_to_draft: "Article renvoyé en brouillon.",
-  unpublish: "Article dépublié.",
-  approve: REVISION_APPROVED_MESSAGE,
-  reject: REVISION_REJECTED_MESSAGE,
+type Resource = "articles" | "case-studies";
+
+/** Textes et page d'administration de chaque contenu publiable. */
+const RESOURCES: Record<
+  Resource,
+  {
+    listPath: string;
+    notFound: string;
+    success: Record<
+      Exclude<Intent, "delete" | "publish" | "approve" | "reject">,
+      string
+    >;
+    published: string;
+    scheduled: string;
+  }
+> = {
+  articles: {
+    listPath: LIST_PATH,
+    notFound: NOT_FOUND_MESSAGE,
+    success: {
+      submit: "Article envoyé en relecture.",
+      back_to_draft: "Article renvoyé en brouillon.",
+      unpublish: "Article dépublié.",
+    },
+    published: "Article publié.",
+    scheduled: "Article programmé.",
+  },
+  "case-studies": {
+    listPath: "/admin/realisations",
+    notFound: "Cette étude de cas n'existe plus.",
+    success: {
+      submit: "Étude de cas envoyée en relecture.",
+      back_to_draft: "Étude de cas renvoyée en brouillon.",
+      unpublish: "Étude de cas dépubliée.",
+    },
+    published: "Étude de cas publiée.",
+    scheduled: "Étude de cas programmée.",
+  },
 };
 
-/** Drapeau d'URL lu par la page de l'article (`?revision=…`). */
+/** Drapeau d'URL lu par la page du contenu (`?revision=…`). */
 const REVISION_FLAGS = { approve: "validee", reject: "rejetee" } as const;
 
+const INTENTS: readonly Intent[] = [
+  "submit",
+  "back_to_draft",
+  "publish",
+  "unpublish",
+  "delete",
+  "approve",
+  "reject",
+];
+
 function isIntent(value: string): value is Intent {
-  return (
-    value === "publish" ||
-    value === "delete" ||
-    Object.prototype.hasOwnProperty.call(SUCCESS, value)
-  );
+  return (INTENTS as readonly string[]).includes(value);
+}
+
+/** Sans champ `resource` : un article (formulaires du plan 2). */
+function resourceOf(data: FormData): Resource | null {
+  const value = data.get("resource") ?? "articles";
+  return value === "articles" || value === "case-studies" ? value : null;
+}
+
+type LifecycleBody = { version: number; publishedAt?: string | null };
+type LifecycleResult = ApiResult & { data?: unknown };
+
+/** Requete d'une action sur un article : routes typees de `/api/admin/articles`. */
+function articleRequest(
+  api: ReturnType<typeof adminApi>,
+  intent: Intent,
+  id: string,
+  { version, publishedAt = null }: LifecycleBody,
+): Promise<LifecycleResult> {
+  const params = { path: { id } };
+  const body = { version };
+  switch (intent) {
+    case "submit":
+      return api.POST("/api/admin/articles/{id}/submit-for-review", {
+        params,
+        body,
+      });
+    case "back_to_draft":
+      return api.POST("/api/admin/articles/{id}/back-to-draft", {
+        params,
+        body,
+      });
+    case "publish":
+      return api.POST("/api/admin/articles/{id}/publish", {
+        params,
+        body: { ...body, publishedAt },
+      });
+    case "unpublish":
+      return api.POST("/api/admin/articles/{id}/unpublish", { params, body });
+    case "approve":
+      return api.POST("/api/admin/articles/{id}/revision/approve", {
+        params,
+        body,
+      });
+    case "reject":
+      return api.POST("/api/admin/articles/{id}/revision/reject", {
+        params,
+        body,
+      });
+    case "delete":
+      return api.DELETE("/api/admin/articles/{id}", { params, body });
+  }
+}
+
+/** Requete d'une action sur une etude de cas : routes miroirs, `/api/admin/case-studies`. */
+function caseStudyRequest(
+  api: ReturnType<typeof adminApi>,
+  intent: Intent,
+  id: string,
+  { version, publishedAt = null }: LifecycleBody,
+): Promise<LifecycleResult> {
+  const params = { path: { id } };
+  const body = { version };
+  switch (intent) {
+    case "submit":
+      return api.POST("/api/admin/case-studies/{id}/submit-for-review", {
+        params,
+        body,
+      });
+    case "back_to_draft":
+      return api.POST("/api/admin/case-studies/{id}/back-to-draft", {
+        params,
+        body,
+      });
+    case "publish":
+      return api.POST("/api/admin/case-studies/{id}/publish", {
+        params,
+        body: { ...body, publishedAt },
+      });
+    case "unpublish":
+      return api.POST("/api/admin/case-studies/{id}/unpublish", {
+        params,
+        body,
+      });
+    case "approve":
+      return api.POST("/api/admin/case-studies/{id}/revision/approve", {
+        params,
+        body,
+      });
+    case "reject":
+      return api.POST("/api/admin/case-studies/{id}/revision/reject", {
+        params,
+        body,
+      });
+    case "delete":
+      return api.DELETE("/api/admin/case-studies/{id}", { params, body });
+  }
 }
 
 const LIFECYCLE_FIELDS = ["publishedAt"] as const;
@@ -272,13 +405,21 @@ export async function runLifecycle(
 ): Promise<LifecycleState> {
   const id = text(data, "id");
   const intent = text(data, "intent");
-  const path = articlePath(id);
+  const resource = resourceOf(data);
+  const config = RESOURCES[resource ?? "articles"];
+  const { listPath } = config;
+  const path = UUID.test(id) ? `${listPath}/${id}` : listPath;
   // Valider ou rejeter se fait depuis la page de revision : on y revient apres le login.
   const isDecision = intent === "approve" || intent === "reject";
   const session = await sessionForAction(
-    isDecision && path !== LIST_PATH ? `${path}/revision` : path,
+    isDecision && path !== listPath ? `${path}/revision` : path,
   );
-  if (session === null || !UUID.test(id) || !isIntent(intent)) {
+  if (
+    session === null ||
+    resource === null ||
+    !UUID.test(id) ||
+    !isIntent(intent)
+  ) {
     return state({ formError: GENERIC_ERROR });
   }
 
@@ -292,74 +433,42 @@ export async function runLifecycle(
   }
 
   const api = adminApi(session.token);
-  const params = { path: { id } };
-  const body = { version: version(data) };
+  const request = resource === "articles" ? articleRequest : caseStudyRequest;
   const result = await call(
-    async (): Promise<ApiResult & { data?: unknown }> => {
-      switch (intent) {
-        case "submit":
-          return api.POST("/api/admin/articles/{id}/submit-for-review", {
-            params,
-            body,
-          });
-        case "back_to_draft":
-          return api.POST("/api/admin/articles/{id}/back-to-draft", {
-            params,
-            body,
-          });
-        case "publish":
-          return api.POST("/api/admin/articles/{id}/publish", {
-            params,
-            body: { ...body, publishedAt },
-          });
-        case "unpublish":
-          return api.POST("/api/admin/articles/{id}/unpublish", {
-            params,
-            body,
-          });
-        case "approve":
-          return api.POST("/api/admin/articles/{id}/revision/approve", {
-            params,
-            body,
-          });
-        case "reject":
-          return api.POST("/api/admin/articles/{id}/revision/reject", {
-            params,
-            body,
-          });
-        case "delete":
-          return api.DELETE("/api/admin/articles/{id}", { params, body });
-      }
-    },
+    () => request(api, intent, id, { version: version(data), publishedAt }),
     "runLifecycle",
   );
   if (result === null) {
     return state({ formError: GENERIC_ERROR });
   }
   if (!result.response.ok) {
-    return failure(result, LIFECYCLE_FIELDS, path, "runLifecycle");
+    return failure(
+      result,
+      LIFECYCLE_FIELDS,
+      path,
+      "runLifecycle",
+      config.notFound,
+    );
   }
 
   if (intent === "delete") {
-    revalidatePath(LIST_PATH);
-    redirect(`${LIST_PATH}?supprime=1`);
+    revalidatePath(listPath);
+    redirect(`${listPath}?supprime=1`);
   }
   revalidatePath(path);
   if (intent === "approve" || intent === "reject") {
-    // Retour a l'article ; le message passe par un drapeau d'URL que la page
+    // Retour au contenu ; le message passe par un drapeau d'URL que la page
     // efface une fois affiche (`ClearFlash`) : pas de nouvel affichage au
     // rechargement.
-    revalidatePath(LIST_PATH);
+    revalidatePath(listPath);
     redirect(`${path}?revision=${REVISION_FLAGS[intent]}`);
   }
   if (intent === "publish") {
     const scheduled = (result.data as { scheduled?: boolean } | undefined)
       ?.scheduled;
-    return state({
-      message: scheduled ? "Article programmé." : "Article publié.",
-    });
+    return state({ message: scheduled ? config.scheduled : config.published });
   }
-  return state({ message: SUCCESS[intent] });
+  return state({ message: config.success[intent] });
 }
 
 /**

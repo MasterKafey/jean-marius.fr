@@ -37,8 +37,8 @@ vi.mock("@/features/articles/ArticleForm", () => ({
     </form>
   ),
 }));
-vi.mock("@/features/articles/ArticleActions", () => ({
-  ArticleActions: (props: {
+vi.mock("@/features/articles/PublicationActions", () => ({
+  PublicationActions: (props: {
     agentCanPublish: boolean;
     publishedAt: string;
   }) => (
