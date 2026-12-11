@@ -213,6 +213,49 @@ describe("saveCaseStudy", () => {
     expect(result.formError).toBe("Corrigez les champs signalés.");
   });
 
+  it.each([
+    [
+      "figures",
+      "figures[1].asOf",
+      "figures[2].asOf",
+      "La date ne peut pas être dans le futur.",
+    ],
+    ["links", "links[0].href", "links[1].href", "Lien invalide."],
+  ])(
+    "puts a %s violation under the fieldset it came from when a blank item before it was dropped",
+    async (_list, apiPath, formPath, message) => {
+      apiRoute = () => json(422, { violations: [{ field: apiPath, message }] });
+
+      const result = await saveCaseStudy(
+        INITIAL_CASE_STUDY_STATE,
+        form({
+          ...filled,
+          // Chiffre 2 vide (retire), chiffre 3 envoye a l'index 1.
+          "figures.2.value": "3",
+          "figures.2.unit": "",
+          "figures.2.label": "Troisième",
+          "figures.2.asOf": "2099-01-01",
+          "figures.2.sourceUrl": "",
+          // Lien 1 vide (retire), lien 2 envoye a l'index 0.
+          "links.0.label": "",
+          "links.0.href": "",
+          "links.1.label": "Le site",
+          "links.1.href": "ftp://archilan.fr",
+        }),
+      );
+
+      const sent = (await sentJson()) as {
+        changes: { figures: { label: string }[]; links: unknown[] };
+      };
+      expect(sent.changes.figures.map((f) => f.label)).toEqual([
+        "Couverture",
+        "Troisième",
+      ]);
+      expect(sent.changes.links).toHaveLength(1);
+      expect(result.errors).toEqual({ [formPath]: message });
+    },
+  );
+
   it("puts a violation outside the form in the alert", async () => {
     apiRoute = () =>
       json(422, {
