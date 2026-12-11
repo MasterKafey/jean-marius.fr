@@ -316,9 +316,13 @@ jobs:
       - name: Lighthouse CI (3 passes, seuils de lighthouserc.json)
         working-directory: web
         run: pnpm lhci --collect.settings.chromeFlags="--no-sandbox --headless=new"
+      # L'état des conteneurs d'abord : un arrêt brutal (139 : SIGSEGV, 137 : OOM) ne laisse
+      # souvent aucune ligne dans les journaux.
       - name: Journaux de la stack
         if: ${{ failure() }}
-        run: docker compose -f compose.yaml -f compose.e2e.yaml logs --no-color --tail 200
+        run: |
+          docker compose -f compose.yaml -f compose.e2e.yaml ps -a
+          docker compose -f compose.yaml -f compose.e2e.yaml logs --no-color --tail 200
       - name: Publier rapport Playwright et traces
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
