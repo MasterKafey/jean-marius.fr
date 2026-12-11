@@ -89,11 +89,20 @@ export const DEMO = {
 } as const;
 
 /**
- * Instant deja passe pour l'horloge figee de l'API (2026-12-10 12:00 UTC) :
- * les articles publies ainsi n'ecartent pas, en tete de /articles, ceux
- * publies « maintenant » par les tests qui les y cherchent.
+ * Instant passe quel que soit le jour du passage (l'API e2e suit l'horloge
+ * reelle) : les articles publies ainsi n'ecartent pas, en tete de /articles,
+ * ceux publies « maintenant » par les tests qui les y cherchent.
  */
 export const PAST = "2026-12-01T10:00:00+01:00";
+
+/**
+ * Valeur de champ datetime-local a un an d'ici : futur pour l'API (horloge
+ * reelle) quel que soit le jour du passage et le fuseau du navigateur.
+ */
+export function inOneYear(): string {
+  const date = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+  return date.toISOString().slice(0, 16);
+}
 
 function pngChunk(type: string, data: Buffer): Buffer {
   const length = Buffer.alloc(4);
