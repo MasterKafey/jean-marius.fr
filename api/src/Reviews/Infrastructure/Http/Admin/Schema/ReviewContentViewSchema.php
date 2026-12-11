@@ -18,11 +18,11 @@ final class ReviewContentViewSchema
     #[OA\Property(type: ['string', 'null'], example: 'CTO', maxLength: 120)]
     public ?string $authorRole = null;
 
-    #[OA\Property(description: 'Plateforme où l\'avis a été laissé.', enum: ['codeur', 'linkedin', 'malt', 'google', 'autre'])]
+    #[OA\Property(description: 'Plateforme vérifiable où l\'avis a été laissé.', enum: ['malt', 'codeur', 'linkedin'])]
     public string $source;
 
-    #[OA\Property(description: 'Adresse https:// de l\'avis.', type: ['string', 'null'], format: 'uri', maxLength: 500)]
-    public ?string $sourceUrl = null;
+    #[OA\Property(description: 'Lien https:// vers l\'avis d\'origine, sur la plateforme.', format: 'uri', example: 'https://www.malt.fr/profile/exemple', maxLength: 500)]
+    public string $sourceUrl;
 
     #[OA\Property(description: 'Note de 1 à 5.', type: ['integer', 'null'], maximum: 5, minimum: 1)]
     public ?int $rating = null;

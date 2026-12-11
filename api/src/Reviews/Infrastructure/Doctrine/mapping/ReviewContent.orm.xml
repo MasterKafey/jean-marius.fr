@@ -7,7 +7,7 @@
         <field name="author" type="string" length="80"/>
         <field name="authorRole" column="author_role" type="string" length="120" nullable="true"/>
         <field name="source" type="string" length="16" enum-type="App\Reviews\Domain\ReviewSource"/>
-        <field name="sourceUrl" column="source_url" type="string" length="500" nullable="true"/>
+        <field name="sourceUrl" column="source_url" type="string" length="500"/>
         <field name="rating" type="smallint" nullable="true"/>
         <!-- Jour à Paris : relu à minuit Europe/Paris. -->
         <field name="receivedOn" column="received_on" type="paris_date_immutable" nullable="true"/>

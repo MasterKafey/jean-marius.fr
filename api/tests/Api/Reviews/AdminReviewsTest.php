@@ -19,7 +19,7 @@ final class AdminReviewsTest extends WebTestCase
      */
     private function newReview(array $overrides = [], ActorRole $role = ActorRole::Agent): array
     {
-        return $this->ok($role, 'POST', '/reviews', $overrides + ['text' => 'Très bon travail.', 'author' => 'Claire', 'source' => 'malt'], 201);
+        return $this->ok($role, 'POST', '/reviews', $overrides + ['text' => 'Très bon travail.', 'author' => 'Claire', 'source' => 'malt', 'sourceUrl' => 'https://www.malt.fr/profile/claire'], 201);
     }
 
     /**
@@ -62,27 +62,65 @@ final class AdminReviewsTest extends WebTestCase
         self::assertSame([['action' => 'review.created', 'role' => 'agent']], $this->newAuditEntries());
     }
 
-    public function testAgentSelectsReviewImmediatelyAndItIsAudited(): void
+    public function testOwnerSelectsReviewImmediatelyAndItIsAudited(): void
     {
         $review = $this->newReview();
         $this->newAuditEntries();
 
-        $selected = $this->ok(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+        $selected = $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
 
         self::assertTrue($selected['selected']);
         self::assertSame(2, $selected['version']);
-        self::assertSame([['action' => 'review.selected', 'role' => 'agent']], $this->newAuditEntries());
-        $listed = array_values(array_filter($this->ok(ActorRole::Owner, 'GET', '/reviews'), static fn(mixed $r): bool => \is_array($r) && $r['id'] === $review['id']));
+        self::assertSame([['action' => 'review.selected', 'role' => 'owner']], $this->newAuditEntries());
+        $listed = array_values(array_filter($this->ok(ActorRole::Agent, 'GET', '/reviews'), static fn(mixed $r): bool => \is_array($r) && $r['id'] === $review['id']));
         self::assertTrue($this->at($listed, 0, 'selected'));
 
         // Déjà affiché : sans effet, sans ligne d'audit.
-        $again = $this->ok(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+        $again = $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
         self::assertSame(2, $again['version']);
         self::assertSame([], $this->newAuditEntries());
 
+        // Retirer ne publie rien : l'agent le peut.
         $unselected = $this->ok(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/unselect', $this->id($review)));
         self::assertFalse($unselected['selected']);
         self::assertSame([['action' => 'review.unselected', 'role' => 'agent']], $this->newAuditEntries());
+    }
+
+    public function testAgentCannotSelect(): void
+    {
+        $review = $this->newReview();
+        $this->newAuditEntries();
+
+        $refused = $this->call(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame(['error' => 'forbidden'], $refused);
+        self::assertSame([], $this->newAuditEntries());
+        $listed = array_values(array_filter($this->ok(ActorRole::Owner, 'GET', '/reviews'), static fn(mixed $r): bool => \is_array($r) && $r['id'] === $review['id']));
+        self::assertFalse($this->at($listed, 0, 'selected'));
+        self::assertSame(1, $this->at($listed, 0, 'version'));
+    }
+
+    public function testSourceUrlIsRequiredAndMustLeadToTheSource(): void
+    {
+        $this->call(ActorRole::Agent, 'POST', '/reviews', ['text' => 'Super.', 'author' => 'Claire', 'source' => 'malt']);
+        $this->assertViolations([['field' => 'sourceUrl', 'message' => 'Ce champ est obligatoire.']]);
+
+        $this->call(ActorRole::Agent, 'POST', '/reviews', ['text' => 'Super.', 'author' => 'Claire', 'source' => 'malt', 'sourceUrl' => 'https://evilmalt.fr/x']);
+        $this->assertViolations([['field' => 'sourceUrl', 'message' => "Le lien doit mener à l'avis sur Malt."]]);
+
+        $this->call(ActorRole::Agent, 'POST', '/reviews', ['text' => 'Super.', 'author' => 'Claire', 'source' => 'google', 'sourceUrl' => 'https://g.co/x']);
+        $this->assertViolations([['field' => 'source', 'message' => 'Valeur invalide.']]);
+
+        $review = $this->newReview();
+        $this->call(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => 1, 'changes' => ['source' => 'codeur']]);
+        $this->assertViolations([['field' => 'sourceUrl', 'message' => "Le lien doit mener à l'avis sur Codeur."]]);
+
+        $this->call(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => 1, 'changes' => ['sourceUrl' => null]]);
+        $this->assertViolations([['field' => 'sourceUrl', 'message' => 'Ce champ est obligatoire.']]);
+
+        $moved = $this->ok(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => 1, 'changes' => ['source' => 'linkedin', 'sourceUrl' => 'https://fr.linkedin.com/in/claire']]);
+        self::assertSame('linkedin', $this->at($moved, 'content', 'source'));
     }
 
     public function testAgentCannotEditTextOfSelectedReview(): void
@@ -107,7 +145,7 @@ final class AdminReviewsTest extends WebTestCase
         $review = $this->selectedReview();
         $this->newAuditEntries();
 
-        $edited = $this->ok(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => $review['version'], 'changes' => ['text' => 'Très bon travail.', 'source' => 'codeur', 'rating' => 4]]);
+        $edited = $this->ok(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => $review['version'], 'changes' => ['text' => 'Très bon travail.', 'source' => 'codeur', 'sourceUrl' => 'https://www.codeur.com/-claire', 'rating' => 4]]);
         self::assertSame('codeur', $this->at($edited, 'content', 'source'));
         self::assertSame(4, $this->at($edited, 'content', 'rating'));
         self::assertTrue($edited['selected']);
@@ -159,7 +197,7 @@ final class AdminReviewsTest extends WebTestCase
         $recent = $this->newReview(['author' => 'Récent', 'receivedOn' => '2026-11-30']);
         $middle = $this->newReview(['author' => 'Moyen', 'receivedOn' => '2026-06-15']);
         foreach ([$old, $undated, $recent] as $review) {
-            $this->ok(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+            $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
         }
 
         $list = $this->ok(ActorRole::Agent, 'GET', '/reviews');
@@ -182,7 +220,7 @@ final class AdminReviewsTest extends WebTestCase
 
     public function testRatingSixGets422(): void
     {
-        $this->call(ActorRole::Agent, 'POST', '/reviews', ['text' => 'Super.', 'author' => 'Claire', 'source' => 'malt', 'rating' => 6]);
+        $this->call(ActorRole::Agent, 'POST', '/reviews', ['text' => 'Super.', 'author' => 'Claire', 'source' => 'malt', 'sourceUrl' => 'https://malt.fr/x', 'rating' => 6]);
         $this->assertViolations([['field' => 'rating', 'message' => 'Valeur invalide.']]);
 
         $review = $this->newReview();
@@ -208,7 +246,7 @@ final class AdminReviewsTest extends WebTestCase
             ['field' => 'receivedOn', 'message' => 'La date ne peut pas être dans le futur.'],
         ]);
 
-        $this->call(ActorRole::Agent, 'POST', '/reviews', ['text' => 'a', 'author' => 'b', 'source' => 'malt', 'receivedOn' => '2026-02-30']);
+        $this->call(ActorRole::Agent, 'POST', '/reviews', ['text' => 'a', 'author' => 'b', 'source' => 'malt', 'sourceUrl' => 'https://malt.fr/x', 'receivedOn' => '2026-02-30']);
         $this->assertViolations([['field' => 'receivedOn', 'message' => 'Date invalide.']]);
     }
 

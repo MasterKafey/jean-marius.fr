@@ -10,14 +10,15 @@ namespace App\Pages\Application;
 final readonly class PublicReview
 {
     /**
-     * @param string $source plateforme : codeur, linkedin, malt, google ou autre
+     * @param string $source    plateforme : malt, codeur ou linkedin
+     * @param string $sourceUrl lien vers l'avis d'origine, sur cette plateforme
      */
     public function __construct(
         public string $text,
         public string $author,
         public ?string $authorRole,
         public string $source,
-        public ?string $sourceUrl,
+        public string $sourceUrl,
         public ?int $rating,
     ) {}
 }

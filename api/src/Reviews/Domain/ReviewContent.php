@@ -11,7 +11,8 @@ use App\Shared\Domain\Validation\Violations;
 /**
  * Contenu d'un avis client. Toujours valide : fromArray() et withChanges()
  * refusent une saisie invalide en réunissant toutes ses violations. Les
- * textes sont rognés ; un texte facultatif vide vaut null.
+ * textes sont rognés ; un texte facultatif vide vaut null. Le lien vers
+ * l'avis d'origine est obligatoire et doit mener à la plateforme choisie.
  */
 final readonly class ReviewContent
 {
@@ -25,6 +26,7 @@ final readonly class ReviewContent
     public const string INVALID_VALUE = 'Valeur invalide.';
     public const string INVALID_DATE = 'Date invalide.';
     public const string FUTURE_DATE = 'La date ne peut pas être dans le futur.';
+    public const string FOREIGN_SOURCE_URL = "Le lien doit mener à l'avis sur %s.";
 
     private const string TIMEZONE = 'Europe/Paris';
 
@@ -38,7 +40,7 @@ final readonly class ReviewContent
         public string $author,
         public ?string $authorRole,
         public ReviewSource $source,
-        public ?string $sourceUrl,
+        public string $sourceUrl,
         public ?int $rating,
         public ?\DateTimeImmutable $receivedOn,
     ) {}
@@ -63,8 +65,8 @@ final readonly class ReviewContent
         $authorRole = Fields::optionalText($data, 'authorRole');
         $violations->maxLength('authorRole', $authorRole, self::AUTHOR_ROLE_MAX);
         $source = self::source(Fields::text($data, 'source'), $violations);
-        $sourceUrl = Fields::optionalText($data, 'sourceUrl');
-        self::checkSourceUrl($sourceUrl, $violations);
+        $sourceUrl = Fields::text($data, 'sourceUrl');
+        self::checkSourceUrl($sourceUrl, $source, $violations);
         $rating = $data['rating'] ?? null;
         $rating = \is_int($rating) ? $rating : null;
         if (null !== $rating && ($rating < self::RATING_MIN || $rating > self::RATING_MAX)) {
@@ -96,7 +98,7 @@ final readonly class ReviewContent
     }
 
     /**
-     * @return array{text: string, author: string, authorRole: ?string, source: string, sourceUrl: ?string, rating: ?int, receivedOn: ?string}
+     * @return array{text: string, author: string, authorRole: ?string, source: string, sourceUrl: string, rating: ?int, receivedOn: ?string}
      */
     public function toArray(): array
     {
@@ -120,7 +122,8 @@ final readonly class ReviewContent
     {
         $mine = $this->toArray();
         $theirs = $other->toArray();
-        $fields = array_values(array_filter(self::FIELDS, static fn(string $field): bool => $mine[$field] !== $theirs[$field]));
+        // sort() renumérote les clés : le résultat est une liste.
+        $fields = array_filter(self::FIELDS, static fn(string $field): bool => $mine[$field] !== $theirs[$field]);
         sort($fields);
 
         return $fields;
@@ -141,11 +144,22 @@ final readonly class ReviewContent
         return $source;
     }
 
-    private static function checkSourceUrl(?string $url, Violations $violations): void
+    /**
+     * Obligatoire, https:// avec un hôte, et sur un domaine de la plateforme
+     * (vérifié seulement quand l'adresse et la plateforme sont valides).
+     */
+    private static function checkSourceUrl(string $url, ?ReviewSource $source, Violations $violations): void
     {
+        if ('' === $url) {
+            $violations->add('sourceUrl', Violations::REQUIRED);
+
+            return;
+        }
         $violations->maxLength('sourceUrl', $url, self::SOURCE_URL_MAX);
-        if (null !== $url && !HttpsUrl::isValid($url)) {
+        if (!HttpsUrl::isValid($url)) {
             $violations->add('sourceUrl', HttpsUrl::INVALID);
+        } elseif ($source instanceof ReviewSource && !$source->isHostOf($url)) {
+            $violations->add('sourceUrl', \sprintf(self::FOREIGN_SOURCE_URL, $source->label()));
         }
     }
 

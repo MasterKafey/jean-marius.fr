@@ -11,11 +11,13 @@ use App\Shared\Domain\RecordsEvents;
 use App\Shared\Domain\Revision\StaleVersion;
 
 /**
- * Agrégat avis client. La sélection (avis affiché sur le site) est
- * immédiate pour les deux rôles, sans révision. Une fois l'avis affiché,
- * seul Jean peut changer ses mots (texte, auteur, rôle de l'auteur) : les
- * autres champs restent ouverts à l'agent. La version est portée par
- * l'agrégat mais incrémentée par la persistance (verrou optimiste).
+ * Agrégat avis client. L'agent prépare les avis ; Jean seul les affiche sur
+ * le site (immédiat, sans révision), les deux rôles peuvent les en retirer.
+ * Une fois l'avis affiché, seul Jean peut changer ses mots (texte, auteur,
+ * rôle de l'auteur) : les autres champs restent ouverts à l'agent. Retirer,
+ * réécrire puis remettre en ligne passe donc toujours par Jean. La version
+ * est portée par l'agrégat mais incrémentée par la persistance (verrou
+ * optimiste).
  */
 final class Review
 {
@@ -73,10 +75,15 @@ final class Review
     }
 
     /**
-     * Affiche l'avis sur le site ; sans effet s'il l'est déjà.
+     * Affiche l'avis sur le site ; sans effet s'il l'est déjà. Réservé à
+     * Jean : l'agent prépare les avis, Jean seul les publie. Le droit est
+     * vérifié avant l'état.
+     *
+     * @throws Forbidden
      */
     public function select(Actor $actor, \DateTimeImmutable $at): void
     {
+        $this->assertOwner($actor);
         if ($this->selected) {
             return;
         }
@@ -86,7 +93,8 @@ final class Review
     }
 
     /**
-     * Retire l'avis du site ; sans effet s'il n'y est pas.
+     * Retire l'avis du site ; sans effet s'il n'y est pas. Ouvert aux deux
+     * rôles : retirer ne publie rien.
      */
     public function unselect(Actor $actor, \DateTimeImmutable $at): void
     {
@@ -105,9 +113,7 @@ final class Review
      */
     public function markDeleted(Actor $actor, \DateTimeImmutable $at): void
     {
-        if (ActorRole::Owner !== $actor->role) {
-            throw Forbidden::ownerOnly();
-        }
+        $this->assertOwner($actor);
 
         $this->record(ReviewEvent::deleted($this, $actor, $at));
     }
@@ -140,6 +146,16 @@ final class Review
     public function updatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /**
+     * @throws Forbidden
+     */
+    private function assertOwner(Actor $actor): void
+    {
+        if (ActorRole::Owner !== $actor->role) {
+            throw Forbidden::ownerOnly();
+        }
     }
 
     private function changed(ReviewEvent $event): void

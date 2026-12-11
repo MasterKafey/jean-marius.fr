@@ -346,7 +346,7 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/reviews', 'post', 201);
         $id = $review['id'];
         self::assertIsString($id);
-        $this->blog($agent, 'POST', '/api/admin/reviews', ['text' => 'Minimal.', 'author' => 'Paul', 'source' => 'autre']);
+        $this->blog($agent, 'POST', '/api/admin/reviews', ['text' => 'Minimal.', 'author' => 'Paul', 'source' => 'linkedin', 'sourceUrl' => 'https://www.linkedin.com/in/paul']);
         $this->assertMatchesContract('/api/admin/reviews', 'post', 201);
         $this->blog($agent, 'POST', '/api/admin/reviews', ['text' => '', 'author' => 'Paul', 'source' => 'malt', 'rating' => 6]);
         $this->assertMatchesContract('/api/admin/reviews', 'post', 422);
@@ -372,6 +372,8 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/reviews/{id}', 'put', 400);
 
         $this->blog($agent, 'POST', \sprintf('/api/admin/reviews/%s/select', $id));
+        $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post', 403);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $id));
         $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post');
         $this->blog($agent, 'POST', '/api/admin/reviews/0190aaaa-0000-7000-8000-000000000000/select');
         $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post', 404);
