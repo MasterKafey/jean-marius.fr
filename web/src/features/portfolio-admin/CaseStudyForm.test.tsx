@@ -12,7 +12,9 @@ import { CaseStudyForm, type CaseStudyFormProps } from "./CaseStudyForm";
 import { saveCaseStudy } from "./actions";
 import {
   caseStudyContent,
+  caseStudyFormData,
   EMPTY_CASE_STUDY_VALUES,
+  formFieldPath,
   toFormValues,
 } from "./fields";
 import { CASE_STUDY_ID, FULL_CONTENT, payloadOf } from "./fixtures";
@@ -192,6 +194,78 @@ describe("FiguresField", () => {
     expect(value).toHaveAttribute("aria-invalid", "true");
     expect(value.getAttribute("aria-describedby")).toContain(message.id);
     expect(document.activeElement).toBe(value);
+  });
+});
+
+describe("violations after a blank item is dropped", () => {
+  /**
+   * Comme l'API : la violation porte l'indice de la liste envoyee (sans les
+   * groupes vides), et l'action la ramene au groupe du formulaire.
+   */
+  function refuseFirstSent(path: string, message: string) {
+    vi.mocked(saveCaseStudy).mockImplementation(async (_prev, data) => {
+      const { kept } = caseStudyFormData(data);
+      return {
+        ...INITIAL_CASE_STUDY_STATE,
+        errors: { [formFieldPath(path, kept)]: message },
+        formError: "Corrigez les champs signalés.",
+      };
+    });
+  }
+
+  function clear(group: HTMLElement, labels: readonly string[]) {
+    for (const label of labels) {
+      fireEvent.change(within(group).getByLabelText(label), {
+        target: { value: "" },
+      });
+    }
+  }
+
+  it("shows a figure error in the fieldset it came from", async () => {
+    refuseFirstSent(
+      "figures[0].asOf",
+      "La date ne peut pas être dans le futur.",
+    );
+    renderForm();
+    // Jean vide le chiffre 1 pour le supprimer : seul le chiffre 2 part.
+    clear(figureGroups()[0]!, [
+      "Valeur",
+      "Unité",
+      "Libellé",
+      "Date du chiffre",
+      "Source (https)",
+    ]);
+
+    save();
+
+    const message = await screen.findByText(
+      "La date ne peut pas être dans le futur.",
+    );
+    const [first, second] = figureGroups();
+    expect(within(second!).getByLabelText("Date du chiffre")).toHaveAttribute(
+      "aria-describedby",
+      message.id,
+    );
+    expect(
+      within(first!).getByLabelText("Date du chiffre"),
+    ).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("shows a link error in the fieldset it came from", async () => {
+    refuseFirstSent("links[0].href", "Lien invalide.");
+    renderForm();
+    const links = within(screen.getByRole("group", { name: "Liens" }));
+    const [firstLink] = links
+      .getAllByRole("group")
+      .filter((g) => g.querySelector("legend")?.textContent === "Lien 1");
+    clear(firstLink!, ["Libellé du lien", "Lien"]);
+
+    save();
+
+    const message = await screen.findByText("Lien invalide.");
+    const hrefs = links.getAllByLabelText("Lien");
+    expect(hrefs[1]).toHaveAttribute("aria-describedby", message.id);
+    expect(hrefs[0]).not.toHaveAttribute("aria-invalid");
   });
 });
 

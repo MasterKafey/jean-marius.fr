@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   caseStudyContent,
+  caseStudyFormData,
+  formFieldPath,
   caseStudyValues,
   diffCaseStudy,
   formatFigureValue,
@@ -167,6 +169,45 @@ describe("caseStudyContent", () => {
     });
 
     expect(caseStudyContent(data)).toEqual(payloadOf(fullContent));
+  });
+});
+
+describe("violation indexes", () => {
+  const withBlankMiddle = form({
+    ...base,
+    "figures.0.value": "1",
+    "figures.0.label": "Premier",
+    "figures.0.asOf": "2026-01-01",
+    "figures.1.value": "",
+    "figures.1.label": "",
+    "figures.1.asOf": "",
+    "figures.2.value": "3",
+    "figures.2.label": "Troisième",
+    "figures.2.asOf": "2099-01-01",
+    "links.0.label": "",
+    "links.0.href": "",
+    "links.1.label": "Le site",
+    "links.1.href": "ftp://x",
+  });
+
+  it("keeps the form index of each item sent", () => {
+    const { content, kept } = caseStudyFormData(withBlankMiddle);
+    expect(content.figures.map((figure) => figure.label)).toEqual([
+      "Premier",
+      "Troisième",
+    ]);
+    expect(kept).toEqual({ figures: [0, 2], links: [1] });
+  });
+
+  it("maps an API index back to the fieldset it came from", () => {
+    const { kept } = caseStudyFormData(withBlankMiddle);
+    expect(formFieldPath("figures[1].asOf", kept)).toBe("figures[2].asOf");
+    expect(formFieldPath("figures[0].value", kept)).toBe("figures[0].value");
+    expect(formFieldPath("links[0].href", kept)).toBe("links[1].href");
+    expect(formFieldPath("stack[3]", kept)).toBe("stack[3]");
+    expect(formFieldPath("title", kept)).toBe("title");
+    // Index hors de ce qui a ete envoye : laisse tel quel.
+    expect(formFieldPath("figures[5].label", kept)).toBe("figures[5].label");
   });
 });
 

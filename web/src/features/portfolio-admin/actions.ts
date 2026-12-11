@@ -15,7 +15,13 @@ import {
 import { adminApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { UUID } from "@/lib/uuid";
-import { CASE_STUDY_LABELS, caseStudyContent, caseStudyValues } from "./fields";
+import {
+  CASE_STUDY_LABELS,
+  caseStudyFormData,
+  caseStudyValues,
+  formFieldPath,
+  type KeptIndexes,
+} from "./fields";
 import { CASE_STUDY_SAVED_MESSAGE, type CaseStudyFormState } from "./messages";
 
 const LIST_PATH = "/admin/realisations";
@@ -65,13 +71,15 @@ function isFormField(field: string): boolean {
 
 /**
  * Traduit un echec : 401 renvoie au login, 403, 404 et 409 ont leur message
- * exact, 422 range chaque violation sous son champ (`figures[1].value` sous
- * la valeur du deuxieme chiffre), le reste dans l'alerte. Jamais de nouvel
- * essai.
+ * exact, 422 range chaque violation sous son champ, le reste dans l'alerte.
+ * Les indices de l'API portent sur les listes envoyees (groupes vides
+ * retires) : `kept` les ramene au groupe du formulaire dont l'element vient.
+ * Jamais de nouvel essai.
  */
 async function failure(
   result: ApiResult,
   path: string,
+  kept: KeptIndexes,
 ): Promise<CaseStudyFormState> {
   const { status } = result.response;
   if (status === 401) {
@@ -92,7 +100,7 @@ async function failure(
     const others: string[] = [];
     for (const { field, message } of violationsOf(result.error)) {
       if (isFormField(field)) {
-        errors[field] ??= message;
+        errors[formFieldPath(field, kept)] ??= message;
       } else if (!others.includes(message)) {
         others.push(message);
       }
@@ -153,7 +161,9 @@ export async function saveCaseStudy(
 
   // Une valeur de chiffre qui n'est pas un nombre part telle quelle : l'API
   // repond « Valeur invalide. » sous le champ.
-  const content = caseStudyContent(data) as Schemas["CaseStudyContentInput"];
+  const parsed = caseStudyFormData(data);
+  const content = parsed.content as Schemas["CaseStudyContentInput"];
+  const { kept } = parsed;
   const api = adminApi(session.token);
 
   if (isNew) {
@@ -169,7 +179,7 @@ export async function saveCaseStudy(
       return state({ formError: GENERIC_ERROR });
     }
     if (!result.response.ok || result.data === undefined) {
-      return failure(result, path);
+      return failure(result, path, kept);
     }
     revalidatePath(LIST_PATH);
     redirect(`${LIST_PATH}/${result.data.id}?cree=1`);
@@ -189,7 +199,7 @@ export async function saveCaseStudy(
     return state({ formError: GENERIC_ERROR });
   }
   if (!result.response.ok || result.data === undefined) {
-    return failure(result, path);
+    return failure(result, path, kept);
   }
   revalidatePath(path);
   revalidatePath(LIST_PATH);

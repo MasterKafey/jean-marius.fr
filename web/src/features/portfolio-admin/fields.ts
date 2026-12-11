@@ -217,9 +217,12 @@ function orNull(value: string): string | null {
 
 /**
  * Elements d'une liste saisie (`<liste>.<i>.<champ>`), dans l'ordre des
- * indices : un objet de chaines par element.
+ * indices : l'indice du formulaire et un objet de chaines par element.
  */
-function rows(data: FormData, list: string): Record<string, string>[] {
+function rows(
+  data: FormData,
+  list: string,
+): [number, Record<string, string>][] {
   const pattern = new RegExp(`^${list}\\.(\\d+)\\.(\\w+)$`);
   const byIndex = new Map<number, Record<string, string>>();
   for (const [key, value] of data.entries()) {
@@ -231,20 +234,43 @@ function rows(data: FormData, list: string): Record<string, string>[] {
       byIndex.set(index, row);
     }
   }
-  return [...byIndex.entries()].sort(([a], [b]) => a - b).map(([, row]) => row);
+  return [...byIndex.entries()].sort(([a], [b]) => a - b);
 }
 
 const blankRow = (row: Record<string, string>) =>
   Object.values(row).every((value) => value.trim() === "");
 
-/**
- * Formulaire → contenu complet, dans la forme que l'API accepte. Un chiffre
- * ou un lien dont tous les champs sont vides est retire (c'est le groupe vide
- * propose pour en ajouter un) ; un champ facultatif vide vaut `null`. L'API
- * verifie le reste (obligatoires, longueurs, dates, liens).
- */
-export function caseStudyContent(data: FormData): CaseStudyPayload {
+/** Elements non vides d'une liste, avec leur indice dans le formulaire. */
+function filledRows(data: FormData, list: string) {
+  // Case decochee : absente du formulaire, elle ne rend pas l'element « rempli ».
+  const filled = rows(data, list).filter(([, row]) => !blankRow(row));
   return {
+    rows: filled.map(([, row]) => row),
+    indexes: filled.map(([index]) => index),
+  };
+}
+
+/**
+ * Indice, dans le formulaire, de chaque chiffre et de chaque lien envoye :
+ * `figures[k]` pour l'API est le groupe `kept.figures[k]` du formulaire (un
+ * groupe vide retire avant lui decale les indices).
+ */
+export type KeptIndexes = { figures: number[]; links: number[] };
+
+/**
+ * Formulaire → contenu complet, dans la forme que l'API accepte, et indices
+ * des elements gardes. Un chiffre ou un lien dont tous les champs sont vides
+ * est retire (le groupe vide propose pour en ajouter un, ou un element vide
+ * pour le supprimer) ; un champ facultatif vide vaut `null`. L'API verifie le
+ * reste (obligatoires, longueurs, dates, liens).
+ */
+export function caseStudyFormData(data: FormData): {
+  content: CaseStudyPayload;
+  kept: KeptIndexes;
+} {
+  const figures = filledRows(data, "figures");
+  const links = filledRows(data, "links");
+  const content: CaseStudyPayload = {
     title: text(data, "title"),
     seoTitle: orNull(text(data, "seoTitle")),
     slug: text(data, "slug"),
@@ -255,23 +281,47 @@ export function caseStudyContent(data: FormData): CaseStudyPayload {
     summary: text(data, "summary"),
     body: text(data, "body"),
     stack: stackList(text(data, "stack")),
-    figures: rows(data, "figures")
-      // Case decochee : absente du formulaire, elle ne rend pas le chiffre « rempli ».
-      .filter((row) => !blankRow(row))
-      .map((row) => ({
-        value: parseFigureValue(row.value ?? ""),
-        unit: orNull(row.unit ?? ""),
-        approximate: row.approximate === "on",
-        label: row.label ?? "",
-        asOf: row.asOf ?? "",
-        sourceUrl: orNull(row.sourceUrl ?? ""),
-      })),
+    figures: figures.rows.map((row) => ({
+      value: parseFigureValue(row.value ?? ""),
+      unit: orNull(row.unit ?? ""),
+      approximate: row.approximate === "on",
+      label: row.label ?? "",
+      asOf: row.asOf ?? "",
+      sourceUrl: orNull(row.sourceUrl ?? ""),
+    })),
     coverMediaId: orNull(text(data, "coverMediaId")),
     coverAlt: orNull(text(data, "coverAlt")),
-    links: rows(data, "links")
-      .filter((row) => !blankRow(row))
-      .map((row) => ({ label: row.label ?? "", href: row.href ?? "" })),
+    links: links.rows.map((row) => ({
+      label: row.label ?? "",
+      href: row.href ?? "",
+    })),
   };
+  return {
+    content,
+    kept: { figures: figures.indexes, links: links.indexes },
+  };
+}
+
+/** Contenu seul de `caseStudyFormData`. */
+export function caseStudyContent(data: FormData): CaseStudyPayload {
+  return caseStudyFormData(data).content;
+}
+
+const LIST_ITEM_PATH = /^(figures|links)\[(\d+)\](.*)$/;
+
+/**
+ * Chemin de violation de l'API → chemin du champ dans le formulaire :
+ * `figures[1].asOf` devient `figures[2].asOf` si le chiffre 2 du formulaire,
+ * vide, n'a pas ete envoye. Les autres chemins ne changent pas.
+ */
+export function formFieldPath(field: string, kept: KeptIndexes): string {
+  const match = LIST_ITEM_PATH.exec(field);
+  if (!match) {
+    return field;
+  }
+  const list = match[1] as keyof KeptIndexes;
+  const index = kept[list][Number(match[2])];
+  return index === undefined ? field : `${list}[${index}]${match[3]}`;
 }
 
 /** « ≈ 86,84 % — Couverture de tests (au 2026-11-30, https://…) » : une ligne par chiffre. */
