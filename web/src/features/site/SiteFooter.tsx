@@ -1,0 +1,35 @@
+import { NavLink } from "./NavLink";
+import { CONTACT, MALT_URL, PRIMARY_NAV, SOURCE_CODE_URL } from "./navigation";
+import styles from "./SiteFooter.module.css";
+
+/** Pied de page : la navigation y est repetee, utilisable sans JavaScript. */
+export function SiteFooter() {
+  return (
+    <footer className={styles.footer}>
+      <div className={styles.inner}>
+        <p className={styles.mention}>
+          Ce site aussi est maintenu avec des agents IA, sous les mêmes
+          contrôles.
+        </p>
+        <nav aria-label="Liens secondaires" className={styles.nav}>
+          <a href={SOURCE_CODE_URL} className={styles.link}>
+            Code source du site
+          </a>
+          <a href={MALT_URL} className={styles.link}>
+            Malt
+          </a>
+        </nav>
+        <nav aria-label="Pied de page" className={styles.nav}>
+          {PRIMARY_NAV.map((item) => (
+            <NavLink key={item.href} href={item.href} className={styles.link}>
+              {item.label}
+            </NavLink>
+          ))}
+          <a href={CONTACT.href} className={styles.link}>
+            {CONTACT.label}
+          </a>
+        </nav>
+      </div>
+    </footer>
+  );
+}

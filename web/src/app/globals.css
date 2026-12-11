@@ -4,27 +4,70 @@
   box-sizing: border-box;
 }
 
-.site-header {
-  padding: 0.75rem 1rem;
+body {
+  margin: 0;
+  font-family: var(--font-text), system-ui, sans-serif;
+  line-height: 1.5;
 }
 
-@media (min-width: 40rem) {
-  .site-header {
-    padding: 1rem 2rem;
-  }
+/* Theme du site public (clair ou sombre selon le systeme). L'admin, hors de
+   `.site-shell`, garde ses couleurs claires d'origine. */
+html:has(.site-shell) {
+  color-scheme: light dark;
+  background: var(--bg);
+  color: var(--text);
 }
 
-/* Navigation publique : cibles tactiles >= 44 px. */
-.site-nav a {
+.site-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.site-shell > main {
+  flex: 1;
+}
+
+/* `:where` : specificite nulle, les classes des composants l'emportent. */
+:where(.site-shell) a {
+  color: inherit;
+}
+
+:where(.site-shell) a:hover {
+  opacity: 0.85;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), system-ui, sans-serif;
+}
+
+/* L'admin garde l'anneau de focus du navigateur. */
+.site-shell :focus-visible,
+.skip-link:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Hors ecran jusqu'au focus clavier. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 16px;
+  z-index: 10;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  min-width: 44px;
-  color: #1d4ed8;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
 }
 
-body {
-  margin: 0;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+.skip-link:focus {
+  left: 16px;
 }

@@ -1,0 +1,53 @@
+.button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--control);
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Sous la ligne du logo, sur toute la largeur de l'en-tete. */
+.menu {
+  order: 20;
+  flex-basis: 100%;
+  border-top: 1px solid var(--line);
+  padding: 8px 0 4px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+  border-bottom: 1px solid var(--line);
+}
+
+.list li:last-child .link {
+  border-bottom: 0;
+}
+
+.link[aria-current="page"] {
+  color: var(--accent);
+}
+
+@media (min-width: 48rem) {
+  .button,
+  .menu {
+    display: none;
+  }
+}

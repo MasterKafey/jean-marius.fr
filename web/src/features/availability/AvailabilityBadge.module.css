@@ -1,41 +1,67 @@
+/* Pastille de la maquette : fond et texte du statut, point de couleur en
+   pseudo-element (decoratif, le libelle porte le sens). */
 .badge {
-  display: inline-block;
+  --badge-bg: var(--neutral-bg);
+  --badge-text: var(--neutral-text);
+  --badge-dot: var(--neutral);
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   max-width: 100%;
-  padding: 0.5rem 0.875rem;
-  border: 1px solid currentColor;
-  border-radius: 1rem;
-  color: #1f2937;
-  background: #f3f4f6;
 }
 
-.badge[data-status="available"],
-.badge[data-status="available_from"] {
-  color: #14532d;
-  background: #dcfce7;
+.variantOk {
+  --badge-bg: var(--ok-bg);
+  --badge-text: var(--ok-text);
+  --badge-dot: var(--ok);
 }
 
-.badge[data-status="on_mission"] {
-  color: #7c2d12;
-  background: #ffedd5;
+.variantWarn {
+  --badge-bg: var(--warn-bg);
+  --badge-text: var(--warn-text);
+  --badge-dot: var(--warn);
+}
+
+.variantNeutral {
+  --badge-bg: var(--neutral-bg);
+  --badge-text: var(--neutral-text);
+  --badge-dot: var(--neutral);
 }
 
 .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
   margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-text);
+  font-size: 0.9375rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.label::before {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--badge-dot);
 }
 
 .message {
-  margin: 0.25rem 0 0;
+  margin: 0;
   font-size: 0.875rem;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 
-@media (min-width: 40rem) {
-  .badge {
-    padding: 0.5rem 1rem;
-  }
-
-  .message {
-    font-size: 1rem;
-  }
+.compact .label {
+  padding: 4px 12px;
+  font-size: 0.875rem;
 }

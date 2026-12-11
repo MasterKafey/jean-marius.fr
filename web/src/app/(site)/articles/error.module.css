@@ -13,8 +13,8 @@
   min-height: 44px;
   padding: 0 1rem;
   font: inherit;
-  color: #fff;
-  background: #1d4ed8;
+  color: var(--on-accent);
+  background: var(--accent);
   border: 0;
   border-radius: 0.5rem;
 }

@@ -37,7 +37,7 @@ export function ArticleList({
   const pageCount = data ? Math.ceil(data.total / data.pageSize) : 0;
 
   return (
-    <main className={styles.main}>
+    <main id="contenu" className={styles.main}>
       <h1 className={styles.title}>{title}</h1>
       {categories ? (
         <CategoryFilter categories={categories} current={currentCategory} />

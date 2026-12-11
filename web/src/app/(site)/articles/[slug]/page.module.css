@@ -13,7 +13,7 @@
 .meta {
   margin: 0;
   font-size: 0.9375rem;
-  color: #475569;
+  color: var(--muted);
 }
 
 .category {
@@ -21,7 +21,7 @@
   align-items: center;
   min-height: 44px;
   margin-right: 0.5rem;
-  color: #1d4ed8;
+  color: var(--accent);
 }
 
 .title {
@@ -34,7 +34,7 @@
   margin: 0 0 1rem;
   max-width: 70ch;
   font-size: 1.125rem;
-  color: #334155;
+  color: var(--muted);
 }
 
 .cover {
@@ -44,5 +44,5 @@
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border-radius: 0.5rem;
-  background: #e2e8f0;
+  background: var(--neutral-bg);
 }

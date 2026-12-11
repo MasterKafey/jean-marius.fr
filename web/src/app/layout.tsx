@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { AvailabilityBadge } from "@/features/availability/AvailabilityBadge";
+import { fontVariables } from "@/features/site/fonts";
+import "@/styles/tokens.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,18 +16,17 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+// Aucun en-tete ici : l'en-tete public vit dans `(site)/layout.tsx`, l'admin
+// a le sien. Chaque page rend `<main id="contenu">`, cible du lien d'evitement.
 export default function RootLayout({
   children,
 }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="fr">
+    <html lang="fr" className={fontVariables}>
       <body>
-        <header className="site-header">
-          <AvailabilityBadge />
-          <nav aria-label="Principal" className="site-nav">
-            <Link href="/articles">Articles</Link>
-          </nav>
-        </header>
+        <a href="#contenu" className="skip-link">
+          Aller au contenu
+        </a>
         {children}
       </body>
     </html>

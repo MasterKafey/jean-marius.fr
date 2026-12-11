@@ -16,14 +16,14 @@
   align-items: center;
   min-height: 44px;
   padding: 0 0.75rem;
-  color: #1d4ed8;
-  border: 1px solid #94a3b8;
+  color: var(--accent);
+  border: 1px solid var(--control);
   border-radius: 0.5rem;
   text-decoration: none;
 }
 
 .link[aria-current="page"] {
-  color: #fff;
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
 }
