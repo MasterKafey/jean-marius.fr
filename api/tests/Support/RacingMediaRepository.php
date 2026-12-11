@@ -38,6 +38,12 @@ final class RacingMediaRepository implements MediaRepository
     }
 
     #[\Override]
+    public function findByFile(string $file): ?Media
+    {
+        return $this->inner->findByFile($file);
+    }
+
+    #[\Override]
     public function save(Media $media): void
     {
         if (self::$beforeSave instanceof \Closure) {

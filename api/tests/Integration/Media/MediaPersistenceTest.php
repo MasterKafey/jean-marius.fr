@@ -58,6 +58,28 @@ final class MediaPersistenceTest extends KernelTestCase
         self::assertNull($catalog->publicUrl($unknown));
     }
 
+    public function testCatalogKnowsTheMediaAtAPublicUrl(): void
+    {
+        $media = $this->saved();
+        $catalog = new MediaCatalogAdapter($this->repository());
+        $url = '/media/' . $media->file();
+
+        self::assertTrue($catalog->existsAtPublicUrl($url));
+        foreach ([
+            str_replace('.webp', '.png', $url),
+            '/media/' . str_repeat('0', 32) . '.webp',
+            'https://jean-marius.fr' . $url,
+            $url . "\n",
+            ' ' . $url,
+            strtoupper($url),
+            '/media/../' . $media->file(),
+            $media->file(),
+            '',
+        ] as $other) {
+            self::assertFalse($catalog->existsAtPublicUrl($other), $other);
+        }
+    }
+
     /**
      * @return iterable<string, array{string}>
      */

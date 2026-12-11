@@ -6,6 +6,7 @@ namespace App\Blog\Application;
 
 use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleContent;
+use App\Shared\Application\MediaCatalog;
 use App\Shared\Domain\Publication\PublicationStatus;
 use App\Shared\Domain\Revision\PendingRevision;
 use Psr\Clock\ClockInterface;

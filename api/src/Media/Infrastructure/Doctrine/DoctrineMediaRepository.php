@@ -37,6 +37,12 @@ final readonly class DoctrineMediaRepository implements MediaRepository
     }
 
     #[\Override]
+    public function findByFile(string $file): ?Media
+    {
+        return $this->entityManager->getRepository(Media::class)->findOneBy(['file' => $file]);
+    }
+
+    #[\Override]
     public function save(Media $media): void
     {
         $this->entityManager->persist($media);
