@@ -19,6 +19,9 @@ final class MarkdownImages
     /** Caractère échappable par une barre oblique inverse (ponctuation ASCII). */
     private const string ESCAPED = '/\\\\([!-\/:-@\[-`{-~])/';
 
+    /** Une étiquette de référence compte au plus 999 caractères. */
+    private const int LABEL_MAX_BYTES = 999 * 4;
+
     /**
      * @return list<string> l'URL de chaque image, dans l'ordre du texte
      */
@@ -26,6 +29,7 @@ final class MarkdownImages
     {
         $text = self::withoutCode(str_replace(["\r\n", "\r"], "\n", $markdown));
         $definitions = self::definitions($text);
+        $brackets = self::bracketPairs($text);
 
         $sources = [];
         $length = \strlen($text);
@@ -38,12 +42,12 @@ final class MarkdownImages
             if ('!' !== $text[$i] || '[' !== $text[$i + 1]) {
                 continue;
             }
-            $close = self::closingBracket($text, $i + 1);
+            $close = $brackets[$i + 1] ?? null;
             if (null === $close) {
                 continue;
             }
             // Le parcours reprend juste après « ![ » : une image dans le texte alternatif compte aussi.
-            $source = self::inlineSource($text, $close) ?? self::referenceSource($text, $i + 2, $close, $definitions);
+            $source = self::inlineSource($text, $close) ?? self::referenceSource($text, $i + 2, $close, $brackets, $definitions);
             if (null !== $source) {
                 $sources[] = $source;
             }
@@ -69,21 +73,28 @@ final class MarkdownImages
      * URL de `![alt][ref]`, `![alt][]` ou `![alt]` d'après les définitions,
      * null si aucune ne correspond (le texte s'affiche alors tel quel).
      *
+     * @param array<int, int>       $brackets
      * @param array<string, string> $definitions
      */
-    private static function referenceSource(string $text, int $altStart, int $close, array $definitions): ?string
+    private static function referenceSource(string $text, int $altStart, int $close, array $brackets, array $definitions): ?string
     {
-        $labels = [];
-        if ('[' === ($text[$close + 1] ?? '')) {
-            $refClose = self::closingBracket($text, $close + 1);
-            if (null !== $refClose) {
-                $labels[] = substr($text, $close + 2, $refClose - $close - 2);
-            }
+        if ([] === $definitions) {
+            return null;
         }
-        $labels[] = substr($text, $altStart, $close - $altStart);
+        $labels = [];
+        $refClose = $brackets[$close + 1] ?? null;
+        if (null !== $refClose) {
+            $labels[] = [$close + 2, $refClose];
+        }
+        $labels[] = [$altStart, $close];
 
-        foreach ($labels as $label) {
-            $definition = $definitions[self::normalized($label)] ?? null;
+        foreach ($labels as [$start, $end]) {
+            // Au-delà, ce n'est plus une étiquette (999 caractères, 4 octets chacun au plus) :
+            // les alts imbriqués ne coûtent pas une normalisation chacun.
+            if ($end - $start > self::LABEL_MAX_BYTES) {
+                continue;
+            }
+            $definition = $definitions[self::normalized(substr($text, $start, $end - $start))] ?? null;
             if (null !== $definition) {
                 return $definition;
             }
@@ -93,27 +104,31 @@ final class MarkdownImages
     }
 
     /**
-     * Position du crochet qui ferme celui ouvert en $open (crochets imbriqués
-     * et échappés compris), null s'il n'y en a pas dans le paragraphe.
+     * Crochet fermant de chaque crochet ouvrant (imbrications et échappements
+     * compris), en un seul passage ; un crochet resté ouvert à la fin d'un
+     * paragraphe n'a pas de fermant.
+     *
+     * @return array<int, int>
      */
-    private static function closingBracket(string $text, int $open): ?int
+    private static function bracketPairs(string $text): array
     {
-        $depth = 0;
+        $pairs = [];
+        $open = [];
         $length = \strlen($text);
-        for ($i = $open; $i < $length; ++$i) {
+        for ($i = 0; $i < $length; ++$i) {
             $char = $text[$i];
             if ('\\' === $char) {
                 ++$i;
             } elseif ('[' === $char) {
-                ++$depth;
-            } elseif (']' === $char && 0 === --$depth) {
-                return $i;
+                $open[] = $i;
+            } elseif (']' === $char && [] !== $open) {
+                $pairs[array_pop($open)] = $i;
             } elseif ("\n" === $char && 1 === preg_match('/\G\n[ \t]*(\n|\z)/', $text, $m, 0, $i)) {
-                return null;
+                $open = [];
             }
         }
 
-        return null;
+        return $pairs;
     }
 
     /**
@@ -185,9 +200,22 @@ final class MarkdownImages
     /**
      * Code spans d'un paragraphe vidés : une suite de n accents graves se ferme
      * sur la prochaine suite d'exactement n ; sans fermeture, elle est littérale.
+     * Linéaire : les suites sont indexées par longueur une fois, et chaque
+     * recherche de fermeture reprend là où la précédente s'est arrêtée.
      */
     private static function withoutCodeSpans(string $block): string
     {
+        preg_match_all('/`+/', $block, $runs, \PREG_OFFSET_CAPTURE);
+        /** @var array<int, list<int>> $runsByLength début de chaque suite, par longueur */
+        $runsByLength = [];
+        foreach ($runs[0] as [$run, $offset]) {
+            $runsByLength[\strlen($run)][] = $offset;
+        }
+        /** @var array<int, int> $cursors prochaine suite à examiner, par longueur */
+        $cursors = [];
+
+        $result = '';
+        $copied = 0;
         $length = \strlen($block);
         for ($i = 0; $i < $length; ++$i) {
             if ('\\' === $block[$i]) {
@@ -199,15 +227,36 @@ final class MarkdownImages
                 continue;
             }
             $run = strspn($block, '`', $i);
-            if (1 === preg_match(\sprintf('/(?<!`)`{%d}(?!`)/', $run), $block, $match, \PREG_OFFSET_CAPTURE, $i + $run)) {
-                $end = $match[0][1] + $run;
-                $block = substr_replace($block, (string) preg_replace('/[^\n]/', ' ', substr($block, $i, $end - $i)), $i, $end - $i);
-                $i = $end - 1;
-            } else {
+            $closer = self::nextRun($runsByLength[$run] ?? [], $cursors[$run], $i + $run);
+            if (null === $closer) {
                 $i += $run - 1;
+
+                continue;
             }
+            $end = $closer + $run;
+            $result .= substr($block, $copied, $i - $copied) . preg_replace('/[^\n]/', ' ', substr($block, $i, $end - $i));
+            $copied = $end;
+            $i = $end - 1;
         }
 
-        return $block;
+        return $result . substr($block, $copied);
+    }
+
+    /**
+     * Début de la première suite de la liste placée à partir de $from. Les
+     * appels se font à $from croissant : le curseur ne recule jamais.
+     *
+     * @param list<int> $starts
+     *
+     * @param-out int $cursor
+     */
+    private static function nextRun(array $starts, ?int &$cursor, int $from): ?int
+    {
+        $cursor ??= 0;
+        while (isset($starts[$cursor]) && $starts[$cursor] < $from) {
+            ++$cursor;
+        }
+
+        return $starts[$cursor] ?? null;
     }
 }

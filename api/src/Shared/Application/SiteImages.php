@@ -18,10 +18,20 @@ final readonly class SiteImages
     public function __construct(private MediaCatalog $media) {}
 
     /**
+     * Un texte plus long que le maximum du champ n'est pas analysé : sa
+     * longueur est déjà refusée, et l'analyse d'un texte démesuré occuperait
+     * le serveur pour rien.
+     *
+     * @param int $maxLength longueur maximale du champ, en caractères
+     *
      * @return list<array{field: string, message: string}>
      */
-    public function violations(string $field, string $markdown): array
+    public function violations(string $field, string $markdown, int $maxLength): array
     {
+        if (mb_strlen($markdown) > $maxLength) {
+            return [];
+        }
+
         $violations = [];
         foreach (MarkdownImages::sources($markdown) as $source) {
             if (!$this->media->existsAtPublicUrl($source)) {
