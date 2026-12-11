@@ -27,7 +27,9 @@ export default async function ProtectedLayout({
         </form>
         <AdminNav role={session.role} />
       </header>
-      <main className={styles.main}>{children}</main>
+      <main id="contenu" className={styles.main}>
+        {children}
+      </main>
     </>
   );
 }

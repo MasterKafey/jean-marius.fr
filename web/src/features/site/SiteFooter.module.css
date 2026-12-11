@@ -1,0 +1,59 @@
+.footer {
+  border-top: 1px solid var(--line);
+}
+
+.inner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 20px 36px;
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.mention {
+  margin: 0;
+}
+
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  /* Les liens ont une marge interne : on aligne leur texte sur la mention. */
+  margin-inline: -8px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  color: inherit;
+}
+
+.link[aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (min-width: 48rem) {
+  .inner {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .mention {
+    flex-basis: 100%;
+  }
+}
+
+@media (min-width: 64rem) {
+  .inner {
+    padding-inline: 40px;
+  }
+}

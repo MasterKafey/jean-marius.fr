@@ -35,13 +35,13 @@
 }
 
 .markdown a {
-  color: #1d4ed8;
+  color: var(--accent);
   text-underline-offset: 0.15em;
 }
 
 .markdown blockquote {
   padding-left: 1rem;
-  border-left: 0.25rem solid #94a3b8;
+  border-left: 0.25rem solid var(--control);
 }
 
 .markdown img {
@@ -68,7 +68,7 @@
 
 .markdown :is(th, td) {
   padding: 0.5rem 0.75rem;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--line);
   text-align: left;
 }
 
@@ -92,8 +92,8 @@
 
 .markdown :not(pre) > code {
   padding: 0.1rem 0.3rem;
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--neutral-bg);
+  color: var(--text);
   border-radius: 0.25rem;
 }
 

@@ -1,0 +1,73 @@
+/* Jetons de couleur de la maquette « Signature » (accent violet). Valeurs
+   exactes des Global Constraints du plan 3, redefinies en theme sombre. */
+:root {
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --text: #12162b;
+  --muted: #4b5470;
+  --line: #dcdfea;
+  --control: #7e8499;
+  --accent: #4b36c9;
+  --focus: #4b36c9;
+  --on-accent: #ffffff;
+
+  --ok: #12805f;
+  --ok-bg: #e1f4ec;
+  --ok-text: #0e6149;
+  --warn: #b86e00;
+  --warn-bg: #fbefd9;
+  --warn-text: #7a4a00;
+  --neutral: #6b7390;
+  --neutral-bg: #e9ebf2;
+  --neutral-text: #3a4260;
+
+  --panel: #12162b;
+  --panel-text: #e8edf4;
+  --panel-muted: #a9b3c8;
+  --panel-line: #2a3150;
+  --panel-ok: #3fd3a3;
+
+  --band: #4b36c9;
+  --band-text: #ffffff;
+  --band-border: #4b36c9;
+  --band-btn: #ffffff;
+  --band-btn-text: #4b36c9;
+  --band-focus: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1220;
+    --surface: #111a2b;
+    --text: #e8edf4;
+    --muted: #b8c4d8;
+    --line: #22304a;
+    --control: #5a6a88;
+    --accent: #a99bff;
+    --focus: #a99bff;
+    --on-accent: #0b1220;
+
+    --ok: #3fd3a3;
+    --ok-bg: #0f2a24;
+    --ok-text: #7fe6c4;
+    --warn: #f2a541;
+    --warn-bg: #2e2410;
+    --warn-text: #f2c77a;
+    --neutral: #8d9ab5;
+    --neutral-bg: #1a2438;
+    --neutral-text: #c9d2e3;
+
+    --panel: #0b1220;
+    --panel-text: #e8edf4;
+    --panel-muted: #b8c4d8;
+    --panel-line: #22304a;
+    --panel-ok: #3fd3a3;
+
+    --band: #111a2b;
+    --band-text: #e8edf4;
+    --band-border: #a99bff;
+    --band-btn: #a99bff;
+    --band-btn-text: #0b1220;
+    --band-focus: #a99bff;
+  }
+}

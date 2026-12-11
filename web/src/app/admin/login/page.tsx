@@ -6,7 +6,7 @@ export default async function LoginPage({
   const { next } = await searchParams;
 
   return (
-    <main style={{ padding: "1rem" }}>
+    <main id="contenu" style={{ padding: "1rem" }}>
       <h1>Connexion</h1>
       <LoginForm next={typeof next === "string" ? next : ""} />
     </main>

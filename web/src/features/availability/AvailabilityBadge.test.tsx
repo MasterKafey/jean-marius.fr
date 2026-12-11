@@ -24,10 +24,55 @@ afterEach(() => {
 });
 
 describe("AvailabilityBadge", () => {
-  it("renders nothing when the availability is unavailable", async () => {
+  it("badge renders nothing and no labelled region when API is down", async () => {
     vi.mocked(getAvailability).mockResolvedValue(null);
-    const { container } = render(await AvailabilityBadge());
-    expect(container).toBeEmptyDOMElement();
+    for (const compact of [false, true]) {
+      const { container } = render(await AvailabilityBadge({ compact }));
+      expect(container).toBeEmptyDOMElement();
+      expect(container.querySelector("[aria-label], section")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("badge variant class matches status", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-11T10:00:00Z"));
+    const cases = [
+      [view({}), /variantOk/],
+      [
+        view({
+          status: "available_from",
+          effectiveStatus: "available_from",
+          availableFrom: "2027-01-05",
+        }),
+        /variantWarn/,
+      ],
+      [
+        view({ status: "on_mission", effectiveStatus: "on_mission" }),
+        /variantNeutral/,
+      ],
+    ] as const;
+    for (const [availability, variant] of cases) {
+      for (const compact of [false, true]) {
+        vi.mocked(getAvailability).mockResolvedValue(availability);
+        const { container } = render(await AvailabilityBadge({ compact }));
+        expect(container.querySelector("[data-status]")?.className).toMatch(
+          variant,
+        );
+        cleanup();
+      }
+    }
+  });
+
+  it("renders the label only, without the message, in compact form", async () => {
+    vi.mocked(getAvailability).mockResolvedValue(
+      view({ effectiveStatus: "on_mission", message: "Reprise en mars." }),
+    );
+    const { getByText, queryByText } = render(
+      await AvailabilityBadge({ compact: true }),
+    );
+    expect(getByText("En mission")).toBeInTheDocument();
+    expect(queryByText("Reprise en mars.")).toBeNull();
   });
 
   it("renders the label with its status attribute", async () => {

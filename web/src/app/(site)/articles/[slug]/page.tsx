@@ -35,7 +35,7 @@ export default async function ArticlePage({ params }: Props) {
   }
   if (article === null) {
     // Un composant serveur ne peut pas fixer le statut : lever l'erreur laisse
-    // `app/articles/error.tsx` afficher le message, avec un statut 5xx tant que
+    // `app/(site)/articles/error.tsx` afficher le message, avec un statut 5xx tant que
     // la reponse n'a pas commence a etre diffusee (et non un 200 trompeur).
     // Attention : un `loading.tsx` ou une frontiere Suspense au-dessus de cette
     // page demarrerait la diffusion avant la lecture de l'API et transformerait
@@ -47,7 +47,7 @@ export default async function ArticlePage({ params }: Props) {
   }
 
   return (
-    <main className={styles.main}>
+    <main id="contenu" className={styles.main}>
       <article>
         <header className={styles.header}>
           <p className={styles.meta}>

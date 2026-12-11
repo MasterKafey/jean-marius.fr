@@ -1,0 +1,96 @@
+.header {
+  border-bottom: 1px solid var(--line);
+}
+
+/* Mobile d'abord : logo, « Contact » et « Menu » sur une ligne, le badge sur
+   la suivante, puis le menu ouvert. */
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 10px 20px;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  color: inherit;
+}
+
+.badge {
+  order: 10;
+  flex-basis: 100%;
+}
+
+.full {
+  display: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.link[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.contact {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mobileContact {
+  margin-left: auto;
+}
+
+@media (min-width: 48rem) {
+  .full {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-left: auto;
+  }
+
+  .full .contact {
+    padding: 10px 16px;
+  }
+
+  .mobileContact {
+    display: none;
+  }
+}
+
+@media (min-width: 64rem) {
+  .inner {
+    padding-inline: 40px;
+  }
+
+  .badge {
+    order: 0;
+    flex-basis: auto;
+  }
+}
