@@ -17,7 +17,7 @@
             <unique-constraint name="uniq_articles_slug" columns="slug"/>
         </unique-constraints>
         <id name="id" type="guid"/>
-        <field name="status" type="string" length="16" enum-type="App\Blog\Domain\ArticleStatus"/>
+        <field name="status" type="string" length="16" enum-type="App\Shared\Domain\Publication\PublicationStatus"/>
         <field name="publishedAt" column="published_at" type="datetimetz_immutable" nullable="true"/>
         <field name="version" type="integer" version="true"/>
         <field name="createdAt" column="created_at" type="datetimetz_immutable"/>

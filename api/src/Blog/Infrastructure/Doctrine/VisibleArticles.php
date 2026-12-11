@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Blog\Infrastructure\Doctrine;
 
 use App\Blog\Domain\Article;
-use App\Blog\Domain\ArticleStatus;
+use App\Shared\Domain\Publication\PublicationStatus;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -23,7 +23,7 @@ final class VisibleArticles
             ->from(Article::class, 'a')
             ->where('a.status = :published')
             ->andWhere('a.publishedAt <= :now')
-            ->setParameter('published', ArticleStatus::Published->value)
+            ->setParameter('published', PublicationStatus::Published->value)
             ->setParameter('now', $now, Types::DATETIMETZ_IMMUTABLE);
 
         if (null !== $categoryId) {

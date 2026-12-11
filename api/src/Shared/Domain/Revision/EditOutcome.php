@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Blog\Domain;
+namespace App\Shared\Domain\Revision;
 
 /**
  * Résultat d'une modification : appliquée au contenu en ligne, enregistrée

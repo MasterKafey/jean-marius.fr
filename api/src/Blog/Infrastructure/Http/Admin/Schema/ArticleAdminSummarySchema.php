@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Infrastructure\Http\Admin\Schema;
 
-use App\Blog\Domain\ArticleStatus;
+use App\Shared\Domain\Publication\PublicationStatus;
 use OpenApi\Attributes as OA;
 
 /**
@@ -20,7 +20,7 @@ final class ArticleAdminSummarySchema
     public string $id;
 
     #[OA\Property]
-    public ArticleStatus $status;
+    public PublicationStatus $status;
 
     #[OA\Property(description: 'Publié avec une date future : « Programmé ».')]
     public bool $scheduled;

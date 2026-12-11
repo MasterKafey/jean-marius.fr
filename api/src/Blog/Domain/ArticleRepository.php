@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Blog\Domain;
 
+use App\Shared\Domain\Revision\StaleVersion;
+use App\Shared\Domain\Publication\PublicationStatus;
+
 interface ArticleRepository
 {
     /**
@@ -36,5 +39,5 @@ interface ArticleRepository
     /**
      * @return list<Article>
      */
-    public function findForAdmin(?ArticleStatus $status): array;
+    public function findForAdmin(?PublicationStatus $status): array;
 }

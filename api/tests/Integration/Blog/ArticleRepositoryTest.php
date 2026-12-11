@@ -6,12 +6,12 @@ namespace App\Tests\Integration\Blog;
 
 use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleNotFound;
-use App\Blog\Domain\ArticleStatus;
-use App\Blog\Domain\EditOutcome;
+use App\Shared\Domain\Publication\PublicationStatus;
+use App\Shared\Domain\Revision\EditOutcome;
 use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\PendingRevision;
+use App\Shared\Domain\Revision\PendingRevision;
 use App\Blog\Domain\Slug;
-use App\Blog\Domain\StaleVersion;
+use App\Shared\Domain\Revision\StaleVersion;
 use App\Blog\Infrastructure\Doctrine\DoctrineArticleRepository;
 use App\Shared\Domain\ActorRole;
 use Doctrine\Common\EventManager;
@@ -42,7 +42,7 @@ final class ArticleRepositoryTest extends KernelTestCase
         $reloaded = $this->articles()->get($article->id());
 
         self::assertNotSame($article, $reloaded);
-        self::assertSame(ArticleStatus::Published, $reloaded->status());
+        self::assertSame(PublicationStatus::Published, $reloaded->status());
         self::assertEquals(self::at('2026-12-02 08:00:00'), $reloaded->publishedAt());
         self::assertSame($article->version(), $reloaded->version());
         self::assertTrue($live->equals($reloaded->content()));
@@ -440,9 +440,9 @@ final class ArticleRepositoryTest extends KernelTestCase
         $third = $this->draft('troisieme', $category->id());
 
         self::assertSame([$third->id(), $second->id(), $first->id()], $this->ids($this->articles()->findForAdmin(null)));
-        self::assertSame([$third->id(), $first->id()], $this->ids($this->articles()->findForAdmin(ArticleStatus::Draft)));
-        self::assertSame([$second->id()], $this->ids($this->articles()->findForAdmin(ArticleStatus::Published)));
-        self::assertSame([], $this->articles()->findForAdmin(ArticleStatus::Unpublished));
+        self::assertSame([$third->id(), $first->id()], $this->ids($this->articles()->findForAdmin(PublicationStatus::Draft)));
+        self::assertSame([$second->id()], $this->ids($this->articles()->findForAdmin(PublicationStatus::Published)));
+        self::assertSame([], $this->articles()->findForAdmin(PublicationStatus::Unpublished));
     }
 
     /**

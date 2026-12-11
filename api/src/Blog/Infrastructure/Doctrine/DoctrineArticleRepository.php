@@ -7,10 +7,10 @@ namespace App\Blog\Infrastructure\Doctrine;
 use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleNotFound;
 use App\Blog\Domain\ArticleRepository;
-use App\Blog\Domain\ArticleStatus;
+use App\Shared\Domain\Publication\PublicationStatus;
 use App\Blog\Domain\InvalidArticle;
 use App\Blog\Domain\Slug;
-use App\Blog\Domain\StaleVersion;
+use App\Shared\Domain\Revision\StaleVersion;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\OptimisticLockException;
@@ -132,9 +132,9 @@ final readonly class DoctrineArticleRepository implements ArticleRepository
      * Du plus récent au plus ancien : l'identifiant UUIDv7 suit l'ordre de création.
      */
     #[\Override]
-    public function findForAdmin(?ArticleStatus $status): array
+    public function findForAdmin(?PublicationStatus $status): array
     {
-        $criteria = $status instanceof ArticleStatus ? ['status' => $status] : [];
+        $criteria = $status instanceof PublicationStatus ? ['status' => $status] : [];
 
         return $this->articles($this->entityManager->getRepository(Article::class)->findBy($criteria, ['id' => 'DESC']));
     }

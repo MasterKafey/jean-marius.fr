@@ -1,6 +1,6 @@
 import type { components } from "@/lib/api/schema";
 
-export type ArticleStatus = components["schemas"]["ArticleStatus"];
+export type ArticleStatus = components["schemas"]["PublicationStatus"];
 
 export const ARTICLE_STATUSES: readonly ArticleStatus[] = [
   "draft",

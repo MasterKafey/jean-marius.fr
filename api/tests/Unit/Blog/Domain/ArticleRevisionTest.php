@@ -6,12 +6,12 @@ namespace App\Tests\Unit\Blog\Domain;
 
 use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleContent;
-use App\Blog\Domain\ArticleStatus;
-use App\Blog\Domain\EditOutcome;
+use App\Shared\Domain\Publication\PublicationStatus;
+use App\Shared\Domain\Revision\EditOutcome;
 use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\PendingRevision;
+use App\Shared\Domain\Revision\PendingRevision;
 use App\Blog\Domain\Slug;
-use App\Blog\Domain\StaleVersion;
+use App\Shared\Domain\Revision\StaleVersion;
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
 use App\Shared\Domain\AuditableEvent;
@@ -81,6 +81,9 @@ final class ArticleRevisionTest extends TestCase
         return $article;
     }
 
+    /**
+     * @return PendingRevision<ArticleContent>
+     */
     private function revision(Article $article): PendingRevision
     {
         $revision = $article->pendingRevision();
@@ -116,7 +119,7 @@ final class ArticleRevisionTest extends TestCase
         self::assertSame($live, $article->content());
         self::assertTrue($this->complete()->equals($article->content()));
         self::assertSame([], $article->formerSlugs());
-        self::assertSame(ArticleStatus::Published, $article->status());
+        self::assertSame(PublicationStatus::Published, $article->status());
         self::assertTrue($article->isVisibleAt($at));
 
         $revision = $this->revision($article);
@@ -344,7 +347,7 @@ final class ArticleRevisionTest extends TestCase
         self::assertSame('titre-revise', $article->content()->slug->value);
         self::assertNull($article->pendingRevision());
         self::assertSame(['mon-titre'], $article->formerSlugs());
-        self::assertSame(ArticleStatus::Published, $article->status());
+        self::assertSame(PublicationStatus::Published, $article->status());
 
         $event = $this->only($article);
         self::assertSame('article.revision_approved', $event->auditAction());

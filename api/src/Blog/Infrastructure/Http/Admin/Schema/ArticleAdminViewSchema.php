@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Infrastructure\Http\Admin\Schema;
 
-use App\Blog\Domain\ArticleStatus;
+use App\Shared\Domain\Publication\PublicationStatus;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 
@@ -21,7 +21,7 @@ final class ArticleAdminViewSchema
     public string $id;
 
     #[OA\Property(description: 'Brouillon, En relecture, Publié (ou Programmé), Dépublié.')]
-    public ArticleStatus $status;
+    public PublicationStatus $status;
 
     #[OA\Property(description: 'Publié avec une date future : « Programmé », pas encore visible.')]
     public bool $scheduled;

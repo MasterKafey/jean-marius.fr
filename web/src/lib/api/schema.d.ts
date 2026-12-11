@@ -519,7 +519,7 @@ export interface components {
             height: number;
         };
         /** @enum {string} */
-        ArticleStatus: "draft" | "in_review" | "published" | "unpublished";
+        PublicationStatus: "draft" | "in_review" | "published" | "unpublished";
         /** @description Contenu d'un article (en ligne ou révision). */
         ArticleContentView: {
             title: string;
@@ -572,7 +572,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @description Brouillon, En relecture, Publié (ou Programmé), Dépublié. */
-            status: components["schemas"]["ArticleStatus"];
+            status: components["schemas"]["PublicationStatus"];
             /** @description Publié avec une date future : « Programmé », pas encore visible. */
             scheduled: boolean;
             /**
@@ -609,7 +609,7 @@ export interface components {
         ArticleAdminSummary: {
             /** Format: uuid */
             id: string;
-            status: components["schemas"]["ArticleStatus"];
+            status: components["schemas"]["PublicationStatus"];
             /** @description Publié avec une date future : « Programmé ». */
             scheduled: boolean;
             /** @description Titre en ligne. */

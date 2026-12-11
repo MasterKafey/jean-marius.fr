@@ -7,6 +7,8 @@ namespace App\Tests\Unit\Blog\Domain;
 use App\Blog\Domain\ArticleContent;
 use App\Blog\Domain\InvalidArticle;
 use App\Blog\Domain\Slug;
+use App\Shared\Domain\Revision\RevisableContent;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ArticleContentTest extends TestCase
@@ -217,6 +219,45 @@ final class ArticleContentTest extends TestCase
         self::assertSame('Titre agent', $rebased->title);
         self::assertSame('Corps agent', $rebased->body);
         self::assertTrue($revision->equals($revision->rebase($this->complete(), $this->complete())));
+    }
+
+    /**
+     * @param \Closure(ArticleContent, RevisableContent): mixed $compare
+     */
+    #[DataProvider('comparisons')]
+    public function testComparingWithAnotherContentTypeIsAProgrammingError(\Closure $compare): void
+    {
+        $foreign = new class implements RevisableContent {
+            public function equals(RevisableContent $other): bool
+            {
+                return false;
+            }
+
+            public function changedFields(RevisableContent $other): array
+            {
+                return [];
+            }
+
+            public function rebase(RevisableContent $oldBase, RevisableContent $newBase): static
+            {
+                return $this;
+            }
+        };
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageIsOrContains('Un ArticleContent ne se compare pas à un ');
+        $compare($this->complete(), $foreign);
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(ArticleContent, RevisableContent): mixed}>
+     */
+    public static function comparisons(): iterable
+    {
+        yield 'equals' => [static fn(ArticleContent $content, RevisableContent $foreign): bool => $content->equals($foreign)];
+        yield 'changedFields' => [static fn(ArticleContent $content, RevisableContent $foreign): array => $content->changedFields($foreign)];
+        yield 'rebase, ancienne base' => [static fn(ArticleContent $content, RevisableContent $foreign): ArticleContent => $content->rebase($foreign, $content)];
+        yield 'rebase, nouvelle base' => [static fn(ArticleContent $content, RevisableContent $foreign): ArticleContent => $content->rebase($content, $foreign)];
     }
 
     public function testChangedFieldsAreSortedAlphabetically(): void
