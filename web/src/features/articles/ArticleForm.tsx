@@ -55,8 +55,9 @@ export type ArticleFormProps = {
   initialMessage?: string;
 };
 
-type TextFieldProps = {
-  name: Exclude<ArticleField, "categoryId" | "coverMediaId" | "body">;
+export type TextFieldProps = {
+  /** Nom envoye et `id` du champ (un champ du formulaire d'article ou d'etude de cas). */
+  name: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -64,6 +65,8 @@ type TextFieldProps = {
   max?: number;
   hint?: string;
   multiline?: boolean;
+  /** Hauteur d'un champ multiligne. */
+  rows?: number;
 };
 
 /**
@@ -71,7 +74,7 @@ type TextFieldProps = {
  * pas annonce a chaque frappe), erreur sous le champ avec `aria-invalid`.
  * Pas de `maxlength` : on laisse depasser, le compteur et l'API signalent.
  */
-function TextField({
+export function TextField({
   name,
   label,
   value,
@@ -80,6 +83,7 @@ function TextField({
   max,
   hint,
   multiline = false,
+  rows = 3,
 }: Readonly<TextFieldProps>) {
   const over = max !== undefined && value.length > max;
   const describedBy = [
@@ -111,7 +115,7 @@ function TextField({
       {multiline ? (
         <textarea
           {...shared}
-          rows={3}
+          rows={rows}
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
