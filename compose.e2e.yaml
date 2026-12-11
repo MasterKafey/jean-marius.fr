@@ -1,6 +1,5 @@
-# Surcharge e2e : base jetable (tmpfs), API en APP_ENV=test (horloge figee au
-# 2026-12-10, comptes e2e et contenu de demonstration du blog), front en build
-# de production.
+# Surcharge e2e : base jetable (tmpfs), API en APP_ENV=test (horloge reelle,
+# comptes e2e et contenu de demonstration du blog), front en build de production.
 #
 #   docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait
 #   (cd web && pnpm e2e)
@@ -25,6 +24,10 @@ services:
       # cette revalidation coute ~1 s par requete et fait expirer les appels du
       # front. Le code ne change pas pendant un passage e2e.
       APP_DEBUG: "0"
+      # Horloge reelle (MockClock reconstruite a chaque requete, sans worker) et
+      # non l'instant fige des tests PHP : le navigateur, lui, vit a l'heure reelle
+      # et jetterait un cookie de session expire selon un « maintenant » passe.
+      TEST_CLOCK_NOW: now
     # Images jetables comme la base : tmpfs à la place du volume api_media (accessible en écriture, 1777).
     volumes: !override
       - ./api:/app

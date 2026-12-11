@@ -1,7 +1,13 @@
+parameters:
+    # Horloge figée des tests PHP (unitaires, intégration, Infection) : déterministe.
+    test_clock_default: '2026-12-10 12:00:00'
+
 services:
+    # TEST_CLOCK_NOW remplace l'instant figé : la stack e2e (compose.e2e.yaml) le
+    # met à « now », sans quoi les sessions de 12 h y expirent dès le lendemain.
     Symfony\Component\Clock\MockClock:
         public: true
-        arguments: ['2026-12-10 12:00:00', 'UTC']
+        arguments: ['%env(default:test_clock_default:TEST_CLOCK_NOW)%', 'UTC']
 
     # Rejoue la course de deux envois du même fichier (voir MediaTest).
     App\Tests\Support\RacingMediaRepository:

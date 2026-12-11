@@ -3,6 +3,7 @@ import {
   AFTER_ACTION,
   articleFormStatus,
   DEMO,
+  inOneYear,
   lifecycleForm,
   login,
   png,
@@ -64,9 +65,9 @@ test("owner writes, schedules then publishes an article and it appears on /artic
   ).toBeVisible();
   const editUrl = page.url();
 
-  // Programme : date future (horloge de l'API figee au 2026-12-10).
+  // Programme : date future, relative a l'heure reelle (celle de l'API e2e).
   const lifecycle = lifecycleForm(page);
-  await lifecycle.getByLabel("Date de publication").fill("2027-01-15T09:00");
+  await lifecycle.getByLabel("Date de publication").fill(inOneYear());
   await lifecycle.getByRole("button", { name: "Publier" }).click();
   await expect(lifecycle.getByRole("status")).toHaveText(
     "Article programmé.",

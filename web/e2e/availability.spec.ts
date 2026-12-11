@@ -42,8 +42,8 @@ test("agent can change availability", async ({ page }) => {
 });
 
 test("past date shows validation error", async ({ page }) => {
-  // Horloge de l'API en APP_ENV=test : MockClock figee au 2026-12-10, donc
-  // 2020-01-01 est sans ambiguite dans le passe.
+  // L'API e2e suit l'horloge reelle : 2020-01-01 est sans ambiguite dans le
+  // passe.
   await login(page, "owner");
   await openAvailabilityForm(page);
 

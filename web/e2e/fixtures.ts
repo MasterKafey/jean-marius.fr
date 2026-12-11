@@ -6,8 +6,8 @@ export { expect } from "@playwright/test";
 type Fixtures = {
   /**
    * Articles crees par le test, retires a la fin (reussite ou echec) : la base
-   * d'une stack reutilisee reste bornee, et l'horloge figee de l'API ne laisse
-   * pas s'accumuler des articles publies au meme instant en tete de /articles.
+   * d'une stack reutilisee reste bornee, et les articles publies « maintenant »
+   * ne s'accumulent pas en tete de /articles.
    */
   createdArticles: { track(id: string): void };
 };
