@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <!--
+        Contenu, révision en attente et anciens slugs en jsonb (types
+        case_study_content, case_study_pending_revision et string_list). Seuls les
+        champs interrogés ont leur colonne : statut, date de publication et slug.
+        La colonne slug, unique, n'est pas mappée (l'agrégat n'a pas de propriété
+        slug) : un déclencheur la recopie depuis content à chaque écriture, et
+        CaseStudySlugColumn l'ajoute au schéma attendu.
+    -->
+    <entity name="App\Portfolio\Domain\CaseStudy" table="case_studies">
+        <indexes>
+            <index name="idx_case_studies_status_published_at" columns="status,published_at"/>
+        </indexes>
+        <id name="id" type="guid"/>
+        <field name="status" type="string" length="16" enum-type="App\Shared\Domain\Publication\PublicationStatus"/>
+        <field name="publishedAt" column="published_at" type="datetimetz_immutable" nullable="true"/>
+        <field name="content" type="case_study_content"/>
+        <field name="pendingRevision" column="pending_revision" type="case_study_pending_revision" nullable="true"/>
+        <field name="formerSlugs" column="former_slugs" type="string_list"/>
+        <field name="version" type="integer" version="true"/>
+        <field name="createdAt" column="created_at" type="datetimetz_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
+    </entity>
+</doctrine-mapping>

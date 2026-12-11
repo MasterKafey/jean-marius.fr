@@ -502,6 +502,65 @@ final class CaseStudyContentTest extends TestCase
         }
     }
 
+    public function testToArrayIsTheCanonicalFormAndRoundTrips(): void
+    {
+        $content = $this->complete()->withChanges([
+            'seoTitle' => 'SEO', 'client' => 'C', 'period' => 'P', 'role' => 'R', 'stack' => ['PHP', 'Next.js'],
+            'figures' => [$this->figure(86.84, sourceUrl: 'https://archilan.fr')], 'coverMediaId' => 'm', 'coverAlt' => 'a',
+            'links' => [['label' => 'Site', 'href' => 'https://archilan.fr']],
+        ]);
+
+        $array = $content->toArray();
+
+        self::assertSame([
+            'title' => 'Archilan',
+            'seoTitle' => 'SEO',
+            'slug' => 'archilan',
+            'description' => 'Une description',
+            'client' => 'C',
+            'period' => 'P',
+            'role' => 'R',
+            'summary' => 'Un résumé',
+            'body' => 'Un corps',
+            'stack' => ['PHP', 'Next.js'],
+            'figures' => [['value' => 86.84, 'unit' => null, 'approximate' => false, 'label' => 'Comptes créés', 'asOf' => '2026-12-10', 'sourceUrl' => 'https://archilan.fr']],
+            'coverMediaId' => 'm',
+            'coverAlt' => 'a',
+            'links' => [['label' => 'Site', 'href' => 'https://archilan.fr']],
+        ], $array);
+        self::assertSame($array, CaseStudyContent::fromArray($array)->toArray());
+        self::assertSame($array, CaseStudyContent::fromArray(array_reverse($array, true))->toArray());
+    }
+
+    public function testFromArrayIsTolerantExceptForTheSlug(): void
+    {
+        $content = CaseStudyContent::fromArray([
+            'slug' => 'archilan',
+            'title' => 3,
+            'seoTitle' => ' ',
+            'stack' => [' PHP ', 4],
+            'figures' => ['x', ['value' => 12.0, 'label' => 'L', 'asOf' => '2026-12-10']],
+            'links' => 'x',
+        ]);
+
+        self::assertSame('', $content->title);
+        self::assertNull($content->seoTitle);
+        self::assertSame('', $content->description);
+        self::assertNull($content->client);
+        self::assertSame(['PHP', ''], $content->stack);
+        self::assertSame([null, 12], array_map(static fn(Figure $figure): int|float|null => $figure->value, $content->figures));
+        self::assertSame([], $content->links);
+
+        foreach ([[], ['slug' => 'Pas Un Slug'], ['slug' => 3]] as $data) {
+            try {
+                CaseStudyContent::fromArray($data);
+                self::fail('InvalidCaseStudy attendue.');
+            } catch (InvalidCaseStudy $e) {
+                self::assertSame('slug', $e->violations[0]['field']);
+            }
+        }
+    }
+
     public function testMarkdownFieldsExposeTheBody(): void
     {
         self::assertSame(

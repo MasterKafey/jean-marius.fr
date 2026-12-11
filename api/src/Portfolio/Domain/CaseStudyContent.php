@@ -85,6 +85,71 @@ final readonly class CaseStudyContent implements RevisableContent
     }
 
     /**
+     * Lecture tolérante, comme PageContent::fromArray : une clé absente ou
+     * d'un autre type vaut vide, et violations() le signale. Seul le slug,
+     * sans lequel l'étude de cas n'a pas d'adresse, doit être valide.
+     *
+     * @param array<mixed> $data forme de toArray()
+     *
+     * @throws InvalidCaseStudy slug absent ou au mauvais format
+     */
+    public static function fromArray(array $data): self
+    {
+        try {
+            $slug = Slug::fromString(Fields::text($data, 'slug'));
+        } catch (InvalidSlug $e) {
+            throw InvalidCaseStudy::withViolations($e->violations);
+        }
+
+        return new self(
+            title: Fields::text($data, 'title'),
+            slug: $slug,
+            seoTitle: Fields::optionalText($data, 'seoTitle'),
+            description: Fields::text($data, 'description'),
+            client: Fields::optionalText($data, 'client'),
+            period: Fields::optionalText($data, 'period'),
+            role: Fields::optionalText($data, 'role'),
+            summary: Fields::text($data, 'summary'),
+            body: Fields::text($data, 'body'),
+            stack: Fields::texts($data, 'stack'),
+            figures: array_map(Figure::fromArray(...), Fields::maps($data, 'figures')),
+            coverMediaId: Fields::optionalText($data, 'coverMediaId'),
+            coverAlt: Fields::optionalText($data, 'coverAlt'),
+            links: array_map(Link::fromArray(...), Fields::maps($data, 'links')),
+        );
+    }
+
+    /**
+     * Forme canonique : persistance, API et comparaison.
+     *
+     * @return array{
+     *     title: string, seoTitle: ?string, slug: string, description: string, client: ?string,
+     *     period: ?string, role: ?string, summary: string, body: string, stack: list<string>,
+     *     figures: list<array<string, mixed>>, coverMediaId: ?string, coverAlt: ?string,
+     *     links: list<array{label: string, href: string}>
+     * }
+     */
+    public function toArray(): array
+    {
+        return [
+            'title' => $this->title,
+            'seoTitle' => $this->seoTitle,
+            'slug' => $this->slug->value,
+            'description' => $this->description,
+            'client' => $this->client,
+            'period' => $this->period,
+            'role' => $this->role,
+            'summary' => $this->summary,
+            'body' => $this->body,
+            'stack' => $this->stack,
+            'figures' => $this->figuresArray($this->figures),
+            'coverMediaId' => $this->coverMediaId,
+            'coverAlt' => $this->coverAlt,
+            'links' => $this->linksArray($this->links),
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $fields clés de contenu uniquement ; "slug" accepte un Slug ou une chaîne,
      *                                     "stack" une liste de textes, "figures" et "links" une liste
      *                                     d'objets (Figure, Link) ou de tableaux (forme de toArray())

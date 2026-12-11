@@ -13,6 +13,13 @@ doctrine:
         schema_filter: '~^(?!(public\.)?(article_revisions|article_former_slugs)$)~'
         types:
             paris_date_immutable: App\Shared\Infrastructure\Doctrine\ParisDateImmutableType
+            # Documents jsonb : le domaine ne connaît que fromArray/toArray.
+            string_list: App\Shared\Infrastructure\Doctrine\StringListType
+            page_key: App\Pages\Infrastructure\Doctrine\PageKeyType
+            page_content: App\Pages\Infrastructure\Doctrine\PageContentType
+            page_pending_revision: App\Pages\Infrastructure\Doctrine\PagePendingRevisionType
+            case_study_content: App\Portfolio\Infrastructure\Doctrine\CaseStudyContentType
+            case_study_pending_revision: App\Portfolio\Infrastructure\Doctrine\CaseStudyPendingRevisionType
     orm:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore
@@ -61,6 +68,16 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Reviews/Infrastructure/Doctrine/mapping'
                 prefix: 'App\Reviews\Domain'
+            Pages:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Pages/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Pages\Domain'
+            Portfolio:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Portfolio/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Portfolio\Domain'
 
 when@test:
     doctrine:
