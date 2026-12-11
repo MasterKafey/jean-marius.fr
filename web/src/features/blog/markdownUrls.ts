@@ -8,7 +8,6 @@ const SCHEME = /^([a-zA-Z][a-zA-Z0-9+.-]*):/;
 // tabulations/sauts de ligne partout : `java\tscript:` est un schema. On
 // retire un sur-ensemble, c'est plus strict, jamais plus permissif.
 const IGNORED_BY_BROWSERS = /[\s\u0000-\u001f\u007f-\u009f]/g;
-const CONTROL_OR_SPACE = /[\s\u0000-\u001f\u007f-\u009f]/;
 
 const LINK_SCHEMES = new Set(["http", "https", "mailto"]);
 
@@ -27,16 +26,15 @@ export function safeLinkUrl(url: string): string {
   return "";
 }
 
-/** Image : https uniquement, ou chemin `/media/...` du meme site. */
+/** Chemin public d'un media du site : 32 caracteres d'empreinte et extension. */
+const SITE_MEDIA = /^\/media\/[a-f0-9]{32}\.(jpg|png|webp)$/;
+
+/**
+ * Image : uniquement un media envoye dans l'admin (`/media/<empreinte>.<ext>`).
+ * Toute autre URL, `https:` comprise, devient vide : l'image n'est pas rendue.
+ */
 export function safeImageUrl(url: string): string {
-  const trimmed = url.trim();
-  if (CONTROL_OR_SPACE.test(trimmed)) {
-    return "";
-  }
-  if (schemeOf(trimmed) === "https" || trimmed.startsWith("/media/")) {
-    return trimmed;
-  }
-  return "";
+  return SITE_MEDIA.test(url) ? url : "";
 }
 
 /** Lien externe : URL absolue http(s) ou `//hote`, vers un autre hote que le site. */

@@ -258,6 +258,17 @@ final class UploadMediaHandlerTest extends TestCase
                 return null;
             }
 
+            public function findByFile(string $file): ?Media
+            {
+                foreach ($this->medias as $media) {
+                    if ($media->file() === $file) {
+                        return $media;
+                    }
+                }
+
+                return null;
+            }
+
             public function save(Media $media): void
             {
                 $this->medias[$media->id()] = $media;

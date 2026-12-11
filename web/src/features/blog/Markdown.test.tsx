@@ -30,7 +30,7 @@ describe("Markdown", () => {
 
   it("strips img onerror", () => {
     const c = html(
-      '<img src="x" onerror="alert(1)">\n\n![ok](https://x.test/a.png)',
+      '<img src="x" onerror="alert(1)">\n\n![ok](/media/0123456789abcdef0123456789abcdef.png)',
     );
     expect(c.querySelector("[onerror]")).toBeNull();
     expect(c.querySelectorAll("img")).toHaveLength(1);
@@ -103,9 +103,9 @@ describe("Markdown", () => {
     expect(c.innerHTML.toLowerCase()).not.toContain("javascript:");
   });
 
-  it("allows only https and same-origin /media images, lazy and with alt", () => {
+  it("renders the site /media images, lazy and with alt", () => {
     const c = html(
-      "![Schema](https://cdn.test/a.png) ![Local](/media/0123456789abcdef0123456789abcdef.png)",
+      "![Schema](/media/0123456789abcdef0123456789abcdef.webp) ![Local](/media/0123456789abcdef0123456789abcdef.png)",
     );
     const imgs = c.querySelectorAll("img");
     expect(imgs).toHaveLength(2);
@@ -115,6 +115,16 @@ describe("Markdown", () => {
       "src",
       "/media/0123456789abcdef0123456789abcdef.png",
     );
+  });
+
+  it("Markdown drops external image", () => {
+    const c = html(
+      "![Schema](https://cdn.test/a.png)\n\n[![Lien](https://cdn.test/b.png)](https://cdn.test)\n\n![Ref][r]\n\n[r]: https://cdn.test/c.png",
+    );
+    expect(c.querySelector("img")).toBeNull();
+    expect(c.innerHTML).not.toContain("cdn.test/a.png");
+    expect(c.innerHTML).not.toContain("cdn.test/b.png");
+    expect(c.innerHTML).not.toContain("cdn.test/c.png");
   });
 
   it("refuses a protocol-relative image", () => {

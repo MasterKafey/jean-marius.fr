@@ -12,6 +12,8 @@ final class AdminArticlesTest extends WebTestCase
 {
     use AdminBlogApi;
 
+    private const string FOREIGN_IMAGE = 'Seules les images du site sont acceptées : envoyez l\'image dans l\'admin.';
+
     public function testAgentCreatesDraftAndSubmitsForReview(): void
     {
         $categoryId = $this->category();
@@ -230,6 +232,45 @@ final class AdminArticlesTest extends WebTestCase
             ['field' => 'categoryId', 'message' => 'Choisissez une catégorie.'],
             ['field' => 'coverMediaId', 'message' => 'Image introuvable.'],
         ]);
+    }
+
+    public function testArticleBodyWithForeignImageGets422(): void
+    {
+        $unknown = \sprintf('/media/%s.png', str_repeat('0', 32));
+
+        $this->call(ActorRole::Agent, 'POST', '/articles', [
+            'title' => 'Images',
+            'body' => \sprintf("![x](https://example.com/a.png)\n\n![y](%s)\n\n`![z](https://example.com/code.png)`", $unknown),
+        ]);
+
+        $this->assertViolations([
+            ['field' => 'body', 'message' => self::FOREIGN_IMAGE],
+            ['field' => 'body', 'message' => self::FOREIGN_IMAGE],
+        ]);
+        self::assertSame(0, $this->auditCount());
+    }
+
+    public function testEditBodyWithForeignImageGets422(): void
+    {
+        $article = $this->create(['title' => 'Brouillon']);
+
+        $this->call(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => 1, 'changes' => [
+            'body' => "[![x][logo]](https://example.com)\n\n[logo]: https://example.com/a.png",
+        ]]);
+
+        $this->assertViolations([['field' => 'body', 'message' => self::FOREIGN_IMAGE]]);
+    }
+
+    public function testArticleBodyWithOwnMediaIsAccepted(): void
+    {
+        $file = \sprintf('/media/%s.png', substr(hash('sha256', $this->mediaId()), 0, 32));
+        $body = \sprintf("![Schéma](%s \"Titre\")\n\n![Encore][s]\n\n[s]: <%s>", $file, $file);
+
+        $article = $this->create(['title' => 'Images', 'body' => $body]);
+
+        self::assertSame($body, $this->at($article, 'content', 'body'));
+        $edited = $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => 1, 'changes' => ['body' => $body . "\n\nSuite."]]);
+        self::assertSame('applied', $edited['outcome']);
     }
 
     public function testEditToSlugOfAnotherArticleGets422(): void

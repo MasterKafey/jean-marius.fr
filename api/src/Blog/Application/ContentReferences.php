@@ -9,12 +9,15 @@ use App\Blog\Domain\CategoryNotFound;
 use App\Blog\Domain\CategoryRepository;
 use App\Blog\Domain\InvalidArticle;
 use App\Blog\Domain\Slug;
+use App\Shared\Application\MediaCatalog;
+use App\Shared\Application\SiteImages;
 
 /**
  * Règles qui dépassent l'agrégat article : slug libre, catégorie et image de
- * couverture existantes. Seuls les champs fournis sont vérifiés : un champ
- * non modifié garde une valeur déjà vérifiée (slug réservé par cet article,
- * catégorie et média protégés par des clés étrangères).
+ * couverture existantes, images du corps envoyées dans l'admin. Seuls les
+ * champs fournis sont vérifiés : un champ non modifié garde une valeur déjà
+ * vérifiée (slug réservé par cet article, catégorie et média protégés par des
+ * clés étrangères, corps déjà contrôlé).
  */
 final readonly class ContentReferences
 {
@@ -24,6 +27,7 @@ final readonly class ContentReferences
         private ArticleRepository $articles,
         private CategoryRepository $categories,
         private MediaCatalog $media,
+        private SiteImages $siteImages,
     ) {}
 
     /**
@@ -49,6 +53,11 @@ final readonly class ContentReferences
         $coverMediaId = trim($fields['coverMediaId'] ?? '');
         if ('' !== $coverMediaId && !$this->media->exists($coverMediaId)) {
             $violations[] = ['field' => 'coverMediaId', 'message' => 'Image introuvable.'];
+        }
+
+        $body = $fields['body'] ?? null;
+        if (null !== $body) {
+            $violations = [...$violations, ...$this->siteImages->violations('body', $body)];
         }
 
         return $violations;

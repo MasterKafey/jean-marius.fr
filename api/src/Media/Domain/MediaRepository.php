@@ -16,5 +16,8 @@ interface MediaRepository
     /** Le média déjà enregistré pour cette empreinte (le même fichier envoyé deux fois). */
     public function findBySha256(string $sha256): ?Media;
 
+    /** Le média enregistré sous ce nom de fichier ({32 hex}.{extension}). */
+    public function findByFile(string $file): ?Media;
+
     public function save(Media $media): void;
 }
