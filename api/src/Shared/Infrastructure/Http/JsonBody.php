@@ -34,4 +34,24 @@ final class JsonBody
 
         return \is_array($payload) ? $payload : throw new InvalidJsonBody('Le corps doit être un objet JSON.');
     }
+
+    /**
+     * Comme decode(), mais les objets JSON restent des \stdClass : {} et []
+     * se distinguent, ce que demande une forme stricte (App\Shared\Application\Json\Shape).
+     * Le corps doit être un objet : une liste, même vide, donne 400.
+     *
+     * @param int<1, max> $depth profondeur maximale acceptée
+     *
+     * @throws InvalidJsonBody
+     */
+    public static function decodeObject(Request $request, int $depth = 3): \stdClass
+    {
+        try {
+            $payload = json_decode($request->getContent(), false, $depth, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new InvalidJsonBody('Corps JSON invalide.', 0, $e);
+        }
+
+        return $payload instanceof \stdClass ? $payload : throw new InvalidJsonBody('Le corps doit être un objet JSON.');
+    }
 }

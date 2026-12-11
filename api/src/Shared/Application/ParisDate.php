@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Blog\Application;
+namespace App\Shared\Application;
 
 /**
  * Les dates sont des instants ; les vues les rendent en ISO 8601 (DATE_ATOM)

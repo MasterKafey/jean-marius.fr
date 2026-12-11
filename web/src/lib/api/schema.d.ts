@@ -382,6 +382,235 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Les pages fixes, dans l'ordre de la navigation. */
+        get: operations["listPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pages/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une page, avec sa révision en attente. */
+        get: operations["getPage"];
+        /**
+         * Modifie une page.
+         * @description Seuls les champs présents changent ; "blocks" remplace toute la liste. La modification de l'agent, ou de Jean avec asRevision, devient l'unique révision en attente : le contenu en ligne ne change pas. Revenir exactement au contenu en ligne retire la révision (outcome unchanged). Toute valeur présente du mauvais type, et tout champ de bloc inconnu, donne « Valeur invalide. » sur son chemin ; null vide un champ facultatif.
+         */
+        put: operations["editPage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pages/{key}/revision/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Valide la révision en attente (compte de Jean uniquement).
+         * @description La révision remplace le contenu en ligne.
+         */
+        post: operations["approvePageRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/pages/{key}/revision/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rejette la révision en attente (compte de Jean uniquement). */
+        post: operations["rejectPageRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/case-studies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Études de cas, de la plus récente à la plus ancienne. */
+        get: operations["listCaseStudies"];
+        put?: never;
+        /** Crée une étude de cas en brouillon. */
+        post: operations["createCaseStudy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/case-studies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une étude de cas, avec sa révision en attente. */
+        get: operations["getCaseStudy"];
+        /**
+         * Modifie une étude de cas.
+         * @description Seuls les champs présents changent ; une liste (stack, figures, links) est remplacée entière. Sur une étude de cas publiée (même programmée), la modification de l'agent, ou de Jean avec asRevision, devient l'unique révision en attente : le contenu en ligne ne change pas. Revenir exactement au contenu en ligne retire la révision (outcome unchanged).
+         */
+        put: operations["editCaseStudy"];
+        post?: never;
+        /**
+         * Supprime une étude de cas (compte de Jean uniquement).
+         * @description Le corps {"version": int} est obligatoire : Jean supprime exactement l'état qu'il a vu. Une étude de cas publiée doit d'abord être dépubliée ; une étude de cas citée par une page (en ligne ou dans une révision en attente) ne peut pas être supprimée.
+         */
+        delete: operations["deleteCaseStudy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/case-studies/{id}/submit-for-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envoie un brouillon en relecture.
+         * @description Exige une étude de cas complète : titre, description, résumé, contenu, texte alternatif si une couverture est choisie.
+         */
+        post: operations["submitCaseStudyForReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/case-studies/{id}/back-to-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Renvoie une étude de cas en relecture vers les brouillons. */
+        post: operations["sendCaseStudyBackToDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/case-studies/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publie une étude de cas complète.
+         * @description L'agent ne publie que si Jean l'a autorisé (réglage agentCanPublish, le même que pour les articles), et jamais une étude de cas dépubliée. Une date future la programme.
+         */
+        post: operations["publishCaseStudy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/case-studies/{id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Dépublie une étude de cas (compte de Jean uniquement). */
+        post: operations["unpublishCaseStudy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/case-studies/{id}/revision/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Valide la révision en attente (compte de Jean uniquement).
+         * @description La révision remplace le contenu en ligne ; un changement de slug garde l'ancien (redirection 308).
+         */
+        post: operations["approveCaseStudyRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/case-studies/{id}/revision/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rejette la révision en attente (compte de Jean uniquement). */
+        post: operations["rejectCaseStudyRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/reviews": {
         parameters: {
             query?: never;
@@ -954,6 +1183,533 @@ export interface components {
              */
             version: number;
             changes: components["schemas"]["ReviewContentChanges"];
+        };
+        /** @enum {string} */
+        PageKey: "accueil" | "offre" | "a-propos" | "realisations";
+        /** @description Ligne de la liste des pages. */
+        PageAdminSummary: {
+            key: components["schemas"]["PageKey"];
+            /** @example Accueil */
+            label: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            updatedAt: string;
+            /** @description Une révision attend la validation de Jean. */
+            hasPendingRevision: boolean;
+        };
+        /** @description Lien saisi dans un contenu. */
+        Link: {
+            /** @example Voir l'offre */
+            label: string;
+            /**
+             * @description Chemin du site (/… ou #…), adresse https:// ou mailto:.
+             * @example /offre
+             */
+            href: string;
+        };
+        /** @description Portrait de l'accroche. */
+        Portrait: {
+            /**
+             * Format: uuid
+             * @description Média existant (POST /api/admin/media).
+             */
+            mediaId: string;
+            alt: string;
+        };
+        /** @description Accroche : premier bloc de la page, une seule fois. */
+        HeroBlock: {
+            /**
+             * Format: uuid
+             * @description UUID du bloc, stable d'une version à l'autre.
+             */
+            id: string;
+            /** @enum {string} */
+            type: "hero";
+            eyebrow: string | null;
+            title: string;
+            lead: string;
+            primaryCta: components["schemas"]["Link"];
+            secondaryCta: components["schemas"]["Link"] | null;
+            /** @description Portrait : image (POST /api/admin/media) et texte alternatif. */
+            portrait: components["schemas"]["Portrait"] | null;
+            /** @description Markdown. */
+            bio: string | null;
+        };
+        /** @description Texte libre en Markdown. */
+        RichTextBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "rich_text";
+            title: string | null;
+            /** @description Markdown ; seules les images du site sont acceptées. */
+            body: string;
+        };
+        /** @description Une étape. */
+        StepItem: {
+            label: string | null;
+            title: string;
+            text: string;
+        };
+        /** @description Étapes, numérotées ou non. */
+        StepsBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "steps";
+            title: string;
+            numbered: boolean;
+            items: components["schemas"]["StepItem"][];
+        };
+        /** @description Liste de points d'une étude de cas mise en avant. */
+        ChecklistParts: {
+            title: string;
+            items: string[];
+            footnote: string | null;
+        };
+        /** @description Étude de cas mise en avant. Sans titre ni introduction, le site reprend ceux de l'étude. */
+        CaseStudyHighlightBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "case_study_highlight";
+            eyebrow: string | null;
+            /**
+             * Format: uuid
+             * @description Étude de cas existante, quel que soit son statut.
+             */
+            caseStudyId: string;
+            title: string | null;
+            /** @description Markdown. */
+            intro: string | null;
+            quote: string | null;
+            checklist: components["schemas"]["ChecklistParts"] | null;
+            links: components["schemas"]["Link"][];
+        };
+        /** @description Liste de points. */
+        ChecklistBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "checklist";
+            title: string;
+            items: string[];
+            footnote: string | null;
+        };
+        /** @description Une mission passée. */
+        ReferenceItem: {
+            period: string | null;
+            title: string;
+            text: string;
+            /**
+             * Format: uuid
+             * @description Étude de cas existante, quel que soit son statut.
+             */
+            caseStudyId: string | null;
+        };
+        /** @description Références : missions passées, chacune pouvant renvoyer à une étude de cas. */
+        ReferencesBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "references";
+            title: string;
+            items: components["schemas"]["ReferenceItem"][];
+            footnote: string | null;
+        };
+        /** @description Avis affichés : au plus max, parmi ceux que Jean a choisi d'afficher. */
+        ReviewsBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "reviews";
+            title: string;
+            /** @example 3 */
+            max: number;
+        };
+        /** @description Une question et sa réponse. */
+        FaqItem: {
+            question: string;
+            /** @description Markdown. */
+            answer: string;
+        };
+        /** @description Questions fréquentes. */
+        FaqBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "faq";
+            title: string;
+            items: components["schemas"]["FaqItem"][];
+        };
+        /** @description Bandeau d'appel à l'action. */
+        CtaBlock: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "cta";
+            title: string;
+            /** @description Markdown. */
+            text: string | null;
+            button: components["schemas"]["Link"];
+            secondary: components["schemas"]["Link"] | null;
+            /** @description Affiche la disponibilité de Jean. */
+            showAvailability: boolean;
+        };
+        /** @description Contenu d'une page (en ligne ou révision), dans la forme que "changes" accepte telle quelle. */
+        PageContentView: {
+            /** @description Titre pour les moteurs de recherche. */
+            seoTitle: string | null;
+            description: string;
+            /** @description Blocs, dans l'ordre d'affichage (30 au plus, l'accroche en tête). Le champ type distingue les blocs. */
+            blocks: (components["schemas"]["HeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["CaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["ReferencesBlock"] | components["schemas"]["ReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"])[];
+        };
+        /** @description Révision en attente d'une page : seul Jean la valide ou la rejette. */
+        PagePendingRevisionView: {
+            /** @description Contenu complet proposé. */
+            content: components["schemas"]["PageContentView"];
+            /** @description Rôle de l'auteur de la révision. */
+            authorRole: components["schemas"]["ActorRole"];
+            /**
+             * Format: date-time
+             * @description Date de la révision (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            createdAt: string;
+            /**
+             * @description seoTitle, description et blocks[<id>] (bloc ajouté, retiré, modifié ou déplacé) qui diffèrent du contenu en ligne, par ordre alphabétique.
+             * @example [
+             *       "blocks[0190aaaa-0000-7000-8000-000000000000]",
+             *       "description"
+             *     ]
+             */
+            changedFields: string[];
+        };
+        /** @description Page vue par l'administration. */
+        PageAdminView: {
+            key: components["schemas"]["PageKey"];
+            /** @example À propos */
+            label: string;
+            /**
+             * @description Version courante, à renvoyer avec toute écriture (verrou optimiste).
+             * @example 3
+             */
+            version: number;
+            /** @description Contenu en ligne. */
+            content: components["schemas"]["PageContentView"];
+            /** @description Révision en attente, ou null. */
+            pendingRevision: components["schemas"]["PagePendingRevisionView"] | null;
+            /**
+             * Format: date-time
+             * @description Dernier changement : contenu ou révision (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            updatedAt: string;
+        };
+        /** @description Champs de contenu modifiés (les autres sont conservés). */
+        PageContentChanges: {
+            /**
+             * @description null le retire.
+             * @default null
+             */
+            seoTitle: string | null;
+            /** @default null */
+            description: string;
+            /**
+             * @description Remplace toute la liste. Un bloc garde son id d'une version à l'autre ; un champ facultatif accepte null.
+             * @default null
+             */
+            blocks: (components["schemas"]["HeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["CaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["ReferencesBlock"] | components["schemas"]["ReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"])[];
+        };
+        /** @description Modification d'une page. */
+        EditPageRequest: {
+            /**
+             * @description Version lue par le client (409 si elle n'est plus courante).
+             * @example 3
+             */
+            version: number;
+            changes: components["schemas"]["PageContentChanges"];
+            /**
+             * @description Jean propose sa modification comme révision. Celle de l'agent l'est toujours.
+             * @default false
+             */
+            asRevision: boolean;
+        };
+        /** @description Résultat de la modification d'une page. */
+        EditPageResult: {
+            /** @description applied : contenu en ligne modifié ; revision_saved : révision en attente de Jean ; unchanged : rien à enregistrer. */
+            outcome: components["schemas"]["EditOutcome"];
+            page: components["schemas"]["PageAdminView"];
+        };
+        /** @description Version de la page que le client a lue : la décision porte exactement sur cet état. */
+        PageVersionRequest: {
+            /**
+             * @description Version lue (409 si elle n'est plus courante).
+             * @example 3
+             */
+            version: number;
+        };
+        /** @description Chiffre clé d'une étude de cas. */
+        Figure: {
+            /**
+             * @description Nombre (2 décimales au plus, 1e12 au plus en valeur absolue), formaté par le front.
+             * @example 86.8
+             */
+            value: number;
+            /** @example % */
+            unit: string | null;
+            /** @description Valeur approchée : affichée précédée de « ≈ ». */
+            approximate: boolean;
+            /** @example Couverture de tests */
+            label: string;
+            /**
+             * Format: date
+             * @description Date du chiffre, AAAA-MM-JJ, jamais dans le futur.
+             * @example 2026-11-30
+             */
+            asOf: string;
+            /** @description Source, adresse https://. */
+            sourceUrl: string | null;
+        };
+        /** @description Contenu d'une étude de cas (en ligne ou révision). */
+        CaseStudyContentView: {
+            title: string;
+            /** @description Titre pour les moteurs de recherche, sinon le titre. */
+            seoTitle: string | null;
+            /** @example plateforme-archilan */
+            slug: string;
+            /** @description Vide possible tant que l'étude de cas est un brouillon. */
+            description: string;
+            client: string | null;
+            period: string | null;
+            role: string | null;
+            /** @description Vide possible tant que l'étude de cas est un brouillon. */
+            summary: string;
+            /** @description Corps en Markdown (HTML brut non interprété). */
+            body: string;
+            stack: string[];
+            figures: components["schemas"]["Figure"][];
+            /**
+             * Format: uuid
+             * @description Image de couverture (POST /api/admin/media).
+             */
+            coverMediaId: string | null;
+            /** @description Texte alternatif de la couverture. */
+            coverAlt: string | null;
+            /**
+             * @description Chemin public de la couverture, servi par le front.
+             * @example /media/0123456789abcdef0123456789abcdef.png
+             */
+            coverUrl: string | null;
+            links: components["schemas"]["Link"][];
+        };
+        /** @description Révision en attente d'une étude de cas publiée : seul Jean la valide ou la rejette. */
+        CaseStudyPendingRevisionView: {
+            /** @description Contenu complet proposé. */
+            content: components["schemas"]["CaseStudyContentView"];
+            /** @description Rôle de l'auteur de la révision. */
+            authorRole: components["schemas"]["ActorRole"];
+            /**
+             * Format: date-time
+             * @description Date de la révision (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            createdAt: string;
+            /**
+             * @description Champs qui diffèrent du contenu en ligne, par ordre alphabétique.
+             * @example [
+             *       "figures",
+             *       "title"
+             *     ]
+             */
+            changedFields: string[];
+        };
+        /** @description Étude de cas vue par l'administration. */
+        CaseStudyAdminView: {
+            /** Format: uuid */
+            id: string;
+            /** @description Brouillon, En relecture, Publié (ou Programmé), Dépublié. */
+            status: components["schemas"]["PublicationStatus"];
+            /** @description Publiée avec une date future : « Programmé », pas encore visible. */
+            scheduled: boolean;
+            /**
+             * @description Version courante, à renvoyer avec toute écriture (verrou optimiste).
+             * @example 3
+             */
+            version: number;
+            /** @description Contenu en ligne. */
+            content: components["schemas"]["CaseStudyContentView"];
+            /** @description Révision en attente, ou null. */
+            pendingRevision: components["schemas"]["CaseStudyPendingRevisionView"] | null;
+            /**
+             * Format: date-time
+             * @description Date de publication (ISO 8601, heure de Paris), null si jamais publiée.
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            publishedAt: string | null;
+            /** @description Anciens slugs, redirigés vers le slug courant (308). */
+            formerSlugs: string[];
+            /**
+             * Format: date-time
+             * @description Création (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Dernier changement : contenu, statut ou révision (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            updatedAt: string;
+        };
+        /** @description Ligne de la liste des études de cas. */
+        CaseStudyAdminSummary: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["PublicationStatus"];
+            /** @description Publiée avec une date future : « Programmé ». */
+            scheduled: boolean;
+            /** @description Titre en ligne. */
+            title: string;
+            /** @description Slug en ligne. */
+            slug: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            publishedAt: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            updatedAt: string;
+            /** @description Une révision attend la validation de Jean. */
+            hasPendingRevision: boolean;
+        };
+        /** @description Contenu d'une nouvelle étude de cas. */
+        CaseStudyContentInput: {
+            title: string;
+            /**
+             * @description Facultatif : déduit du titre (suffixé -2, -3… s'il est pris).
+             * @default null
+             */
+            slug: string;
+            /** @default null */
+            seoTitle: string | null;
+            /** @default null */
+            description: string;
+            /** @default null */
+            client: string | null;
+            /** @default null */
+            period: string | null;
+            /** @default null */
+            role: string | null;
+            /** @default null */
+            summary: string;
+            /**
+             * @description Markdown ; seules les images du site sont acceptées.
+             * @default null
+             */
+            body: string;
+            /**
+             * @description Une technologie par élément.
+             * @default null
+             */
+            stack: string[] | null;
+            /** @default null */
+            figures: components["schemas"]["Figure"][] | null;
+            /**
+             * Format: uuid
+             * @description Média existant (POST /api/admin/media).
+             * @default null
+             */
+            coverMediaId: string | null;
+            /**
+             * @description Obligatoire pour publier si une couverture est choisie.
+             * @default null
+             */
+            coverAlt: string | null;
+            /** @default null */
+            links: components["schemas"]["Link"][] | null;
+        };
+        /** @description Champs de contenu modifiés (les autres sont conservés ; une liste est remplacée entière, null la vide). */
+        CaseStudyContentChanges: {
+            /** @default null */
+            title: string;
+            /** @default null */
+            slug: string;
+            /** @default null */
+            seoTitle: string | null;
+            /** @default null */
+            description: string;
+            /** @default null */
+            client: string | null;
+            /** @default null */
+            period: string | null;
+            /** @default null */
+            role: string | null;
+            /** @default null */
+            summary: string;
+            /** @default null */
+            body: string;
+            /** @default null */
+            stack: string[] | null;
+            /** @default null */
+            figures: components["schemas"]["Figure"][] | null;
+            /**
+             * Format: uuid
+             * @default null
+             */
+            coverMediaId: string | null;
+            /** @default null */
+            coverAlt: string | null;
+            /** @default null */
+            links: components["schemas"]["Link"][] | null;
+        };
+        /** @description Modification d'une étude de cas. */
+        EditCaseStudyRequest: {
+            /**
+             * @description Version lue par le client (409 si elle n'est plus courante).
+             * @example 3
+             */
+            version: number;
+            changes: components["schemas"]["CaseStudyContentChanges"];
+            /**
+             * @description Étude de cas publiée : Jean propose sa modification comme révision. Celle de l'agent l'est toujours.
+             * @default false
+             */
+            asRevision: boolean;
+        };
+        /** @description Résultat de la modification d'une étude de cas. */
+        EditCaseStudyResult: {
+            /** @description applied : contenu en ligne modifié ; revision_saved : révision en attente de Jean ; unchanged : rien à enregistrer. */
+            outcome: components["schemas"]["EditOutcome"];
+            caseStudy: components["schemas"]["CaseStudyAdminView"];
+        };
+        /** @description Version de l'étude de cas que le client a lue : l'action porte exactement sur cet état. */
+        CaseStudyVersionRequest: {
+            /**
+             * @description Version lue (409 si elle n'est plus courante).
+             * @example 3
+             */
+            version: number;
+        };
+        /** @description Publication d'une étude de cas. */
+        PublishCaseStudyRequest: {
+            /**
+             * @description Version lue (409 si elle n'est plus courante).
+             * @example 3
+             */
+            version: number;
+            /**
+             * Format: date-time
+             * @description ISO 8601 avec décalage (secondes facultatives). Passée : antidatage ; future : programmation. Sans date : maintenant, ou la date de première publication.
+             * @default null
+             * @example 2027-01-05T09:00:00+01:00
+             */
+            publishedAt: string | null;
         };
         /** @description Erreur applicative. */
         Error: {
@@ -2390,6 +3146,1053 @@ export interface operations {
                 };
             };
             /** @description Fichier refusé. Champ possible : file. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    listPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Les 4 pages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAdminSummary"][];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Clé de la page. */
+                key: "accueil" | "offre" | "a-propos" | "realisations";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description La page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAdminView"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Page inconnue. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Clé de la page. */
+                key: "accueil" | "offre" | "a-propos" | "realisations";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditPageRequest"];
+            };
+        };
+        responses: {
+            /** @description Modification appliquée, enregistrée comme révision, ou sans effet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditPageResult"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Page inconnue. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : la page a été modifiée entre-temps. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Données invalides. Champs possibles : version, changes, asRevision, seoTitle, description, blocks, et blocks[i].<champ> (par exemple blocks[0].primaryCta.href, blocks[2].items[0].title). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    approvePageRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Clé de la page. */
+                key: "accueil" | "offre" | "a-propos" | "realisations";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Révision validée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Page inconnue. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : la révision a changé depuis que Jean l'a vue. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Aucune révision, ou révision invalide. Champs possibles : version, revision, seoTitle, description, blocks, et blocks[i].<champ> (par exemple blocks[0].primaryCta.href, blocks[2].items[0].title). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    rejectPageRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Clé de la page. */
+                key: "accueil" | "offre" | "a-propos" | "realisations";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Révision rejetée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Page inconnue. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : la révision a changé depuis que Jean l'a vue. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Aucune révision en attente. Champs possibles : version, revision. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    listCaseStudies: {
+        parameters: {
+            query?: {
+                /** @description Filtre facultatif par statut. */
+                status?: "draft" | "in_review" | "published" | "unpublished";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste des études de cas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminSummary"][];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Statut inconnu. Champ possible : status. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    createCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyContentInput"];
+            };
+        };
+        responses: {
+            /** @description Brouillon créé. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Données invalides : valeur mal typée ou clé inconnue (« Valeur invalide. »), ou règle du contenu. Champs possibles : title, seoTitle, slug, description, client, period, role, summary, body, stack, stack[i], figures, figures[i].<champ>, coverMediaId, coverAlt, links, links[i].<champ>. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    getCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description L'étude de cas. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminView"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditCaseStudyRequest"];
+            };
+        };
+        responses: {
+            /** @description Modification appliquée, enregistrée comme révision, ou sans effet. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditCaseStudyResult"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : l'étude de cas a été modifiée entre-temps. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Données invalides. Champs possibles : version, changes, asRevision, title, seoTitle, slug, description, client, period, role, summary, body, stack, stack[i], figures, figures[i].<champ>, coverMediaId, coverAlt, links, links[i].<champ>. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    deleteCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Étude de cas supprimée. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Corps absent ou JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : l'étude de cas a été modifiée entre-temps. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version absente, étude de cas encore publiée, ou utilisée sur une page (« Cette étude de cas est utilisée sur une page. »). Champs possibles : version, status, id. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    submitCaseStudyForReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Étude de cas en relecture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas incomplète ou pas en brouillon. Champs possibles : version, status, title, seoTitle, description, summary, body, coverAlt, figures[i].<champ>, links[i].<champ>. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    sendCaseStudyBackToDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Étude de cas en brouillon. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas pas en relecture. Champs possibles : version, status. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    publishCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishCaseStudyRequest"];
+            };
+        };
+        responses: {
+            /** @description Étude de cas publiée ou programmée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description L'agent n'a pas le droit de publier. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas incomplète, déjà publiée ou date invalide. Champs possibles : version, publishedAt, status, title, seoTitle, description, summary, body, coverAlt, figures[i].<champ>, links[i].<champ>. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    unpublishCaseStudy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Étude de cas dépubliée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas pas publiée. Champs possibles : version, status. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    approveCaseStudyRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Révision validée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : la révision a changé depuis que Jean l'a vue. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Aucune révision, ou révision invalide. Champs possibles : version, revision, title, seoTitle, description, summary, body, coverAlt, figures[i].<champ>, links[i].<champ>. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    rejectCaseStudyRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseStudyVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description Révision rejetée. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseStudyAdminView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Étude de cas introuvable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version périmée : la révision a changé depuis que Jean l'a vue. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Aucune révision en attente. Champs possibles : version, revision. */
             422: {
                 headers: {
                     [name: string]: unknown;

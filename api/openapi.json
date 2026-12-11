@@ -1771,6 +1771,1435 @@
                 ]
             }
         },
+        "/api/admin/pages": {
+            "get": {
+                "tags": [
+                    "Pages"
+                ],
+                "summary": "Les pages fixes, dans l'ordre de la navigation.",
+                "operationId": "listPages",
+                "responses": {
+                    "200": {
+                        "description": "Les 4 pages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PageAdminSummary"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/pages/{key}": {
+            "get": {
+                "tags": [
+                    "Pages"
+                ],
+                "summary": "Une page, avec sa révision en attente.",
+                "operationId": "getPage",
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "description": "Clé de la page.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "accueil",
+                                "offre",
+                                "a-propos",
+                                "realisations"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "La page.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PageAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Page inconnue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Pages"
+                ],
+                "summary": "Modifie une page.",
+                "description": "Seuls les champs présents changent ; \"blocks\" remplace toute la liste. La modification de l'agent, ou de Jean avec asRevision, devient l'unique révision en attente : le contenu en ligne ne change pas. Revenir exactement au contenu en ligne retire la révision (outcome unchanged). Toute valeur présente du mauvais type, et tout champ de bloc inconnu, donne « Valeur invalide. » sur son chemin ; null vide un champ facultatif.",
+                "operationId": "editPage",
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "description": "Clé de la page.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "accueil",
+                                "offre",
+                                "a-propos",
+                                "realisations"
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EditPageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Modification appliquée, enregistrée comme révision, ou sans effet.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EditPageResult"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Page inconnue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée : la page a été modifiée entre-temps.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Données invalides. Champs possibles : version, changes, asRevision, seoTitle, description, blocks, et blocks[i].<champ> (par exemple blocks[0].primaryCta.href, blocks[2].items[0].title).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/pages/{key}/revision/approve": {
+            "post": {
+                "tags": [
+                    "Pages"
+                ],
+                "summary": "Valide la révision en attente (compte de Jean uniquement).",
+                "description": "La révision remplace le contenu en ligne.",
+                "operationId": "approvePageRevision",
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "description": "Clé de la page.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "accueil",
+                                "offre",
+                                "a-propos",
+                                "realisations"
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PageVersionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Révision validée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PageAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Page inconnue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée : la révision a changé depuis que Jean l'a vue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Aucune révision, ou révision invalide. Champs possibles : version, revision, seoTitle, description, blocks, et blocks[i].<champ> (par exemple blocks[0].primaryCta.href, blocks[2].items[0].title).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/pages/{key}/revision/reject": {
+            "post": {
+                "tags": [
+                    "Pages"
+                ],
+                "summary": "Rejette la révision en attente (compte de Jean uniquement).",
+                "operationId": "rejectPageRevision",
+                "parameters": [
+                    {
+                        "name": "key",
+                        "in": "path",
+                        "description": "Clé de la page.",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "accueil",
+                                "offre",
+                                "a-propos",
+                                "realisations"
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PageVersionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Révision rejetée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PageAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Page inconnue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée : la révision a changé depuis que Jean l'a vue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Aucune révision en attente. Champs possibles : version, revision.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/case-studies": {
+            "get": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Études de cas, de la plus récente à la plus ancienne.",
+                "operationId": "listCaseStudies",
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "description": "Filtre facultatif par statut.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "draft",
+                                "in_review",
+                                "published",
+                                "unpublished"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Liste des études de cas.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/CaseStudyAdminSummary"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Statut inconnu. Champ possible : status.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Crée une étude de cas en brouillon.",
+                "operationId": "createCaseStudy",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CaseStudyContentInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Brouillon créé.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CaseStudyAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Données invalides : valeur mal typée ou clé inconnue (« Valeur invalide. »), ou règle du contenu. Champs possibles : title, seoTitle, slug, description, client, period, role, summary, body, stack, stack[i], figures, figures[i].<champ>, coverMediaId, coverAlt, links, links[i].<champ>.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/case-studies/{id}": {
+            "get": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Une étude de cas, avec sa révision en attente.",
+                "operationId": "getCaseStudy",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "L'étude de cas.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CaseStudyAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            },
+            "put": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Modifie une étude de cas.",
+                "description": "Seuls les champs présents changent ; une liste (stack, figures, links) est remplacée entière. Sur une étude de cas publiée (même programmée), la modification de l'agent, ou de Jean avec asRevision, devient l'unique révision en attente : le contenu en ligne ne change pas. Revenir exactement au contenu en ligne retire la révision (outcome unchanged).",
+                "operationId": "editCaseStudy",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EditCaseStudyRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Modification appliquée, enregistrée comme révision, ou sans effet.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EditCaseStudyResult"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée : l'étude de cas a été modifiée entre-temps.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Données invalides. Champs possibles : version, changes, asRevision, title, seoTitle, slug, description, client, period, role, summary, body, stack, stack[i], figures, figures[i].<champ>, coverMediaId, coverAlt, links, links[i].<champ>.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Supprime une étude de cas (compte de Jean uniquement).",
+                "description": "Le corps {\"version\": int} est obligatoire : Jean supprime exactement l'état qu'il a vu. Une étude de cas publiée doit d'abord être dépubliée ; une étude de cas citée par une page (en ligne ou dans une révision en attente) ne peut pas être supprimée.",
+                "operationId": "deleteCaseStudy",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CaseStudyVersionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "204": {
+                        "description": "Étude de cas supprimée."
+                    },
+                    "400": {
+                        "description": "Corps absent ou JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée : l'étude de cas a été modifiée entre-temps.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Version absente, étude de cas encore publiée, ou utilisée sur une page (« Cette étude de cas est utilisée sur une page. »). Champs possibles : version, status, id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/case-studies/{id}/submit-for-review": {
+            "post": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Envoie un brouillon en relecture.",
+                "description": "Exige une étude de cas complète : titre, description, résumé, contenu, texte alternatif si une couverture est choisie.",
+                "operationId": "submitCaseStudyForReview",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CaseStudyVersionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Étude de cas en relecture.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CaseStudyAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Étude de cas incomplète ou pas en brouillon. Champs possibles : version, status, title, seoTitle, description, summary, body, coverAlt, figures[i].<champ>, links[i].<champ>.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/case-studies/{id}/back-to-draft": {
+            "post": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Renvoie une étude de cas en relecture vers les brouillons.",
+                "operationId": "sendCaseStudyBackToDraft",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CaseStudyVersionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Étude de cas en brouillon.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CaseStudyAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Étude de cas pas en relecture. Champs possibles : version, status.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/case-studies/{id}/publish": {
+            "post": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Publie une étude de cas complète.",
+                "description": "L'agent ne publie que si Jean l'a autorisé (réglage agentCanPublish, le même que pour les articles), et jamais une étude de cas dépubliée. Une date future la programme.",
+                "operationId": "publishCaseStudy",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PublishCaseStudyRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Étude de cas publiée ou programmée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CaseStudyAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "L'agent n'a pas le droit de publier.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Étude de cas incomplète, déjà publiée ou date invalide. Champs possibles : version, publishedAt, status, title, seoTitle, description, summary, body, coverAlt, figures[i].<champ>, links[i].<champ>.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/case-studies/{id}/unpublish": {
+            "post": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Dépublie une étude de cas (compte de Jean uniquement).",
+                "operationId": "unpublishCaseStudy",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CaseStudyVersionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Étude de cas dépubliée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CaseStudyAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Étude de cas pas publiée. Champs possibles : version, status.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/case-studies/{id}/revision/approve": {
+            "post": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Valide la révision en attente (compte de Jean uniquement).",
+                "description": "La révision remplace le contenu en ligne ; un changement de slug garde l'ancien (redirection 308).",
+                "operationId": "approveCaseStudyRevision",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CaseStudyVersionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Révision validée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CaseStudyAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée : la révision a changé depuis que Jean l'a vue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Aucune révision, ou révision invalide. Champs possibles : version, revision, title, seoTitle, description, summary, body, coverAlt, figures[i].<champ>, links[i].<champ>.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/case-studies/{id}/revision/reject": {
+            "post": {
+                "tags": [
+                    "Réalisations"
+                ],
+                "summary": "Rejette la révision en attente (compte de Jean uniquement).",
+                "operationId": "rejectCaseStudyRevision",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CaseStudyVersionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Révision rejetée.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CaseStudyAdminView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Étude de cas introuvable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Version périmée : la révision a changé depuis que Jean l'a vue.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Aucune révision en attente. Champs possibles : version, revision.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
         "/api/admin/reviews": {
             "get": {
                 "tags": [
@@ -3295,6 +4724,1531 @@
                 },
                 "type": "object"
             },
+            "PageKey": {
+                "type": "string",
+                "enum": [
+                    "accueil",
+                    "offre",
+                    "a-propos",
+                    "realisations"
+                ]
+            },
+            "PageAdminSummary": {
+                "description": "Ligne de la liste des pages.",
+                "required": [
+                    "key",
+                    "label",
+                    "updatedAt",
+                    "hasPendingRevision"
+                ],
+                "properties": {
+                    "key": {
+                        "$ref": "#/components/schemas/PageKey"
+                    },
+                    "label": {
+                        "type": "string",
+                        "example": "Accueil"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "hasPendingRevision": {
+                        "description": "Une révision attend la validation de Jean.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "Link": {
+                "description": "Lien saisi dans un contenu.",
+                "required": [
+                    "label",
+                    "href"
+                ],
+                "properties": {
+                    "label": {
+                        "type": "string",
+                        "example": "Voir l'offre",
+                        "maxLength": 40
+                    },
+                    "href": {
+                        "description": "Chemin du site (/… ou #…), adresse https:// ou mailto:.",
+                        "type": "string",
+                        "example": "/offre",
+                        "maxLength": 500
+                    }
+                },
+                "type": "object"
+            },
+            "Portrait": {
+                "description": "Portrait de l'accroche.",
+                "required": [
+                    "mediaId",
+                    "alt"
+                ],
+                "properties": {
+                    "mediaId": {
+                        "description": "Média existant (POST /api/admin/media).",
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "alt": {
+                        "type": "string",
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
+            "HeroBlock": {
+                "description": "Accroche : premier bloc de la page, une seule fois.",
+                "required": [
+                    "id",
+                    "type",
+                    "eyebrow",
+                    "title",
+                    "lead",
+                    "primaryCta",
+                    "secondaryCta",
+                    "portrait",
+                    "bio"
+                ],
+                "properties": {
+                    "id": {
+                        "description": "UUID du bloc, stable d'une version à l'autre.",
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "hero"
+                        ]
+                    },
+                    "eyebrow": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 80
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "lead": {
+                        "type": "string",
+                        "maxLength": 400
+                    },
+                    "primaryCta": {
+                        "$ref": "#/components/schemas/Link"
+                    },
+                    "secondaryCta": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Link"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "portrait": {
+                        "description": "Portrait : image (POST /api/admin/media) et texte alternatif.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Portrait"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "bio": {
+                        "description": "Markdown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 300
+                    }
+                },
+                "type": "object"
+            },
+            "RichTextBlock": {
+                "description": "Texte libre en Markdown.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "body"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "rich_text"
+                        ]
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 120
+                    },
+                    "body": {
+                        "description": "Markdown ; seules les images du site sont acceptées.",
+                        "type": "string",
+                        "maxLength": 20000
+                    }
+                },
+                "type": "object"
+            },
+            "StepItem": {
+                "description": "Une étape.",
+                "required": [
+                    "label",
+                    "title",
+                    "text"
+                ],
+                "properties": {
+                    "label": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 400
+                    }
+                },
+                "type": "object"
+            },
+            "StepsBlock": {
+                "description": "Étapes, numérotées ou non.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "numbered",
+                    "items"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "steps"
+                        ]
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "numbered": {
+                        "type": "boolean"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StepItem"
+                        },
+                        "maxItems": 6,
+                        "minItems": 1
+                    }
+                },
+                "type": "object"
+            },
+            "ChecklistParts": {
+                "description": "Liste de points d'une étude de cas mise en avant.",
+                "required": [
+                    "title",
+                    "items",
+                    "footnote"
+                ],
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 120
+                        },
+                        "maxItems": 8,
+                        "minItems": 1
+                    },
+                    "footnote": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
+            "CaseStudyHighlightBlock": {
+                "description": "Étude de cas mise en avant. Sans titre ni introduction, le site reprend ceux de l'étude.",
+                "required": [
+                    "id",
+                    "type",
+                    "eyebrow",
+                    "caseStudyId",
+                    "title",
+                    "intro",
+                    "quote",
+                    "checklist",
+                    "links"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "case_study_highlight"
+                        ]
+                    },
+                    "eyebrow": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
+                    },
+                    "caseStudyId": {
+                        "description": "Étude de cas existante, quel que soit son statut.",
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 120
+                    },
+                    "intro": {
+                        "description": "Markdown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 1000
+                    },
+                    "quote": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 300
+                    },
+                    "checklist": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/ChecklistParts"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Link"
+                        },
+                        "maxItems": 3
+                    }
+                },
+                "type": "object"
+            },
+            "ChecklistBlock": {
+                "description": "Liste de points.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "items",
+                    "footnote"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "checklist"
+                        ]
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 120
+                        },
+                        "maxItems": 8,
+                        "minItems": 1
+                    },
+                    "footnote": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
+            "ReferenceItem": {
+                "description": "Une mission passée.",
+                "required": [
+                    "period",
+                    "title",
+                    "text",
+                    "caseStudyId"
+                ],
+                "properties": {
+                    "period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "text": {
+                        "type": "string",
+                        "maxLength": 300
+                    },
+                    "caseStudyId": {
+                        "description": "Étude de cas existante, quel que soit son statut.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    }
+                },
+                "type": "object"
+            },
+            "ReferencesBlock": {
+                "description": "Références : missions passées, chacune pouvant renvoyer à une étude de cas.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "items",
+                    "footnote"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "references"
+                        ]
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReferenceItem"
+                        },
+                        "maxItems": 4,
+                        "minItems": 1
+                    },
+                    "footnote": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
+            "ReviewsBlock": {
+                "description": "Avis affichés : au plus max, parmi ceux que Jean a choisi d'afficher.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "max"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "reviews"
+                        ]
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "max": {
+                        "type": "integer",
+                        "example": 3,
+                        "maximum": 6,
+                        "minimum": 1
+                    }
+                },
+                "type": "object"
+            },
+            "FaqItem": {
+                "description": "Une question et sa réponse.",
+                "required": [
+                    "question",
+                    "answer"
+                ],
+                "properties": {
+                    "question": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "answer": {
+                        "description": "Markdown.",
+                        "type": "string",
+                        "maxLength": 2000
+                    }
+                },
+                "type": "object"
+            },
+            "FaqBlock": {
+                "description": "Questions fréquentes.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "items"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "faq"
+                        ]
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FaqItem"
+                        },
+                        "maxItems": 20,
+                        "minItems": 1
+                    }
+                },
+                "type": "object"
+            },
+            "CtaBlock": {
+                "description": "Bandeau d'appel à l'action.",
+                "required": [
+                    "id",
+                    "type",
+                    "title",
+                    "text",
+                    "button",
+                    "secondary",
+                    "showAvailability"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "cta"
+                        ]
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "text": {
+                        "description": "Markdown.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 600
+                    },
+                    "button": {
+                        "$ref": "#/components/schemas/Link"
+                    },
+                    "secondary": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/Link"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "showAvailability": {
+                        "description": "Affiche la disponibilité de Jean.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "PageContentView": {
+                "description": "Contenu d'une page (en ligne ou révision), dans la forme que \"changes\" accepte telle quelle.",
+                "required": [
+                    "seoTitle",
+                    "description",
+                    "blocks"
+                ],
+                "properties": {
+                    "seoTitle": {
+                        "description": "Titre pour les moteurs de recherche.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 70
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "blocks": {
+                        "description": "Blocs, dans l'ordre d'affichage (30 au plus, l'accroche en tête). Le champ type distingue les blocs.",
+                        "type": "array",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/HeroBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/RichTextBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/StepsBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CaseStudyHighlightBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ChecklistBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ReferencesBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ReviewsBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/FaqBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CtaBlock"
+                                }
+                            ]
+                        },
+                        "maxItems": 30
+                    }
+                },
+                "type": "object"
+            },
+            "PagePendingRevisionView": {
+                "description": "Révision en attente d'une page : seul Jean la valide ou la rejette.",
+                "required": [
+                    "content",
+                    "authorRole",
+                    "createdAt",
+                    "changedFields"
+                ],
+                "properties": {
+                    "content": {
+                        "$ref": "#/components/schemas/PageContentView",
+                        "description": "Contenu complet proposé."
+                    },
+                    "authorRole": {
+                        "$ref": "#/components/schemas/ActorRole",
+                        "description": "Rôle de l'auteur de la révision."
+                    },
+                    "createdAt": {
+                        "description": "Date de la révision (ISO 8601, heure de Paris).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "changedFields": {
+                        "description": "seoTitle, description et blocks[<id>] (bloc ajouté, retiré, modifié ou déplacé) qui diffèrent du contenu en ligne, par ordre alphabétique.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "blocks[0190aaaa-0000-7000-8000-000000000000]",
+                            "description"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "PageAdminView": {
+                "description": "Page vue par l'administration.",
+                "required": [
+                    "key",
+                    "label",
+                    "version",
+                    "content",
+                    "pendingRevision",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "key": {
+                        "$ref": "#/components/schemas/PageKey"
+                    },
+                    "label": {
+                        "type": "string",
+                        "example": "À propos"
+                    },
+                    "version": {
+                        "description": "Version courante, à renvoyer avec toute écriture (verrou optimiste).",
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "content": {
+                        "$ref": "#/components/schemas/PageContentView",
+                        "description": "Contenu en ligne."
+                    },
+                    "pendingRevision": {
+                        "description": "Révision en attente, ou null.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PagePendingRevisionView"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "updatedAt": {
+                        "description": "Dernier changement : contenu ou révision (ISO 8601, heure de Paris).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    }
+                },
+                "type": "object"
+            },
+            "PageContentChanges": {
+                "description": "Champs de contenu modifiés (les autres sont conservés).",
+                "properties": {
+                    "seoTitle": {
+                        "description": "null le retire.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 70
+                    },
+                    "description": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 160
+                    },
+                    "blocks": {
+                        "description": "Remplace toute la liste. Un bloc garde son id d'une version à l'autre ; un champ facultatif accepte null.",
+                        "type": "array",
+                        "items": {
+                            "oneOf": [
+                                {
+                                    "$ref": "#/components/schemas/HeroBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/RichTextBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/StepsBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CaseStudyHighlightBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ChecklistBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ReferencesBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/ReviewsBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/FaqBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/CtaBlock"
+                                }
+                            ]
+                        },
+                        "default": null,
+                        "maxItems": 30
+                    }
+                },
+                "type": "object"
+            },
+            "EditPageRequest": {
+                "description": "Modification d'une page.",
+                "required": [
+                    "version",
+                    "changes"
+                ],
+                "properties": {
+                    "version": {
+                        "description": "Version lue par le client (409 si elle n'est plus courante).",
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "changes": {
+                        "$ref": "#/components/schemas/PageContentChanges"
+                    },
+                    "asRevision": {
+                        "description": "Jean propose sa modification comme révision. Celle de l'agent l'est toujours.",
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "type": "object"
+            },
+            "EditPageResult": {
+                "description": "Résultat de la modification d'une page.",
+                "required": [
+                    "outcome",
+                    "page"
+                ],
+                "properties": {
+                    "outcome": {
+                        "$ref": "#/components/schemas/EditOutcome",
+                        "description": "applied : contenu en ligne modifié ; revision_saved : révision en attente de Jean ; unchanged : rien à enregistrer."
+                    },
+                    "page": {
+                        "$ref": "#/components/schemas/PageAdminView"
+                    }
+                },
+                "type": "object"
+            },
+            "PageVersionRequest": {
+                "description": "Version de la page que le client a lue : la décision porte exactement sur cet état.",
+                "required": [
+                    "version"
+                ],
+                "properties": {
+                    "version": {
+                        "description": "Version lue (409 si elle n'est plus courante).",
+                        "type": "integer",
+                        "example": 3
+                    }
+                },
+                "type": "object"
+            },
+            "Figure": {
+                "description": "Chiffre clé d'une étude de cas.",
+                "required": [
+                    "value",
+                    "unit",
+                    "approximate",
+                    "label",
+                    "asOf",
+                    "sourceUrl"
+                ],
+                "properties": {
+                    "value": {
+                        "description": "Nombre (2 décimales au plus, 1e12 au plus en valeur absolue), formaté par le front.",
+                        "type": "number",
+                        "example": 86.8
+                    },
+                    "unit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "%",
+                        "maxLength": 8
+                    },
+                    "approximate": {
+                        "description": "Valeur approchée : affichée précédée de « ≈ ».",
+                        "type": "boolean"
+                    },
+                    "label": {
+                        "type": "string",
+                        "example": "Couverture de tests",
+                        "maxLength": 80
+                    },
+                    "asOf": {
+                        "description": "Date du chiffre, AAAA-MM-JJ, jamais dans le futur.",
+                        "type": "string",
+                        "format": "date",
+                        "example": "2026-11-30"
+                    },
+                    "sourceUrl": {
+                        "description": "Source, adresse https://.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 500
+                    }
+                },
+                "type": "object"
+            },
+            "CaseStudyContentView": {
+                "description": "Contenu d'une étude de cas (en ligne ou révision).",
+                "required": [
+                    "title",
+                    "seoTitle",
+                    "slug",
+                    "description",
+                    "client",
+                    "period",
+                    "role",
+                    "summary",
+                    "body",
+                    "stack",
+                    "figures",
+                    "coverMediaId",
+                    "coverAlt",
+                    "coverUrl",
+                    "links"
+                ],
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "seoTitle": {
+                        "description": "Titre pour les moteurs de recherche, sinon le titre.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 70
+                    },
+                    "slug": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "example": "plateforme-archilan",
+                        "maxLength": 100
+                    },
+                    "description": {
+                        "description": "Vide possible tant que l'étude de cas est un brouillon.",
+                        "type": "string",
+                        "maxLength": 160
+                    },
+                    "client": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 80
+                    },
+                    "period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
+                    },
+                    "role": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 80
+                    },
+                    "summary": {
+                        "description": "Vide possible tant que l'étude de cas est un brouillon.",
+                        "type": "string",
+                        "maxLength": 300
+                    },
+                    "body": {
+                        "description": "Corps en Markdown (HTML brut non interprété).",
+                        "type": "string",
+                        "maxLength": 100000
+                    },
+                    "stack": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 40
+                        },
+                        "maxItems": 20
+                    },
+                    "figures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Figure"
+                        },
+                        "maxItems": 8
+                    },
+                    "coverMediaId": {
+                        "description": "Image de couverture (POST /api/admin/media).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "coverAlt": {
+                        "description": "Texte alternatif de la couverture.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200
+                    },
+                    "coverUrl": {
+                        "description": "Chemin public de la couverture, servi par le front.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "/media/0123456789abcdef0123456789abcdef.png"
+                    },
+                    "links": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Link"
+                        },
+                        "maxItems": 5
+                    }
+                },
+                "type": "object"
+            },
+            "CaseStudyPendingRevisionView": {
+                "description": "Révision en attente d'une étude de cas publiée : seul Jean la valide ou la rejette.",
+                "required": [
+                    "content",
+                    "authorRole",
+                    "createdAt",
+                    "changedFields"
+                ],
+                "properties": {
+                    "content": {
+                        "$ref": "#/components/schemas/CaseStudyContentView",
+                        "description": "Contenu complet proposé."
+                    },
+                    "authorRole": {
+                        "$ref": "#/components/schemas/ActorRole",
+                        "description": "Rôle de l'auteur de la révision."
+                    },
+                    "createdAt": {
+                        "description": "Date de la révision (ISO 8601, heure de Paris).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "changedFields": {
+                        "description": "Champs qui diffèrent du contenu en ligne, par ordre alphabétique.",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "example": [
+                            "figures",
+                            "title"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "CaseStudyAdminView": {
+                "description": "Étude de cas vue par l'administration.",
+                "required": [
+                    "id",
+                    "status",
+                    "scheduled",
+                    "version",
+                    "content",
+                    "pendingRevision",
+                    "publishedAt",
+                    "formerSlugs",
+                    "createdAt",
+                    "updatedAt"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PublicationStatus",
+                        "description": "Brouillon, En relecture, Publié (ou Programmé), Dépublié."
+                    },
+                    "scheduled": {
+                        "description": "Publiée avec une date future : « Programmé », pas encore visible.",
+                        "type": "boolean"
+                    },
+                    "version": {
+                        "description": "Version courante, à renvoyer avec toute écriture (verrou optimiste).",
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "content": {
+                        "$ref": "#/components/schemas/CaseStudyContentView",
+                        "description": "Contenu en ligne."
+                    },
+                    "pendingRevision": {
+                        "description": "Révision en attente, ou null.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/CaseStudyPendingRevisionView"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "publishedAt": {
+                        "description": "Date de publication (ISO 8601, heure de Paris), null si jamais publiée.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "formerSlugs": {
+                        "description": "Anciens slugs, redirigés vers le slug courant (308).",
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "createdAt": {
+                        "description": "Création (ISO 8601, heure de Paris).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "updatedAt": {
+                        "description": "Dernier changement : contenu, statut ou révision (ISO 8601, heure de Paris).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    }
+                },
+                "type": "object"
+            },
+            "CaseStudyAdminSummary": {
+                "description": "Ligne de la liste des études de cas.",
+                "required": [
+                    "id",
+                    "status",
+                    "scheduled",
+                    "title",
+                    "slug",
+                    "publishedAt",
+                    "updatedAt",
+                    "hasPendingRevision"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PublicationStatus"
+                    },
+                    "scheduled": {
+                        "description": "Publiée avec une date future : « Programmé ».",
+                        "type": "boolean"
+                    },
+                    "title": {
+                        "description": "Titre en ligne.",
+                        "type": "string"
+                    },
+                    "slug": {
+                        "description": "Slug en ligne.",
+                        "type": "string"
+                    },
+                    "publishedAt": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    },
+                    "hasPendingRevision": {
+                        "description": "Une révision attend la validation de Jean.",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "CaseStudyContentInput": {
+                "description": "Contenu d'une nouvelle étude de cas.",
+                "required": [
+                    "title"
+                ],
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "maxLength": 120
+                    },
+                    "slug": {
+                        "description": "Facultatif : déduit du titre (suffixé -2, -3… s'il est pris).",
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "default": null,
+                        "maxLength": 100
+                    },
+                    "seoTitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 70
+                    },
+                    "description": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 160
+                    },
+                    "client": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 80
+                    },
+                    "period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 40
+                    },
+                    "role": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 80
+                    },
+                    "summary": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 300
+                    },
+                    "body": {
+                        "description": "Markdown ; seules les images du site sont acceptées.",
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 100000
+                    },
+                    "stack": {
+                        "description": "Une technologie par élément.",
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string",
+                            "maxLength": 40
+                        },
+                        "default": null,
+                        "maxItems": 20
+                    },
+                    "figures": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "$ref": "#/components/schemas/Figure"
+                        },
+                        "default": null,
+                        "maxItems": 8
+                    },
+                    "coverMediaId": {
+                        "description": "Média existant (POST /api/admin/media).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "default": null
+                    },
+                    "coverAlt": {
+                        "description": "Obligatoire pour publier si une couverture est choisie.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 200
+                    },
+                    "links": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "$ref": "#/components/schemas/Link"
+                        },
+                        "default": null,
+                        "maxItems": 5
+                    }
+                },
+                "type": "object"
+            },
+            "CaseStudyContentChanges": {
+                "description": "Champs de contenu modifiés (les autres sont conservés ; une liste est remplacée entière, null la vide).",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 120
+                    },
+                    "slug": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                        "default": null,
+                        "maxLength": 100
+                    },
+                    "seoTitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 70
+                    },
+                    "description": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 160
+                    },
+                    "client": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 80
+                    },
+                    "period": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 40
+                    },
+                    "role": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 80
+                    },
+                    "summary": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 300
+                    },
+                    "body": {
+                        "type": "string",
+                        "default": null,
+                        "maxLength": 100000
+                    },
+                    "stack": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string",
+                            "maxLength": 40
+                        },
+                        "default": null,
+                        "maxItems": 20
+                    },
+                    "figures": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "$ref": "#/components/schemas/Figure"
+                        },
+                        "default": null,
+                        "maxItems": 8
+                    },
+                    "coverMediaId": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "default": null
+                    },
+                    "coverAlt": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "default": null,
+                        "maxLength": 200
+                    },
+                    "links": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "$ref": "#/components/schemas/Link"
+                        },
+                        "default": null,
+                        "maxItems": 5
+                    }
+                },
+                "type": "object"
+            },
+            "EditCaseStudyRequest": {
+                "description": "Modification d'une étude de cas.",
+                "required": [
+                    "version",
+                    "changes"
+                ],
+                "properties": {
+                    "version": {
+                        "description": "Version lue par le client (409 si elle n'est plus courante).",
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "changes": {
+                        "$ref": "#/components/schemas/CaseStudyContentChanges"
+                    },
+                    "asRevision": {
+                        "description": "Étude de cas publiée : Jean propose sa modification comme révision. Celle de l'agent l'est toujours.",
+                        "type": "boolean",
+                        "default": false
+                    }
+                },
+                "type": "object"
+            },
+            "EditCaseStudyResult": {
+                "description": "Résultat de la modification d'une étude de cas.",
+                "required": [
+                    "outcome",
+                    "caseStudy"
+                ],
+                "properties": {
+                    "outcome": {
+                        "$ref": "#/components/schemas/EditOutcome",
+                        "description": "applied : contenu en ligne modifié ; revision_saved : révision en attente de Jean ; unchanged : rien à enregistrer."
+                    },
+                    "caseStudy": {
+                        "$ref": "#/components/schemas/CaseStudyAdminView"
+                    }
+                },
+                "type": "object"
+            },
+            "CaseStudyVersionRequest": {
+                "description": "Version de l'étude de cas que le client a lue : l'action porte exactement sur cet état.",
+                "required": [
+                    "version"
+                ],
+                "properties": {
+                    "version": {
+                        "description": "Version lue (409 si elle n'est plus courante).",
+                        "type": "integer",
+                        "example": 3
+                    }
+                },
+                "type": "object"
+            },
+            "PublishCaseStudyRequest": {
+                "description": "Publication d'une étude de cas.",
+                "required": [
+                    "version"
+                ],
+                "properties": {
+                    "version": {
+                        "description": "Version lue (409 si elle n'est plus courante).",
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "publishedAt": {
+                        "description": "ISO 8601 avec décalage (secondes facultatives). Passée : antidatage ; future : programmation. Sans date : maintenant, ou la date de première publication.",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "example": "2027-01-05T09:00:00+01:00",
+                        "default": null
+                    }
+                },
+                "type": "object"
+            },
             "Error": {
                 "description": "Erreur applicative.",
                 "required": [
@@ -3590,6 +6544,14 @@
         {
             "name": "Médias",
             "description": "Médias"
+        },
+        {
+            "name": "Pages",
+            "description": "Pages"
+        },
+        {
+            "name": "Réalisations",
+            "description": "Réalisations"
         },
         {
             "name": "Avis",

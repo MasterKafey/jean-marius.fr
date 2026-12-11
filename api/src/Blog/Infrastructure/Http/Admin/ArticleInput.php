@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Blog\Infrastructure\Http\Admin;
 
+use App\Shared\Infrastructure\Http\AtomDate;
+
 /**
  * Lecture typée des corps JSON de l'administration du blog. Chaque valeur
  * mal typée devient une violation « Valeur invalide. » sur son champ ; les
@@ -85,22 +87,11 @@ final class ArticleInput
         if (null === $value) {
             return null;
         }
-        $date = \is_string($value) ? self::parseAtom($value) : null;
+        $date = \is_string($value) ? AtomDate::parse($value) : null;
         if (!$date instanceof \DateTimeImmutable) {
             $violations[] = ['field' => 'publishedAt', 'message' => 'Date invalide.'];
         }
 
         return $date;
-    }
-
-    private static function parseAtom(string $value): ?\DateTimeImmutable
-    {
-        if (1 !== preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?(Z|[+-]\d{2}:\d{2})$/D', $value, $parts)) {
-            return null;
-        }
-        $normalized = $parts[1] . ('' === $parts[2] ? ':00' : $parts[2]) . ('Z' === $parts[3] ? '+00:00' : $parts[3]);
-        $date = \DateTimeImmutable::createFromFormat('!' . \DATE_ATOM, $normalized);
-
-        return $date instanceof \DateTimeImmutable && $date->format(\DATE_ATOM) === $normalized ? $date : null;
     }
 }
