@@ -5,6 +5,7 @@ import {
   useActionState,
   useEffect,
   useRef,
+  useState,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
@@ -96,6 +97,30 @@ export function BlockEditor(props: Readonly<BlockEditorProps>) {
 type FocusTarget =
   { kind: "element"; id: string } | { kind: "added"; known: readonly string[] };
 
+type ButtonExtra = {
+  disabled?: boolean;
+  id?: string;
+  /** Resume du bloc vise, ajoute au nom accessible (« Monter : 2. Étapes — Méthode »). */
+  block?: string;
+};
+
+type ButtonFactory = (
+  value: string,
+  label: string,
+  className: string | undefined,
+  extra?: ButtonExtra,
+  ref?: Ref<HTMLButtonElement>,
+) => ReactNode;
+
+/**
+ * Nom accessible d'un bouton de bloc : le texte visible (« Monter ») puis le
+ * bloc vise. Sans lui, tous les boutons « Monter » d'une page porteraient le
+ * meme nom. Le nom commence par le texte visible (commande vocale).
+ */
+function blockLabel(label: string, block?: string): string | undefined {
+  return block === undefined ? undefined : `${label} : ${block}`;
+}
+
 const BLOCKS_HEADING_ID = "page-blocks";
 const SAVE_ID = "page-save";
 const summaryId = (blockId: string) => `block-${blockId}-summary`;
@@ -151,6 +176,7 @@ function EditorForm({
   const saveRef = useRef<HTMLButtonElement>(null);
   const alertRef = useRef<HTMLDivElement>(null);
   const intent = useRef("save");
+  const [asRevision, setAsRevision] = useState(false);
   const { content } = snapshot;
   const path = `/admin/pages/${pageKey}`;
 
@@ -215,7 +241,7 @@ function EditorForm({
     value: string,
     label: string,
     className: string | undefined,
-    extra: { disabled?: boolean; describedBy?: string; id?: string } = {},
+    extra: ButtonExtra = {},
     ref?: Ref<HTMLButtonElement>,
   ) => (
     <button
@@ -226,7 +252,7 @@ function EditorForm({
       value={value}
       className={className}
       disabled={disabled || extra.disabled === true}
-      aria-describedby={extra.describedBy}
+      aria-label={blockLabel(label, extra.block)}
       onClick={() => {
         intent.current = value;
       }}
@@ -281,6 +307,8 @@ function EditorForm({
                 caseStudies={caseStudies}
                 summary={blockSummary(index, block, caseStudyTitle)}
                 button={button}
+                confirmDelete={role === "owner" && !asRevision}
+                disabled={disabled}
               />
             </li>
           ))}
@@ -310,7 +338,13 @@ function EditorForm({
 
       {role === "owner" ? (
         <label htmlFor="asRevision" className={formStyles.checkbox}>
-          <input id="asRevision" type="checkbox" name="asRevision" />
+          <input
+            id="asRevision"
+            type="checkbox"
+            name="asRevision"
+            checked={asRevision}
+            onChange={(event) => setAsRevision(event.target.checked)}
+          />
           Proposer comme révision
         </label>
       ) : (
@@ -357,6 +391,8 @@ function BlockItem({
   caseStudies,
   summary,
   button,
+  confirmDelete,
+  disabled,
 }: Readonly<{
   block: Block;
   index: number;
@@ -364,14 +400,20 @@ function BlockItem({
   errors: Readonly<Record<string, string>>;
   caseStudies: readonly CaseStudyOption[];
   summary: string;
-  button: (
-    value: string,
-    label: string,
-    className: string | undefined,
-    extra?: { disabled?: boolean; describedBy?: string },
-  ) => ReactNode;
+  button: ButtonFactory;
+  /** Jean, hors revision : la suppression touche la page en ligne, on confirme. */
+  confirmDelete: boolean;
+  disabled: boolean;
 }>) {
   const ownSummary = summaryId(block.id);
+  const [confirming, setConfirming] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (confirming) {
+      confirmRef.current?.focus();
+    }
+  }, [confirming]);
+  const asking = confirming && confirmDelete;
   const blockErrors = BLOCK_LEVEL.flatMap((path) =>
     errors[path] ? [errors[path]] : [],
   );
@@ -397,16 +439,52 @@ function BlockItem({
         <div className={formStyles.buttons}>
           {button(`up:${index}`, "Monter", formStyles.secondary, {
             disabled: index === 0,
-            describedBy: ownSummary,
+            block: summary,
           })}
           {button(`down:${index}`, "Descendre", formStyles.secondary, {
             disabled: last,
-            describedBy: ownSummary,
+            block: summary,
           })}
-          {button(`delete:${index}`, "Supprimer le bloc", formStyles.danger, {
-            describedBy: ownSummary,
-          })}
+          {!confirmDelete ? (
+            button(`delete:${index}`, "Supprimer le bloc", formStyles.danger, {
+              block: summary,
+            })
+          ) : asking ? null : (
+            <button
+              type="button"
+              className={formStyles.danger}
+              disabled={disabled}
+              aria-label={blockLabel("Supprimer le bloc", summary)}
+              onClick={() => setConfirming(true)}
+            >
+              Supprimer le bloc
+            </button>
+          )}
         </div>
+        {asking ? (
+          <div className={formStyles.confirm}>
+            <p className={formStyles.alertText}>
+              Le bloc sera retiré de la page en ligne.
+            </p>
+            <div className={formStyles.buttons}>
+              {button(
+                `delete:${index}`,
+                "Confirmer la suppression",
+                formStyles.danger,
+                { block: summary },
+                confirmRef,
+              )}
+              <button
+                type="button"
+                className={formStyles.secondary}
+                aria-label={blockLabel("Annuler", summary)}
+                onClick={() => setConfirming(false)}
+              >
+                Annuler
+              </button>
+            </div>
+          </div>
+        ) : null}
       </div>
     </details>
   );

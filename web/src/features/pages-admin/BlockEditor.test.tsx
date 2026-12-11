@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { savePage } from "./actions";
 import { BlockEditor } from "./BlockEditor";
 import { BLOCK_TYPES } from "./blockLabels";
-import { newBlock } from "./blockFormData";
+import { blockFormData, newBlock } from "./blockFormData";
 import {
   CONFLICT_MESSAGE,
   INITIAL_PAGE_FORM_STATE,
@@ -88,10 +88,16 @@ describe("BlockEditor", () => {
     );
     const first = within(details[0] as HTMLElement);
     expect(first.getByText(`Ancre : #${A}`)).toBeInTheDocument();
-    expect(first.getByRole("button", { name: "Monter" })).toBeDisabled();
-    expect(first.getByRole("button", { name: "Descendre" })).toBeEnabled();
     expect(
-      first.getByRole("button", { name: "Supprimer le bloc" }),
+      first.getByRole("button", { name: "Monter : 1. Étapes — Méthode" }),
+    ).toBeDisabled();
+    expect(
+      first.getByRole("button", { name: "Descendre : 1. Étapes — Méthode" }),
+    ).toBeEnabled();
+    expect(
+      first.getByRole("button", {
+        name: "Supprimer le bloc : 1. Étapes — Méthode",
+      }),
     ).toBeEnabled();
     // Elements numerotes, puis un groupe vide pour en ajouter un.
     expect(first.getByRole("group", { name: "Étape 1" })).toBeInTheDocument();
@@ -129,7 +135,7 @@ describe("BlockEditor", () => {
   it("each button posts the whole form with its intent and the rendered version", async () => {
     render(editor());
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Monter" })[1]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Monter : / })[1]!);
 
     await vi.waitFor(() => expect(savePage).toHaveBeenCalledTimes(1));
     const data = sentData();
@@ -196,7 +202,7 @@ describe("BlockEditor", () => {
     });
     const { container } = render(editor());
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Monter" })[1]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Monter : / })[1]!);
 
     // Le premier « Titre de l'étape » : celui de l'étape 1 (le second est vide, à ajouter).
     await screen.findByRole("alert");
@@ -228,7 +234,7 @@ describe("BlockEditor", () => {
     });
     const { container } = render(editor());
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Monter" })[1]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Monter : / })[1]!);
 
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(
@@ -280,5 +286,176 @@ describe("BlockEditor", () => {
       expect(label?.textContent?.trim(), field.id).not.toBe("");
       expect(label?.className ?? "").not.toMatch(/srOnly/);
     }
+  });
+});
+
+const id = (n: number) =>
+  `0190a0b4-2f1e-7c3a-9b1d-${String(n).padStart(12, "0")}`;
+const MEDIA = "0190a0b4-2f1e-7c3a-9b1d-0000000000ee";
+
+/** Une page dont chaque type de bloc est rempli, facultatifs compris. */
+const full: PageContent = {
+  seoTitle: "Offre de Jean",
+  description: "Ce que je fais.",
+  blocks: [
+    {
+      id: id(1),
+      type: "hero",
+      eyebrow: "Architecte",
+      title: "Industrialiser le code assisté",
+      lead: "Une accroche\nsur deux lignes.",
+      primaryCta: { label: "Voir l'offre", href: "/offre" },
+      secondaryCta: { label: "Écrire", href: "mailto:jean@example.test" },
+      portrait: { mediaId: MEDIA, alt: "Jean" },
+      bio: "Première ligne.\n\n- un point\n- un autre",
+    },
+    {
+      id: id(2),
+      type: "rich_text",
+      title: null,
+      body: "# Titre\n\nParagraphe un.\nParagraphe deux.",
+    },
+    {
+      id: id(3),
+      type: "steps",
+      title: "Méthode",
+      numbered: false,
+      items: [
+        { label: "1", title: "Cadrer", text: "On pose le cadre." },
+        { label: "Repère seul", title: "", text: "" },
+      ],
+    },
+    {
+      id: id(4),
+      type: "case_study_highlight",
+      eyebrow: "Preuve",
+      caseStudyId: STUDY,
+      title: "ArchiLAN",
+      intro: "Intro\nen deux lignes.",
+      quote: "Une citation.",
+      checklist: {
+        title: "Ce qui compte",
+        items: ["Un", "Deux"],
+        footnote: "Note.",
+      },
+      links: [
+        { label: "Voir la preuve", href: "#preuve" },
+        { label: "Code", href: "https://github.com/ArchiLAN-dev" },
+      ],
+    },
+    {
+      id: id(5),
+      type: "checklist",
+      title: "Points",
+      items: ["A", "B"],
+      footnote: "Bas de liste.",
+    },
+    {
+      id: id(6),
+      type: "references",
+      title: "Missions",
+      items: [
+        {
+          period: "2024",
+          title: "Plateforme",
+          text: "Texte.",
+          caseStudyId: STUDY,
+        },
+        { period: "2023", title: "", text: "", caseStudyId: null },
+      ],
+      footnote: "Et d'autres.",
+    },
+    { id: id(7), type: "reviews", title: "Avis", max: 5 },
+    {
+      id: id(8),
+      type: "faq",
+      title: "Questions",
+      items: [{ question: "Quand ?", answer: "Bientôt.\n\nVraiment." }],
+    },
+    {
+      id: id(9),
+      type: "cta",
+      title: "Parlons-en",
+      text: "Un texte\nsur deux lignes.",
+      button: { label: "Écrire", href: "mailto:jean@example.test" },
+      secondary: { label: "L'offre", href: "/offre" },
+      showAvailability: true,
+    },
+  ],
+};
+
+describe("BlockEditor round trip", () => {
+  it("a submit without edits sends back exactly the rendered page", async () => {
+    render(editor({ content: full }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+
+    await vi.waitFor(() => expect(savePage).toHaveBeenCalledTimes(1));
+    expect(blockFormData(sentData())).toEqual(full);
+  });
+});
+
+describe("block buttons", () => {
+  it("name the block they act on, after their visible text", () => {
+    render(editor());
+    const [first, second] = screen.getAllByRole("button", {
+      name: /^Monter : /,
+    });
+    expect(first).toHaveAccessibleName("Monter : 1. Étapes — Méthode");
+    expect(second).toHaveAccessibleName(
+      "Monter : 2. Questions fréquentes — Questions",
+    );
+    expect(first?.textContent).toMatch(/^Monter/);
+  });
+});
+
+describe("Supprimer le bloc", () => {
+  const remove = () =>
+    screen.getByRole("button", {
+      name: "Supprimer le bloc : 2. Questions fréquentes — Questions",
+    });
+
+  it("asks Jean to confirm before removing a live block", async () => {
+    render(editor());
+
+    fireEvent.click(remove());
+
+    expect(savePage).not.toHaveBeenCalled();
+    const confirm = screen.getByRole("button", {
+      name: "Confirmer la suppression : 2. Questions fréquentes — Questions",
+    });
+    await vi.waitFor(() => expect(document.activeElement).toBe(confirm));
+    expect(
+      screen.getByText("Le bloc sera retiré de la page en ligne."),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Annuler/ }));
+    expect(
+      screen.queryByRole("button", { name: /^Confirmer la suppression/ }),
+    ).toBeNull();
+    expect(savePage).not.toHaveBeenCalled();
+
+    fireEvent.click(remove());
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Confirmer la suppression/ }),
+    );
+    await vi.waitFor(() => expect(savePage).toHaveBeenCalledTimes(1));
+    expect(sentData().get("intent")).toBe("delete:1");
+  });
+
+  it("removes at once for the agent: the change becomes a revision", async () => {
+    render(editor({ role: "agent" }));
+    fireEvent.click(remove());
+    await vi.waitFor(() => expect(savePage).toHaveBeenCalledTimes(1));
+    expect(sentData().get("intent")).toBe("delete:1");
+  });
+
+  it("removes at once when Jean proposes a revision", async () => {
+    render(editor());
+    fireEvent.click(screen.getByLabelText("Proposer comme révision"));
+    fireEvent.click(remove());
+    await vi.waitFor(() => expect(savePage).toHaveBeenCalledTimes(1));
+    expect(sentData().get("intent")).toBe("delete:1");
+    expect(sentData().get("asRevision")).toBe("on");
   });
 });

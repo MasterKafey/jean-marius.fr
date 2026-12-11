@@ -202,19 +202,27 @@ function readBlock(tree: Tree): Block | null {
   return { id: str(tree, "id"), type, ...read(tree) } as Block;
 }
 
+/**
+ * Fins de ligne en `\n` : le navigateur envoie celles d'une zone de texte en
+ * CRLF ; sans cela, un Markdown intact paraitrait modifie (revision, diff).
+ */
+function lf(value: string): string {
+  return value.replace(/\r\n?/g, "\n");
+}
+
 export function blockFormData(data: FormData): PageContent {
   const tree: Tree = {};
   for (const [key, value] of data.entries()) {
     if (key.startsWith("blocks.") && typeof value === "string") {
-      insert(tree, key.split("."), value);
+      insert(tree, key.split("."), lf(value));
     }
   }
   const seoTitle = data.get("seoTitle");
   const description = data.get("description");
   return {
     seoTitle:
-      typeof seoTitle === "string" && !blank(seoTitle) ? seoTitle : null,
-    description: typeof description === "string" ? description : "",
+      typeof seoTitle === "string" && !blank(seoTitle) ? lf(seoTitle) : null,
+    description: typeof description === "string" ? lf(description) : "",
     blocks: list(tree, "blocks").flatMap((block) => {
       const read = typeof block === "object" ? readBlock(block) : null;
       return read === null ? [] : [read];
