@@ -1,5 +1,6 @@
 import { BlockLink, headingId } from "../BlockLink";
-import { formatFigure, formatLongDate } from "../formatFigure";
+import { Figures } from "../Figures";
+import { formatLongDate } from "../formatFigure";
 import type { BlockOf } from "../getPage";
 import { Prose } from "./Prose";
 import s from "./section.module.css";
@@ -42,14 +43,7 @@ export function CaseStudyHighlight({
 
           {caseStudy.figures.length > 0 ? (
             <div className={styles.figuresArea}>
-              <dl className={styles.figures}>
-                {caseStudy.figures.map((figure, index) => (
-                  <div key={index} className={styles.figure}>
-                    <dt>{figure.label}</dt>
-                    <dd>{formatFigure(figure)}</dd>
-                  </div>
-                ))}
-              </dl>
+              <Figures figures={caseStudy.figures} />
               {caseStudy.asOf ? (
                 <p className={styles.asOf}>
                   Chiffres au {formatLongDate(caseStudy.asOf)}.
