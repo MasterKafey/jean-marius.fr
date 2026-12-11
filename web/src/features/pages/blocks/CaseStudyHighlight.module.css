@@ -55,39 +55,6 @@
   color: var(--muted);
 }
 
-.figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin: 0;
-}
-
-/* Valeur au-dessus du libelle, l'ordre du DOM restant dt puis dd. */
-.figure {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 4px;
-  min-width: 0;
-  padding: 16px;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
-
-.figure dt {
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.figure dd {
-  margin: 0;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-weight: 700;
-  font-size: clamp(1.5rem, 7vw, 1.875rem);
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-
 .asOf {
   margin: 0;
   font-size: 0.875rem;
@@ -160,10 +127,6 @@
 @media (min-width: 48rem) {
   .inner {
     padding-block: 96px;
-  }
-
-  .figure {
-    padding: 22px 20px;
   }
 }
 

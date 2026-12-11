@@ -1,0 +1,199 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getPage } from "@/features/pages/getPage";
+import { hero, richText } from "@/features/pages/fixtures";
+import { getCaseStudies } from "@/features/portfolio/getCaseStudies";
+import { getCaseStudy } from "@/features/portfolio/getCaseStudy";
+import CaseStudyPage, {
+  generateMetadata as detailMetadata,
+} from "./[slug]/page";
+import RealisationsPage from "./page";
+
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
+vi.mock("next/navigation", () => ({
+  notFound: vi.fn(() => {
+    throw new Error("NEXT_NOT_FOUND");
+  }),
+  permanentRedirect: vi.fn((url: string) => {
+    throw new Error(`NEXT_REDIRECT:${url}`);
+  }),
+}));
+vi.mock("@/features/pages/getPage", () => ({ getPage: vi.fn() }));
+vi.mock("@/features/portfolio/getCaseStudies", () => ({
+  getCaseStudies: vi.fn(),
+}));
+vi.mock("@/features/portfolio/getCaseStudy", () => ({ getCaseStudy: vi.fn() }));
+
+const summary = {
+  slug: "plateforme-archilan",
+  title: "Plateforme ArchiLAN",
+  summary: "Une plateforme complète.",
+  client: "ArchiLAN",
+  period: "2024 – 2026",
+  role: "Architecte",
+  stack: ["PHP", "Next.js"],
+  cover: null,
+  publishedAt: "2026-12-10T09:30:00+01:00",
+};
+const detail = {
+  ...summary,
+  seoTitle: null,
+  description: "Description SEO.",
+  body: "## Contexte\n\nTexte du corps.",
+  figures: [
+    {
+      value: 86.8,
+      unit: "%",
+      approximate: false,
+      label: "Couverture",
+      asOf: "2026-11-30",
+      sourceUrl: "https://example.com/rapport",
+    },
+    {
+      value: 1142,
+      unit: null,
+      approximate: false,
+      label: "Tests",
+      asOf: "2025-06-30",
+      sourceUrl: null,
+    },
+  ],
+  links: [{ label: "Voir le code", href: "https://example.com/code" }],
+};
+
+const pageOf = (blocks: unknown[]) => ({
+  key: "realisations",
+  seoTitle: null,
+  description: "",
+  blocks,
+});
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(cleanup);
+
+describe("realisations list page", () => {
+  it("list renders intro blocks then cards", async () => {
+    vi.mocked(getPage).mockResolvedValue(pageOf([hero()]) as never);
+    vi.mocked(getCaseStudies).mockResolvedValue([summary]);
+    render(await RealisationsPage());
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const card = screen.getByRole("article");
+    expect(
+      within(card).getByRole("link", { name: "Plateforme ArchiLAN" }),
+    ).toHaveAttribute("href", "/realisations/plateforme-archilan");
+    expect(within(card).getAllByRole("link")).toHaveLength(1);
+    expect(within(card).getByText("ArchiLAN · 2024 – 2026")).toBeVisible();
+    expect(within(card).getByText("Une plateforme complète.")).toBeVisible();
+    expect(within(card).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("adds a visible h1 when the page has no blocks", async () => {
+    vi.mocked(getPage).mockResolvedValue(pageOf([]) as never);
+    vi.mocked(getCaseStudies).mockResolvedValue([summary]);
+    render(await RealisationsPage());
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Réalisations" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("keeps a single h1 when the intro blocks have no hero", async () => {
+    vi.mocked(getPage).mockResolvedValue(pageOf([richText()]) as never);
+    vi.mocked(getCaseStudies).mockResolvedValue([summary]);
+    render(await RealisationsPage());
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("empty list shows the coming soon message", async () => {
+    vi.mocked(getPage).mockResolvedValue(pageOf([hero()]) as never);
+    vi.mocked(getCaseStudies).mockResolvedValue([]);
+    render(await RealisationsPage());
+    expect(
+      screen.getByText("Les études de cas arrivent bientôt."),
+    ).toBeInTheDocument();
+  });
+
+  it("throws when the API is down", async () => {
+    vi.mocked(getPage).mockResolvedValue(null);
+    vi.mocked(getCaseStudies).mockResolvedValue([summary]);
+    await expect(RealisationsPage()).rejects.toThrow();
+    vi.mocked(getPage).mockResolvedValue(pageOf([]) as never);
+    vi.mocked(getCaseStudies).mockResolvedValue(null);
+    await expect(RealisationsPage()).rejects.toThrow();
+  });
+});
+
+const props = (slug: string) => ({ params: Promise.resolve({ slug }) });
+
+describe("case study detail page", () => {
+  it("renders the title, meta line, figures, body, stack and links", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue(detail);
+    render(await CaseStudyPage(props("plateforme-archilan")));
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Plateforme ArchiLAN" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("ArchiLAN · 2024 – 2026 · Architecte"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Chiffres au 30 juin 2025.")).toBeInTheDocument();
+    expect(screen.getByText("86,8 %")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Contexte" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Next.js").closest("ul")).not.toBeNull();
+    expect(screen.getByRole("link", { name: /Voir le code/ })).toHaveAttribute(
+      "href",
+      "https://example.com/code",
+    );
+  });
+
+  it("figure source links open safely", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue(detail);
+    render(await CaseStudyPage(props("plateforme-archilan")));
+    const sources = screen.getAllByRole("link", { name: /Source/ });
+    expect(sources).toHaveLength(1);
+    expect(sources[0]).toHaveAttribute("href", "https://example.com/rapport");
+    expect(sources[0]).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("detail redirects permanently from former slug", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue(detail);
+    await expect(CaseStudyPage(props("ancien-slug"))).rejects.toThrow(
+      "NEXT_REDIRECT:/realisations/plateforme-archilan",
+    );
+  });
+
+  it("detail 404 for missing", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue("not_found");
+    await expect(CaseStudyPage(props("absent"))).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
+  });
+
+  it("throws when the API is down", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue(null);
+    await expect(CaseStudyPage(props("x"))).rejects.toThrow();
+  });
+
+  it("metadata uses seoTitle ?? title and the description", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue({
+      ...detail,
+      slug: "x",
+    });
+    await expect(detailMetadata(props("x"))).resolves.toEqual({
+      title: "Plateforme ArchiLAN",
+      description: "Description SEO.",
+    });
+    vi.mocked(getCaseStudy).mockResolvedValue({ ...detail, seoTitle: "SEO" });
+    await expect(detailMetadata(props("x"))).resolves.toMatchObject({
+      title: "SEO",
+    });
+    vi.mocked(getCaseStudy).mockResolvedValue("not_found");
+    await expect(detailMetadata(props("x"))).resolves.toEqual({
+      title: "Réalisations",
+    });
+  });
+});
