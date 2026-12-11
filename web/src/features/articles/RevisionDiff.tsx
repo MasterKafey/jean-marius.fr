@@ -13,6 +13,9 @@ import {
 } from "./diffContent";
 import styles from "./RevisionDiff.module.css";
 
+/** Champ compare, d'un article ou d'une page (cle quelconque). */
+type AnyFieldDiff = FieldDiff<string>;
+
 const NO_IMAGE = "Aucune image";
 const MISSING_IMAGE = "Image introuvable";
 const EMPTY = "Vide";
@@ -168,7 +171,7 @@ function Thumbnail({
 
 function Cover({
   cover,
-}: Readonly<{ cover: NonNullable<FieldDiff["cover"]> }>) {
+}: Readonly<{ cover: NonNullable<AnyFieldDiff["cover"]> }>) {
   return (
     <div className={styles.covers}>
       <Thumbnail caption="Image actuelle" side={cover.before} />
@@ -177,16 +180,21 @@ function Cover({
   );
 }
 
-function ChangedField({ field }: Readonly<{ field: FieldDiff }>) {
-  const id = `diff-${field.field}`;
+function ChangedField({
+  field,
+  idPrefix,
+  headingLevel,
+}: Readonly<{ field: AnyFieldDiff; idPrefix: string; headingLevel: 3 | 4 }>) {
+  const id = `${idPrefix}${field.field.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+  const Heading = headingLevel === 3 ? "h3" : "h4";
   return (
     <section className={styles.field} aria-labelledby={id}>
-      <h3 id={id} className={styles.label}>
+      <Heading id={id} className={styles.label}>
         {field.label}
-      </h3>
+      </Heading>
       {field.cover ? (
         <Cover cover={field.cover} />
-      ) : field.field === "body" ? (
+      ) : field.format === "markdown" ? (
         <Body parts={field.parts ?? []} />
       ) : (
         <Words parts={field.parts ?? []} />
@@ -195,7 +203,7 @@ function ChangedField({ field }: Readonly<{ field: FieldDiff }>) {
   );
 }
 
-function UnchangedValue({ field }: Readonly<{ field: FieldDiff }>) {
+function UnchangedValue({ field }: Readonly<{ field: AnyFieldDiff }>) {
   if (field.cover) {
     return field.cover.after === null ? (
       <>{NO_IMAGE}</>
@@ -223,14 +231,29 @@ function UnchangedValue({ field }: Readonly<{ field: FieldDiff }>) {
  * d'abord (titre de niveau 3 = libelle du formulaire), puis les champs
  * inchanges replies dans un `<details>`.
  */
-export function RevisionDiff({ fields }: Readonly<{ fields: FieldDiff[] }>) {
+export function RevisionDiff({
+  fields,
+  idPrefix = "diff-",
+  headingLevel = 3,
+}: Readonly<{
+  /** Champs compares (`diffContent`, `diffFields`) : libelle et forme inclus. */
+  fields: readonly AnyFieldDiff[];
+  /** Prefixe des `id` de titres : unique quand plusieurs comparaisons partagent la page. */
+  idPrefix?: string;
+  headingLevel?: 3 | 4;
+}>) {
   const changed = fields.filter((field) => field.kind === "changed");
   const unchanged = fields.filter((field) => field.kind === "unchanged");
 
   return (
     <div className={styles.diff}>
       {changed.map((field) => (
-        <ChangedField key={field.field} field={field} />
+        <ChangedField
+          key={field.field}
+          field={field}
+          idPrefix={idPrefix}
+          headingLevel={headingLevel}
+        />
       ))}
       {unchanged.length > 0 ? (
         <details className={styles.unchanged}>
