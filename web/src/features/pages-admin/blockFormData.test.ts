@@ -216,6 +216,33 @@ describe("blockFormData", () => {
     ]);
   });
 
+  it("normalises the CRLF line endings browsers submit for textareas", () => {
+    const content = blockFormData(
+      form({
+        seoTitle: "Titre\r\nSEO",
+        description: "Une\r\ndescription",
+        "blocks.0.id": A,
+        "blocks.0.type": "rich_text",
+        "blocks.0.title": "",
+        "blocks.0.body": "# Titre\r\n\r\nParagraphe.\rFin",
+        "blocks.1.id": B,
+        "blocks.1.type": "faq",
+        "blocks.1.title": "Q",
+        "blocks.1.items.0.question": "Quand ?",
+        "blocks.1.items.0.answer": "Bientôt.\r\n\r\nVraiment.",
+      }),
+    );
+
+    expect(content.seoTitle).toBe("Titre\nSEO");
+    expect(content.description).toBe("Une\ndescription");
+    expect(content.blocks[0]).toMatchObject({
+      body: "# Titre\n\nParagraphe.\nFin",
+    });
+    expect(content.blocks[1]).toMatchObject({
+      items: [{ question: "Quand ?", answer: "Bientôt.\n\nVraiment." }],
+    });
+  });
+
   it("ignores a block of unknown type rather than inventing its fields", () => {
     const content = blockFormData(
       form({ "blocks.0.id": A, "blocks.0.type": "carousel" }),
