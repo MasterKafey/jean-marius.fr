@@ -6,7 +6,7 @@ namespace App\Blog\Application;
 
 use App\Blog\Domain\ArticleNotFound;
 use App\Blog\Domain\InvalidArticle;
-use App\Blog\Domain\StaleVersion;
+use App\Shared\Domain\Revision\StaleVersion;
 
 final readonly class SubmitArticleForReviewHandler
 {

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Blog\Domain;
 
+use App\Shared\Domain\Revision\RevisableContent;
+
 /**
  * Contenu éditable d'un article. La validité se lit avec violations() : elle
  * n'est pas vérifiée à la construction, car un brouillon peut être incomplet.
  */
-final readonly class ArticleContent
+final readonly class ArticleContent implements RevisableContent
 {
     public const int TITLE_MAX = 120;
     public const int SEO_TITLE_MAX = 70;
@@ -114,7 +116,10 @@ final readonly class ArticleContent
         return $violations;
     }
 
-    public function equals(self $other): bool
+    /**
+     * @throws \LogicException $other n'est pas un ArticleContent
+     */
+    public function equals(RevisableContent $other): bool
     {
         return [] === $this->changedFields($other);
     }
@@ -123,9 +128,12 @@ final readonly class ArticleContent
      * Noms des champs qui diffèrent, par ordre alphabétique (journal d'audit, diff).
      *
      * @return list<string>
+     *
+     * @throws \LogicException $other n'est pas un ArticleContent
      */
-    public function changedFields(self $other): array
+    public function changedFields(RevisableContent $other): array
     {
+        $other = $this->same($other);
         $differs = [
             'body' => $this->body !== $other->body,
             'categoryId' => $this->categoryId !== $other->categoryId,
@@ -144,12 +152,21 @@ final readonly class ArticleContent
      * Reporte sur ce contenu (une révision construite sur $oldBase) les champs
      * que $newBase a changés, sauf ceux que la révision avait elle-même
      * modifiés : sur un conflit, la valeur de la révision est gardée.
+     *
+     * @throws \LogicException $oldBase ou $newBase n'est pas un ArticleContent
      */
-    public function rebase(self $oldBase, self $newBase): self
+    public function rebase(RevisableContent $oldBase, RevisableContent $newBase): static
     {
+        $oldBase = $this->same($oldBase);
+        $newBase = $this->same($newBase);
         $carried = array_diff($oldBase->changedFields($newBase), $oldBase->changedFields($this));
 
         return $this->withChanges(array_intersect_key($newBase->values(), array_flip($carried)));
+    }
+
+    private function same(RevisableContent $other): self
+    {
+        return $other instanceof self ? $other : throw new \LogicException(\sprintf('Un ArticleContent ne se compare pas à un %s.', $other::class));
     }
 
     /**

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Blog\Domain;
+namespace App\Shared\Domain\Revision;
 
 use App\Shared\Domain\Conflict;
 
 /**
  * La version envoyée n'est plus la version courante : quelqu'un a modifié
- * l'article entre-temps. L'adaptateur HTTP la traduit en 409 conflict.
+ * le contenu entre-temps. L'adaptateur HTTP la traduit en 409 conflict.
  */
 final class StaleVersion extends Conflict
 {

@@ -7,7 +7,12 @@ namespace App\Blog\Domain;
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
 use App\Shared\Domain\Forbidden;
+use App\Shared\Domain\Publication\PublicationStatus;
 use App\Shared\Domain\RecordsEvents;
+use App\Shared\Domain\Revision\EditOutcome;
+use App\Shared\Domain\Revision\PendingRevision;
+use App\Shared\Domain\Revision\RevisionRules;
+use App\Shared\Domain\Revision\StaleVersion;
 
 /**
  * Agrégat article : contenu et cycle de vie. L'horloge est toujours passée en
@@ -18,9 +23,10 @@ final class Article
 {
     use RecordsEvents;
 
-    private ArticleStatus $status = ArticleStatus::Draft;
+    private PublicationStatus $status = PublicationStatus::Draft;
     private int $version = 1;
     private ?\DateTimeImmutable $publishedAt = null;
+    /** @var PendingRevision<ArticleContent>|null */
     private ?PendingRevision $pendingRevision = null;
 
     /** @var list<string> */
@@ -56,10 +62,10 @@ final class Article
      */
     public function submitForReview(Actor $actor, \DateTimeImmutable $at): void
     {
-        $this->assertStatusIn([ArticleStatus::Draft]);
+        $this->assertStatusIn([PublicationStatus::Draft]);
         self::assertValid($this->content, true);
 
-        $this->status = ArticleStatus::InReview;
+        $this->status = PublicationStatus::InReview;
         $this->changed(ArticleEvent::submittedForReview($this, $actor, $at));
     }
 
@@ -68,9 +74,9 @@ final class Article
      */
     public function backToDraft(Actor $actor, \DateTimeImmutable $at): void
     {
-        $this->assertStatusIn([ArticleStatus::InReview]);
+        $this->assertStatusIn([PublicationStatus::InReview]);
 
-        $this->status = ArticleStatus::Draft;
+        $this->status = PublicationStatus::Draft;
         $this->changed(ArticleEvent::sentBackToDraft($this, $actor, $at));
     }
 
@@ -86,10 +92,10 @@ final class Article
         if (ActorRole::Agent === $actor->role && !$agentCanPublish) {
             throw Forbidden::agentCannotPublish();
         }
-        if (ArticleStatus::Unpublished === $this->status) {
-            self::assertOwner($actor);
+        if (PublicationStatus::Unpublished === $this->status) {
+            RevisionRules::assertOwner($actor);
         }
-        $this->assertStatusIn([ArticleStatus::Draft, ArticleStatus::InReview, ArticleStatus::Unpublished]);
+        $this->assertStatusIn([PublicationStatus::Draft, PublicationStatus::InReview, PublicationStatus::Unpublished]);
         self::assertValid($this->content, true);
 
         $previous = $this->publishedAt;
@@ -97,7 +103,7 @@ final class Article
             $previous = null;
         }
         $this->publishedAt = $publishedAt ?? $previous ?? $at;
-        $this->status = ArticleStatus::Published;
+        $this->status = PublicationStatus::Published;
         $this->changed(ArticleEvent::published($this, $this->publishedAt, $actor, $at));
     }
 
@@ -107,10 +113,10 @@ final class Article
      */
     public function unpublish(Actor $actor, \DateTimeImmutable $at): void
     {
-        $this->assertOwner($actor);
-        $this->assertStatusIn([ArticleStatus::Published]);
+        RevisionRules::assertOwner($actor);
+        $this->assertStatusIn([PublicationStatus::Published]);
 
-        $this->status = ArticleStatus::Unpublished;
+        $this->status = PublicationStatus::Unpublished;
         $this->changed(ArticleEvent::unpublished($this, $actor, $at));
     }
 
@@ -122,8 +128,8 @@ final class Article
      */
     public function markDeleted(Actor $actor, \DateTimeImmutable $at): void
     {
-        $this->assertOwner($actor);
-        if (ArticleStatus::Published === $this->status) {
+        RevisionRules::assertOwner($actor);
+        if (PublicationStatus::Published === $this->status) {
             throw InvalidArticle::because('status', "Dépubliez l'article avant de le supprimer.");
         }
 
@@ -131,11 +137,11 @@ final class Article
     }
 
     /**
-     * Règle centrale : sur un article publié (même programmé), la modification
-     * de l'agent, ou de Jean s'il le demande, devient l'unique révision en
-     * attente et ne touche jamais le contenu en ligne. Ailleurs, elle
-     * s'applique directement. La version n'est pas incrémentée ici : la
-     * persistance s'en charge (verrou optimiste).
+     * Règle centrale (voir RevisionRules) : sur un article publié (même
+     * programmé), la modification de l'agent, ou de Jean s'il le demande,
+     * devient l'unique révision en attente et ne touche jamais le contenu en
+     * ligne. Ailleurs, elle s'applique directement. La version n'est pas
+     * incrémentée ici : la persistance s'en charge (verrou optimiste).
      *
      * @param array<string, mixed> $changes clés de contenu uniquement (voir ArticleContent::withChanges)
      *
@@ -146,36 +152,27 @@ final class Article
     {
         $this->assertVersion($expectedVersion);
 
-        $online = ArticleStatus::Published === $this->status;
-        $asRevision = $online && ($asRevision || ActorRole::Agent === $actor->role);
-        $base = $asRevision ? ($this->pendingRevision->content ?? $this->content) : $this->content;
+        $online = PublicationStatus::Published === $this->status;
+        $toRevision = RevisionRules::routesToRevision($online, $asRevision, $actor);
+        $base = RevisionRules::base($this->content, $this->pendingRevision, $toRevision);
 
         $new = $this->contentWith($base, $changes, $online);
         self::assertValid($new, $online);
 
-        if ($asRevision && $new->equals($this->content)) {
-            // Revenir exactement au contenu en ligne retire la révision : jamais de révision vide.
-            $this->withdrawRevision($actor, $at);
-
-            return EditOutcome::Unchanged;
+        $step = RevisionRules::edit($this->content, $this->pendingRevision, $new, $toRevision, $actor, $at);
+        $this->pendingRevision = $step->pending;
+        if (EditOutcome::Applied === $step->outcome) {
+            $this->replaceLiveContent($step->live);
+            $this->changed(ArticleEvent::edited($this, $step->changedFields, $actor, $at));
         }
-        if ($new->equals($base)) {
-            return EditOutcome::Unchanged;
+        if (EditOutcome::RevisionSaved === $step->outcome) {
+            $this->changed(ArticleEvent::revisionSaved($this, $step->changedFields, $actor, $at));
         }
-
-        if ($asRevision) {
-            $this->pendingRevision = new PendingRevision($new, $actor->accountId, $actor->role, $at);
-            $this->changed(ArticleEvent::revisionSaved($this, $this->content->changedFields($new), $actor, $at));
-
-            return EditOutcome::RevisionSaved;
+        if ($step->withdrawn) {
+            $this->changed(ArticleEvent::revisionWithdrawn($this, $actor, $at));
         }
 
-        $old = $this->content;
-        $this->replaceLiveContent($new);
-        $this->changed(ArticleEvent::edited($this, $old->changedFields($new), $actor, $at));
-        $this->rebaseRevision($old, $actor, $at);
-
-        return EditOutcome::Applied;
+        return $step->outcome;
     }
 
     /**
@@ -188,7 +185,7 @@ final class Article
     public function approveRevision(int $expectedVersion, Actor $actor, \DateTimeImmutable $at): void
     {
         $revision = $this->assertCanDecide($expectedVersion, $actor);
-        self::assertValid($revision->content, ArticleStatus::Published === $this->status);
+        self::assertValid($revision->content, PublicationStatus::Published === $this->status);
 
         $fields = $this->content->changedFields($revision->content);
         $this->replaceLiveContent($revision->content);
@@ -209,6 +206,9 @@ final class Article
         $this->changed(ArticleEvent::revisionRejected($this, $this->content->changedFields($revision->content), $actor, $at));
     }
 
+    /**
+     * @return PendingRevision<ArticleContent>|null
+     */
     public function pendingRevision(): ?PendingRevision
     {
         return $this->pendingRevision;
@@ -219,7 +219,7 @@ final class Article
         return $this->id;
     }
 
-    public function status(): ArticleStatus
+    public function status(): PublicationStatus
     {
         return $this->status;
     }
@@ -254,7 +254,7 @@ final class Article
 
     public function isVisibleAt(\DateTimeImmutable $now): bool
     {
-        return ArticleStatus::Published === $this->status
+        return PublicationStatus::Published === $this->status
             && $this->publishedAt instanceof \DateTimeImmutable
             && $this->publishedAt <= $now;
     }
@@ -285,37 +285,6 @@ final class Article
     }
 
     /**
-     * Après une modification directe, la révision en attente reprend les champs
-     * changés qu'elle n'avait pas touchés ; sur un conflit, elle garde sa
-     * valeur (le diff le montre). Si elle rejoint le contenu en ligne, elle est retirée.
-     */
-    private function rebaseRevision(ArticleContent $oldLive, Actor $actor, \DateTimeImmutable $at): void
-    {
-        $revision = $this->pendingRevision;
-        if (!$revision instanceof PendingRevision) {
-            return;
-        }
-
-        $rebased = $revision->content->rebase($oldLive, $this->content);
-        if ($rebased->equals($this->content)) {
-            $this->withdrawRevision($actor, $at);
-
-            return;
-        }
-        $this->pendingRevision = new PendingRevision($rebased, $revision->authorId, $revision->authorRole, $revision->createdAt);
-    }
-
-    private function withdrawRevision(Actor $actor, \DateTimeImmutable $at): void
-    {
-        if (!$this->pendingRevision instanceof PendingRevision) {
-            return;
-        }
-
-        $this->pendingRevision = null;
-        $this->changed(ArticleEvent::revisionWithdrawn($this, $actor, $at));
-    }
-
-    /**
      * Tout événement qui change l'article (contenu, statut, révision) le date.
      */
     private function changed(ArticleEvent $event): void
@@ -331,28 +300,24 @@ final class Article
         }
     }
 
+    /**
+     * @return PendingRevision<ArticleContent>
+     */
     private function assertCanDecide(int $expectedVersion, Actor $actor): PendingRevision
     {
         $this->assertVersion($expectedVersion);
-        $this->assertOwner($actor);
+        RevisionRules::assertOwner($actor);
 
         return $this->pendingRevision ?? throw InvalidArticle::because('revision', 'Aucune révision en attente.');
     }
 
     /**
-     * @param list<ArticleStatus> $allowed
+     * @param list<PublicationStatus> $allowed
      */
     private function assertStatusIn(array $allowed): void
     {
         if (!\in_array($this->status, $allowed, true)) {
             throw InvalidArticle::because('status', \sprintf('Action impossible : l\'article est « %s ».', $this->status->label()));
-        }
-    }
-
-    private function assertOwner(Actor $actor): void
-    {
-        if (ActorRole::Owner !== $actor->role) {
-            throw Forbidden::ownerOnly();
         }
     }
 

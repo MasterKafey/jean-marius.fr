@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Blog\Domain;
+namespace App\Shared\Domain\Publication;
 
-enum ArticleStatus: string
+/**
+ * Cycle de publication commun aux contenus (articles, pages, réalisations).
+ */
+enum PublicationStatus: string
 {
     case Draft = 'draft';
     case InReview = 'in_review';
@@ -12,7 +15,7 @@ enum ArticleStatus: string
     case Unpublished = 'unpublished';
 
     /**
-     * @param bool $scheduled vrai pour un article publié dont la date est dans le futur
+     * @param bool $scheduled vrai pour un contenu publié dont la date est dans le futur
      */
     public function label(bool $scheduled = false): string
     {

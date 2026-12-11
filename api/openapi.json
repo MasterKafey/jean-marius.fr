@@ -2127,7 +2127,7 @@
                 },
                 "type": "object"
             },
-            "ArticleStatus": {
+            "PublicationStatus": {
                 "type": "string",
                 "enum": [
                     "draft",
@@ -2269,7 +2269,7 @@
                         "format": "uuid"
                     },
                     "status": {
-                        "$ref": "#/components/schemas/ArticleStatus",
+                        "$ref": "#/components/schemas/PublicationStatus",
                         "description": "Brouillon, En relecture, Publié (ou Programmé), Dépublié."
                     },
                     "scheduled": {
@@ -2345,7 +2345,7 @@
                         "format": "uuid"
                     },
                     "status": {
-                        "$ref": "#/components/schemas/ArticleStatus"
+                        "$ref": "#/components/schemas/PublicationStatus"
                     },
                     "scheduled": {
                         "description": "Publié avec une date future : « Programmé ».",

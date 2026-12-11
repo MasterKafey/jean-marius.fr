@@ -14,7 +14,7 @@ use App\Blog\Application\EditArticleHandler;
 use App\Blog\Application\EditArticleResult;
 use App\Blog\Application\GetArticle;
 use App\Blog\Application\ListArticles;
-use App\Blog\Domain\ArticleStatus;
+use App\Shared\Domain\Publication\PublicationStatus;
 use App\Blog\Infrastructure\Http\Admin\Schema\ArticleAdminSummarySchema;
 use App\Blog\Infrastructure\Http\Admin\Schema\ArticleAdminViewSchema;
 use App\Blog\Infrastructure\Http\Admin\Schema\ArticleContentInputSchema;
@@ -60,8 +60,8 @@ final readonly class ArticlesController
         $value = $request->query->all()['status'] ?? null;
         $status = null;
         if (null !== $value && '' !== $value) {
-            $status = \is_string($value) ? ArticleStatus::tryFrom($value) : null;
-            if (!$status instanceof ArticleStatus) {
+            $status = \is_string($value) ? PublicationStatus::tryFrom($value) : null;
+            if (!$status instanceof PublicationStatus) {
                 return JsonResponses::violations([['field' => 'status', 'message' => ArticleInput::INVALID]]);
             }
         }

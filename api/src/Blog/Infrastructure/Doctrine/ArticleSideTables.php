@@ -6,7 +6,7 @@ namespace App\Blog\Infrastructure\Doctrine;
 
 use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleContent;
-use App\Blog\Domain\PendingRevision;
+use App\Shared\Domain\Revision\PendingRevision;
 use App\Blog\Domain\Slug;
 use App\Shared\Domain\ActorRole;
 use Doctrine\DBAL\Connection;
@@ -74,6 +74,9 @@ final readonly class ArticleSideTables
         }
     }
 
+    /**
+     * @return PendingRevision<ArticleContent>|null
+     */
     private function storedRevision(string $articleId): ?PendingRevision
     {
         $row = $this->connection->fetchAssociative('SELECT * FROM article_revisions WHERE article_id = ?', [$articleId]);
@@ -113,6 +116,9 @@ final readonly class ArticleSideTables
 
     /**
      * La base garde la date à la seconde : une révision relue n'a plus ses microsecondes.
+     *
+     * @param PendingRevision<ArticleContent>|null $current
+     * @param PendingRevision<ArticleContent>|null $stored
      */
     private function sameRevision(?PendingRevision $current, ?PendingRevision $stored): bool
     {

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Blog\Infrastructure\Http\Admin\Schema;
 
-use App\Blog\Domain\EditOutcome;
+use App\Shared\Domain\Revision\EditOutcome;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
 

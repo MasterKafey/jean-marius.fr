@@ -6,8 +6,8 @@ namespace App\Blog\Application;
 
 use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleContent;
-use App\Blog\Domain\ArticleStatus;
-use App\Blog\Domain\PendingRevision;
+use App\Shared\Domain\Publication\PublicationStatus;
+use App\Shared\Domain\Revision\PendingRevision;
 use Psr\Clock\ClockInterface;
 
 /**
@@ -62,7 +62,7 @@ final readonly class ArticleViews
      */
     private function isScheduled(Article $article): bool
     {
-        return ArticleStatus::Published === $article->status() && !$article->isVisibleAt($this->clock->now());
+        return PublicationStatus::Published === $article->status() && !$article->isVisibleAt($this->clock->now());
     }
 
     private function content(ArticleContent $content): ArticleContentView

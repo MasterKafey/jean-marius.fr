@@ -7,7 +7,7 @@ namespace App\Tests\Unit\Blog\Domain;
 use App\Blog\Domain\Article;
 use App\Blog\Domain\ArticleContent;
 use App\Blog\Domain\ArticleEvent;
-use App\Blog\Domain\ArticleStatus;
+use App\Shared\Domain\Publication\PublicationStatus;
 use App\Blog\Domain\InvalidArticle;
 use App\Blog\Domain\Slug;
 use App\Shared\Domain\Actor;
@@ -56,7 +56,7 @@ final class ArticleLifecycleTest extends TestCase
         $article = Article::create('art-1', $this->complete(), $this->agent, $this->now);
 
         self::assertSame('art-1', $article->id());
-        self::assertSame(ArticleStatus::Draft, $article->status());
+        self::assertSame(PublicationStatus::Draft, $article->status());
         self::assertSame(1, $article->version());
         self::assertNull($article->publishedAt());
         self::assertSame([], $article->formerSlugs());
@@ -66,7 +66,7 @@ final class ArticleLifecycleTest extends TestCase
     public function testCreateAcceptsIncompleteDraftButRefusesInvalidContent(): void
     {
         $incomplete = new ArticleContent('Titre', Slug::fromString('titre'));
-        self::assertSame(ArticleStatus::Draft, Article::create('a', $incomplete, $this->agent, $this->now)->status());
+        self::assertSame(PublicationStatus::Draft, Article::create('a', $incomplete, $this->agent, $this->now)->status());
 
         $this->expectException(InvalidArticle::class);
         Article::create('a', new ArticleContent('', Slug::fromString('titre')), $this->agent, $this->now);
@@ -94,7 +94,7 @@ final class ArticleLifecycleTest extends TestCase
 
         $article->publish($this->agent, true, null, $this->now);
 
-        self::assertSame(ArticleStatus::Published, $article->status());
+        self::assertSame(PublicationStatus::Published, $article->status());
         self::assertEquals($this->now, $article->publishedAt());
     }
 
@@ -105,7 +105,7 @@ final class ArticleLifecycleTest extends TestCase
 
         $article->publish($this->owner, false, $future, $this->now);
 
-        self::assertSame(ArticleStatus::Published, $article->status());
+        self::assertSame(PublicationStatus::Published, $article->status());
         self::assertFalse($article->isVisibleAt($future->modify('-1 minute')));
         self::assertTrue($article->isVisibleAt($future));
         self::assertTrue($article->isVisibleAt($future->modify('+1 minute')));
@@ -140,7 +140,7 @@ final class ArticleLifecycleTest extends TestCase
                 array_column($e->violations, 'field'),
             );
         }
-        self::assertSame(ArticleStatus::Draft, $article->status());
+        self::assertSame(PublicationStatus::Draft, $article->status());
         self::assertSame([], $article->pullEvents());
     }
 
@@ -157,10 +157,10 @@ final class ArticleLifecycleTest extends TestCase
         $article = $this->draft();
 
         $article->submitForReview($this->agent, $this->now);
-        self::assertSame(ArticleStatus::InReview, $article->status());
+        self::assertSame(PublicationStatus::InReview, $article->status());
 
         $article->backToDraft($this->owner, $this->now);
-        self::assertSame(ArticleStatus::Draft, $article->status());
+        self::assertSame(PublicationStatus::Draft, $article->status());
     }
 
     public function testPublishFromReviewKeepsFirstPublicationDateAfterUnpublish(): void
@@ -171,13 +171,13 @@ final class ArticleLifecycleTest extends TestCase
         $article->publish($this->owner, false, $first, $this->now);
         $article->unpublish($this->owner, $this->now);
 
-        self::assertSame(ArticleStatus::Unpublished, $article->status());
+        self::assertSame(PublicationStatus::Unpublished, $article->status());
         self::assertFalse($article->isVisibleAt($this->now));
 
         $article->publish($this->owner, false, null, $this->now->modify('+1 hour'));
 
         self::assertEquals($first, $article->publishedAt());
-        self::assertSame(ArticleStatus::Published, $article->status());
+        self::assertSame(PublicationStatus::Published, $article->status());
     }
 
     public function testRepublishWithExplicitDateOverridesPreviousOne(): void
@@ -199,11 +199,11 @@ final class ArticleLifecycleTest extends TestCase
             $article->unpublish($this->agent, $this->now);
             self::fail('Forbidden attendue.');
         } catch (Forbidden) {
-            self::assertSame(ArticleStatus::Published, $article->status());
+            self::assertSame(PublicationStatus::Published, $article->status());
         }
 
         $article->unpublish($this->owner, $this->now);
-        self::assertSame(ArticleStatus::Unpublished, $article->status());
+        self::assertSame(PublicationStatus::Unpublished, $article->status());
     }
 
     public function testBackToDraftFromUnpublishedIsRefused(): void
@@ -226,7 +226,7 @@ final class ArticleLifecycleTest extends TestCase
         } catch (Forbidden $e) {
             self::assertSame('Action réservée au compte de Jean.', $e->getMessage());
         }
-        self::assertSame(ArticleStatus::Unpublished, $article->status());
+        self::assertSame(PublicationStatus::Unpublished, $article->status());
     }
 
     public function testRepublishIgnoresPreviousDateInTheFuture(): void
@@ -249,7 +249,7 @@ final class ArticleLifecycleTest extends TestCase
         $article->publish($this->owner, false, null, $this->now);
 
         self::assertEquals($this->now, $article->publishedAt());
-        self::assertSame(ArticleStatus::Published, $article->status());
+        self::assertSame(PublicationStatus::Published, $article->status());
     }
 
     /**
@@ -424,13 +424,13 @@ final class ArticleLifecycleTest extends TestCase
         $steps = [
             fn(\DateTimeImmutable $at) => $article->submitForReview($this->agent, $at),
             fn(\DateTimeImmutable $at) => $article->backToDraft($this->owner, $at),
-            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['body' => 'Autre corps'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at): \App\Shared\Domain\Revision\EditOutcome => $article->edit(['body' => 'Autre corps'], $article->version(), $this->agent, false, $at),
             fn(\DateTimeImmutable $at) => $article->publish($this->owner, false, null, $at),
-            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at): \App\Shared\Domain\Revision\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
             fn(\DateTimeImmutable $at) => $article->rejectRevision($article->version(), $this->owner, $at),
-            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
-            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['title' => 'Mon titre'], $article->version(), $this->agent, false, $at),
-            fn(\DateTimeImmutable $at): \App\Blog\Domain\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at): \App\Shared\Domain\Revision\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at): \App\Shared\Domain\Revision\EditOutcome => $article->edit(['title' => 'Mon titre'], $article->version(), $this->agent, false, $at),
+            fn(\DateTimeImmutable $at): \App\Shared\Domain\Revision\EditOutcome => $article->edit(['title' => 'Révision'], $article->version(), $this->agent, false, $at),
             fn(\DateTimeImmutable $at) => $article->approveRevision($article->version(), $this->owner, $at),
             fn(\DateTimeImmutable $at) => $article->unpublish($this->owner, $at),
         ];
@@ -485,12 +485,12 @@ final class ArticleLifecycleTest extends TestCase
 
     public function testStatusLabels(): void
     {
-        self::assertSame('Brouillon', ArticleStatus::Draft->label());
-        self::assertSame('En relecture', ArticleStatus::InReview->label());
-        self::assertSame('Publié', ArticleStatus::Published->label());
-        self::assertSame('Programmé', ArticleStatus::Published->label(true));
-        self::assertSame('Dépublié', ArticleStatus::Unpublished->label());
-        self::assertSame('Brouillon', ArticleStatus::Draft->label(true));
+        self::assertSame('Brouillon', PublicationStatus::Draft->label());
+        self::assertSame('En relecture', PublicationStatus::InReview->label());
+        self::assertSame('Publié', PublicationStatus::Published->label());
+        self::assertSame('Programmé', PublicationStatus::Published->label(true));
+        self::assertSame('Dépublié', PublicationStatus::Unpublished->label());
+        self::assertSame('Brouillon', PublicationStatus::Draft->label(true));
     }
 
     private function only(Article $article): AuditableEvent
