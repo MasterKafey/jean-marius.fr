@@ -98,9 +98,14 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(button).toHaveText("Fermer");
       const menu = page.locator("#menu-mobile");
       await expect(menu.getByRole("link")).toHaveCount(4);
-      await expect(
-        menu.getByRole("link", { name: "Articles" }),
-      ).toHaveAttribute("aria-current", "page");
+      const current = menu.getByRole("link", { name: "Articles" });
+      await expect(current).toHaveAttribute("aria-current", "page");
+      // Page courante : un repere hors couleur (WCAG 1.4.1), absent ailleurs.
+      await expect(current).toHaveCSS("text-decoration-line", "underline");
+      await expect(menu.getByRole("link", { name: "Offre" })).toHaveCSS(
+        "text-decoration-line",
+        "none",
+      );
       await expectTouchTargets(page);
       await expectNoHorizontalScroll(page);
 
