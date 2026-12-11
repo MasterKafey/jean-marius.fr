@@ -32,6 +32,10 @@ FROM base AS dev
 
 # Pilote de couverture (qa:coverage, qa:infection) : dev uniquement, absent de prod.
 RUN install-php-extensions pcov && echo "pcov.enabled=1" > /usr/local/etc/php/conf.d/zz-pcov.ini
+# Couverture en ligne de commande seulement : pcov n'est pas sûr entre threads. Dans le serveur
+# FrankenPHP (PHP ZTS), deux requêtes qui compilent un fichier en même temps le font planter
+# (SIGSEGV dans php_pcov_compile_file, conteneur arrêté sans un mot : code 139).
+ENV FRANKENPHP_CONFIG="php_ini pcov.enabled 0"
 
 # Dependances installees a la construction ; le volume nomme api_vendor est initialise depuis l image (voir README pour le rafraichir).
 COPY composer.json composer.lock symfony.lock ./
