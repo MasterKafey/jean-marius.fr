@@ -1,15 +1,21 @@
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
-import { isExternalUrl, safeImageUrl, safeLinkUrl } from "./markdownUrls";
+import {
+  isExternalUrl,
+  safeImageUrl,
+  safeLinkUrl,
+  SITE_HOSTS,
+} from "./markdownUrls";
 import styles from "./Markdown.module.css";
 
-/** Hotes consideres comme « le site » : leurs liens ne s'ouvrent pas dans un nouvel onglet. */
-const DEFAULT_SITE_HOSTS = ["jean-marius.fr", "www.jean-marius.fr"] as const;
+type HeadingTag = "h2" | "h3" | "h4" | "h5" | "h6";
 
 type Props = Readonly<{
   source: string;
   siteHosts?: readonly string[];
+  /** Niveau du premier titre du texte : 2 sous le h1 d'un article, 3 dans un bloc titre en h2. */
+  headingBase?: 2 | 3;
 }>;
 
 const remarkPlugins = [remarkGfm];
@@ -29,18 +35,30 @@ function withoutNode<T extends { node?: unknown }>(props: T): Omit<T, "node"> {
  * Markdown public, sans HTML brut (`skipHtml`, pas de `rehype-raw`) et avec une
  * liste blanche d'URL : un texte hostile ecrit par l'agent ne s'execute jamais.
  * Composant pur, sans import serveur : reutilise par l'apercu de l'admin.
- * Le titre de l'article reste le seul h1 : un `#` du corps devient h2, les
- * autres niveaux sont gardes tels quels (`##` pour les sections donne h2,
- * directement sous le h1, sans niveau saute).
+ * Le titre de la page reste le seul h1 : un titre du texte plus haut que
+ * `headingBase` y est ramene, les autres niveaux sont gardes tels quels. Avec
+ * la base 2 (article), `#` et `##` donnent h2, directement sous le h1 ; avec
+ * la base 3 (bloc de page), `#`, `##` et `###` donnent h3, sous le h2 du bloc.
  */
-export function Markdown({ source, siteHosts = DEFAULT_SITE_HOSTS }: Props) {
+export function Markdown({
+  source,
+  siteHosts = SITE_HOSTS,
+  headingBase = 2,
+}: Props) {
+  const tag = (level: number): HeadingTag =>
+    `h${Math.min(6, Math.max(level, headingBase))}` as HeadingTag;
+  const heading = (level: number): Components["h1"] =>
+    function Heading(props) {
+      const Tag = tag(level);
+      return <Tag {...withoutNode(props)} />;
+    };
   const components: Components = {
-    h1: (props) => <h2 {...withoutNode(props)} />,
-    h2: (props) => <h2 {...withoutNode(props)} />,
-    h3: (props) => <h3 {...withoutNode(props)} />,
-    h4: (props) => <h4 {...withoutNode(props)} />,
-    h5: (props) => <h5 {...withoutNode(props)} />,
-    h6: (props) => <h6 {...withoutNode(props)} />,
+    h1: heading(1),
+    h2: heading(2),
+    h3: heading(3),
+    h4: heading(4),
+    h5: heading(5),
+    h6: heading(6),
     a: (props) => {
       const { href, children, ...rest } = withoutNode(props);
       if (!href) {

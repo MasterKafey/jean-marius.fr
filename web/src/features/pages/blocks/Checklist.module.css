@@ -1,0 +1,20 @@
+.list {
+  max-width: 48rem;
+  list-style: none;
+}
+
+.list li {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.check {
+  font-weight: 700;
+  color: var(--ok);
+}
+
+.item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

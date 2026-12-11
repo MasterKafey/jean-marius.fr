@@ -162,6 +162,20 @@ describe("Markdown", () => {
     expect(tags).toEqual(["H2", "H2", "H3", "H4", "H5", "H6"]);
   });
 
+  it("starts headings at h3 with headingBase 3, footnotes included", () => {
+    const c = render(
+      <Markdown
+        headingBase={3}
+        source={"# a\n\n## b\n\n### c\n\n#### d\n\nTexte[^1]\n\n[^1]: La note."}
+      />,
+    ).container;
+    expect(c.querySelector("h1, h2")).toBeNull();
+    const tags = Array.from(c.querySelectorAll("h3,h4,h5,h6")).map(
+      (h) => h.tagName,
+    );
+    expect(tags).toEqual(["H3", "H3", "H3", "H4", "H3"]);
+  });
+
   it("highlights fenced code and keeps it scrollable by keyboard", () => {
     const c = html("```ts\nconst a: number = 1;\n```");
     expect(c.querySelector("pre")).toHaveAttribute("tabindex", "0");

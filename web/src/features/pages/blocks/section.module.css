@@ -1,0 +1,145 @@
+/* Briques communes des blocs, reprises de la maquette « Signature » :
+   conteneur de 1120 px, sections de 56 px (64 px a partir de 48rem). */
+
+.section {
+  border-top: 1px solid var(--line);
+}
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 56px 20px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: clamp(1.625rem, 3vw, 2.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.eyebrow {
+  margin: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.meta {
+  margin: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Grilles fluides : une colonne a 360 px, jamais de defilement horizontal. */
+.grid2,
+.grid3 {
+  display: grid;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.grid2 {
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+}
+
+.grid3 {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.cardTitle {
+  margin: 0;
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-size: 1.3125rem;
+  line-height: 1.3;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.button,
+.buttonSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 6px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
+.buttonSecondary {
+  border: 1px solid var(--control);
+}
+
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* Lien dans une ligne de texte : zone tactile de 44 px sans decaler la ligne. */
+.inlineLink,
+.prose a {
+  display: inline-block;
+  min-width: 44px;
+  padding: 10px 4px;
+  margin: -10px -4px;
+  text-align: center;
+}
+
+.prose p:last-child {
+  margin-bottom: 0;
+}
+
+@media (min-width: 48rem) {
+  .wrap {
+    padding-block: 64px;
+  }
+}
+
+@media (min-width: 64rem) {
+  .wrap {
+    padding-inline: 40px;
+  }
+}
