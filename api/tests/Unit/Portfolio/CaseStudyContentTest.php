@@ -238,7 +238,7 @@ final class CaseStudyContentTest extends TestCase
     {
         $invalid = [['field' => 'figures[0].sourceUrl', 'message' => 'Adresse invalide : utilisez une adresse https://.']];
 
-        foreach (['http://archilan.fr', 'javascript:alert(1)', '/realisations', 'https://', 'https:///chemin', 'https://a b', 'ftp://x'] as $bad) {
+        foreach (['http://archilan.fr', 'javascript:alert(1)', '/realisations', 'https://', 'https:///chemin', 'https://a b', 'ftp://x', 'https://?x', 'https://:', 'https://#x'] as $bad) {
             self::assertSame($invalid, $this->figureViolations([$this->figure(sourceUrl: $bad)]), $bad);
         }
         self::assertSame([], $this->figureViolations([$this->figure(sourceUrl: 'https://archilan.fr/stats?x=1')]));
