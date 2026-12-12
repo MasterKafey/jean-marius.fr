@@ -28,7 +28,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Contenu de démonstration des tests de bout en bout et de Lighthouse : une
- * catégorie et un article publié dont le slug a changé (redirection 308).
+ * catégorie, un article publié dont le slug a changé (redirection 308) et un
+ * brouillon, absent du site public et du sitemap.
  * Tout passe par les services applicatifs, au nom du compte e2e de Jean :
  * versionné et journalisé comme une écriture de l'API. Refuse de tourner
  * hors APP_ENV=test ; relancée, elle ne recrée rien.
@@ -41,6 +42,7 @@ final class SeedBlogE2eCommand extends Command
     public const string CATEGORY_SLUG = 'architecture';
     public const string ARTICLE_SLUG = 'article-de-demonstration';
     public const string FORMER_SLUG = 'ancien-article-de-demonstration';
+    public const string DRAFT_SLUG = 'brouillon-de-demonstration';
     /** Antidaté : les articles publiés « maintenant » par les tests passent devant. */
     public const string PUBLISHED_AT = '2026-12-01T09:00:00+01:00';
 
@@ -106,6 +108,9 @@ final class SeedBlogE2eCommand extends Command
             if (!$this->articles->slugTaken(Slug::fromString(self::ARTICLE_SLUG), null)) {
                 $this->article($owner, $categoryId);
             }
+            if (!$this->articles->slugTaken(Slug::fromString(self::DRAFT_SLUG), null)) {
+                $this->draft($owner, $categoryId);
+            }
         });
 
         $io->success('Contenu e2e du blog prêt.');
@@ -150,5 +155,19 @@ final class SeedBlogE2eCommand extends Command
             false,
             $owner,
         ));
+    }
+
+    /**
+     * Jamais publié : ni page publique, ni entrée dans le sitemap.
+     */
+    private function draft(Actor $owner, string $categoryId): void
+    {
+        ($this->createArticle)(new CreateArticle([
+            'title' => 'Brouillon de démonstration',
+            'slug' => self::DRAFT_SLUG,
+            'description' => 'Un brouillon fictif pour les tests de bout en bout.',
+            'body' => 'Un exemple de brouillon, jamais publié.',
+            'categoryId' => $categoryId,
+        ], $owner));
     }
 }

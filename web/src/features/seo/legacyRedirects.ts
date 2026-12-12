@@ -8,8 +8,10 @@ export type LegacyRedirect = {
   has?: { type: "query"; key: string }[];
 };
 
-// Chaque source est acceptée avec et sans barre finale (`{/}?`).
-const KNOWN: ReadonlyArray<readonly [string, string]> = [
+// Anciennes URL connues et leur destination. Exportées pour que les tests e2e
+// vérifient exactement la table appliquée. Chaque source est acceptée avec et
+// sans barre finale (`{/}?`).
+export const LEGACY_URLS: ReadonlyArray<readonly [string, string]> = [
   ["/2026/04/18/odin", "/realisations/odin"],
   [
     "/2026/02/23/responsabilite-technique-sans-pouvoir-decisionnel",
@@ -28,6 +30,9 @@ const KNOWN: ReadonlyArray<readonly [string, string]> = [
   ["/category/snippets", "/articles"],
   ["/category/non-classe", "/articles"],
   ["/category/evenement", "/articles/archilan"],
+];
+
+const PATTERNS: ReadonlyArray<readonly [string, string]> = [
   // Article daté inconnu, archives par mois et par année, pagination.
   ["/:yyyy(\\d{4})/:mm(\\d{2})/:dd(\\d{2})/:slug", "/articles"],
   ["/:yyyy(\\d{4})/:mm(\\d{2})", "/articles"],
@@ -41,11 +46,13 @@ const KNOWN: ReadonlyArray<readonly [string, string]> = [
 ];
 
 export function legacyRedirects(): LegacyRedirect[] {
-  const rules: LegacyRedirect[] = KNOWN.map(([source, destination]) => ({
-    source: `${source}{/}?`,
-    destination,
-    statusCode: 301,
-  }));
+  const rules: LegacyRedirect[] = [...LEGACY_URLS, ...PATTERNS].map(
+    ([source, destination]) => ({
+      source: `${source}{/}?`,
+      destination,
+      statusCode: 301,
+    }),
+  );
 
   rules.push({
     // Next ajoute la requête entrante à la destination : `/?p=275` donne
