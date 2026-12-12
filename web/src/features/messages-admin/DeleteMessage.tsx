@@ -25,12 +25,19 @@ export function DeleteMessage({ id }: Readonly<{ id: string }>) {
   );
   const [confirming, setConfirming] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  const wasConfirming = useRef(false);
   const mounted = useMounted();
 
+  // Ouverture : focus sur « Confirmer » ; fermeture : retour sur « Supprimer »
+  // (le bouton avait ete demonte, le focus serait perdu).
   useEffect(() => {
     if (confirming) {
       confirmRef.current?.focus();
+    } else if (wasConfirming.current) {
+      openRef.current?.focus();
     }
+    wasConfirming.current = confirming;
   }, [confirming]);
 
   const disabled = pending || !mounted;
@@ -72,6 +79,7 @@ export function DeleteMessage({ id }: Readonly<{ id: string }>) {
       ) : (
         <div className={formStyles.buttons}>
           <button
+            ref={openRef}
             type="button"
             className={formStyles.danger}
             disabled={disabled}

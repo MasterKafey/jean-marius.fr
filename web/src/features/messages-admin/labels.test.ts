@@ -23,7 +23,10 @@ describe("labels", () => {
 
   it("encodes the reply link", () => {
     expect(replyHref("claire@example.com", "Un projet & plus")).toBe(
-      "mailto:claire%40example.com?subject=Re%3A%20Un%20projet%20%26%20plus",
+      "mailto:claire@example.com?subject=Re%3A%20Un%20projet%20%26%20plus",
+    );
+    expect(replyHref("a+b@example.com", "x")).toBe(
+      "mailto:a%2Bb@example.com?subject=Re%3A%20x",
     );
   });
 

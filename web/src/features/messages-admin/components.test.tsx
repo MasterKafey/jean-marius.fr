@@ -78,10 +78,13 @@ describe("DeleteMessage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Supprimer" }));
     expect(deleteMessage).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Confirmer la suppression" }),
+    ).toHaveFocus();
 
     fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
     expect(deleteMessage).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Supprimer" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Supprimer" })).toHaveFocus();
 
     fireEvent.click(screen.getByRole("button", { name: "Supprimer" }));
     fireEvent.click(
