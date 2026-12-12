@@ -34,7 +34,7 @@
   - **au moins 2** URL (`http://`, `https://` ou `www.`) dans le message ;
   - même message normalisé déjà reçu dans les **30 jours** (normalisation : minuscules, espaces réduits à un seul, bords coupés) ;
   - preuve ALTCHA absente, invalide, expirée ou déjà utilisée ;
-  - plus de **20** messages non indésirables déjà reçus sur les **24 h** glissantes.
+  - **20** messages non indésirables déjà reçus sur les **24 h** glissantes (le 21e et les suivants partent en quarantaine).
 - Un message en quarantaine :
   - est enregistré au statut `indesirable` ;
   - ne déclenche **aucun e-mail** ;
