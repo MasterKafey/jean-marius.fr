@@ -33,7 +33,9 @@
   font-weight: 700;
   font-size: clamp(1.5rem, 7vw, 1.875rem);
   letter-spacing: -0.02em;
-  white-space: nowrap;
+  /* Les espaces insécables tiennent valeur et unité ensemble ; une unité trop
+     longue pour 360 px se coupe au lieu de déborder. */
+  overflow-wrap: anywhere;
 }
 
 .source {

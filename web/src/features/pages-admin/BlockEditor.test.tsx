@@ -403,6 +403,26 @@ describe("BlockEditor round trip", () => {
     await vi.waitFor(() => expect(savePage).toHaveBeenCalledTimes(1));
     expect(blockFormData(sentData())).toEqual(full);
   });
+
+  it("removing the portrait clears its alt, so the page saves without it", async () => {
+    render(editor({ content: full }));
+    expect(screen.getByLabelText("Texte alternatif du portrait")).toHaveValue(
+      "Jean",
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Retirer le portrait" }),
+    );
+    expect(screen.getByLabelText("Texte alternatif du portrait")).toHaveValue(
+      "",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await vi.waitFor(() => expect(savePage).toHaveBeenCalledTimes(1));
+    expect(blockFormData(sentData()).blocks[0]).toMatchObject({
+      portrait: null,
+    });
+  });
 });
 
 describe("block buttons", () => {
@@ -443,6 +463,7 @@ describe("Supprimer le bloc", () => {
     expect(
       screen.queryByRole("button", { name: /^Confirmer la suppression/ }),
     ).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(remove()));
     expect(savePage).not.toHaveBeenCalled();
 
     fireEvent.click(remove());

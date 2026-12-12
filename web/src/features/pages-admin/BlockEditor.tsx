@@ -416,9 +416,15 @@ function BlockItem({
   const ownSummary = summaryId(block.id);
   const [confirming, setConfirming] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  // « Annuler » retire le bouton focalisé : le focus revient sur « Supprimer le bloc ».
+  const cancelled = useRef(false);
   useEffect(() => {
     if (confirming) {
       confirmRef.current?.focus();
+    } else if (cancelled.current) {
+      cancelled.current = false;
+      deleteRef.current?.focus();
     }
   }, [confirming]);
   const asking = confirming && confirmDelete;
@@ -463,6 +469,7 @@ function BlockItem({
               className={formStyles.danger}
               disabled={disabled}
               aria-label={blockLabel("Supprimer le bloc", summary)}
+              ref={deleteRef}
               onClick={() => setConfirming(true)}
             >
               Supprimer le bloc
@@ -486,7 +493,10 @@ function BlockItem({
                 type="button"
                 className={formStyles.secondary}
                 aria-label={blockLabel("Annuler", summary)}
-                onClick={() => setConfirming(false)}
+                onClick={() => {
+                  cancelled.current = true;
+                  setConfirming(false);
+                }}
               >
                 Annuler
               </button>
