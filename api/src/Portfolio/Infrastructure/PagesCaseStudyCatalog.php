@@ -6,6 +6,7 @@ namespace App\Portfolio\Infrastructure;
 
 use App\Pages\Application\CaseStudyCatalog;
 use App\Pages\Application\PublicCaseStudySummary;
+use App\Portfolio\Domain\CaseStudyContent;
 use App\Portfolio\Domain\CaseStudyNotFound;
 use App\Portfolio\Domain\CaseStudyRepository;
 use App\Portfolio\Domain\Figure;
@@ -34,7 +35,7 @@ final readonly class PagesCaseStudyCatalog implements CaseStudyCatalog
     public function visibleSummary(string $id, \DateTimeImmutable $now): ?PublicCaseStudySummary
     {
         $content = $this->caseStudies->findVisibleById($id, $now)?->content();
-        if (!$content instanceof \App\Portfolio\Domain\CaseStudyContent) {
+        if (!$content instanceof CaseStudyContent) {
             return null;
         }
 
