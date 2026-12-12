@@ -46,6 +46,33 @@ Cela suppose que le front n'est joignable qu'à travers exactement un reverse pr
 
 Au-delà de la limite, l'API répond 429 et le visiteur lit « Trop de messages envoyés. Réessayez dans une heure. ». Un envoi dont le champ piège est rempli, ou envoyé moins de 3 secondes après l'affichage du formulaire, reçoit la même confirmation qu'un envoi réel, sans rien enregistrer ni envoyer.
 
+#### Anti-spam
+
+Un message suspect n'est pas refusé. Il est enregistré en quarantaine, au statut « Indésirable ». Il n'envoie aucun e-mail et ne compte pas dans le badge des non lus. Le visiteur voit la même confirmation que pour un message normal : un robot n'apprend rien.
+
+Un message part en quarantaine dès qu'une de ces cinq règles s'applique :
+
+1. **Balise** : l'objet ou le message contient une balise HTML (`<` suivi d'une lettre ou de `/`) ou du BBCode (`[url`, `[link`, sans tenir compte de la casse).
+2. **Liens** : le message contient au moins 2 URL (`http://`, `https://` ou `www.`). Une seule passe.
+3. **Doublon** : le même message est déjà arrivé dans les 30 derniers jours. La comparaison ignore la casse, les espaces répétés et les espaces en bord de texte.
+4. **Preuve de travail** : la preuve est absente, invalide, expirée ou déjà utilisée.
+5. **Volume** : plus de 20 messages non indésirables sont déjà arrivés sur les 24 dernières heures (`CONTACT_DAILY_LIMIT`).
+
+La preuve de travail est auto-hébergée. L'API fournit le défi (`GET /api/contact/challenge`, protocole ALTCHA) et vérifie la solution. Le widget `altcha` est un paquet npm servi par le site. Aucun service tiers, aucun CDN. Le widget est invisible : il calcule la preuve dès l'ouverture de la page, sans case à cocher. Un défi vaut 20 minutes et ne sert qu'une fois. Après chaque envoi, le formulaire en résout un nouveau.
+
+Sans JavaScript, le formulaire fonctionne toujours. Mais le widget ne tourne pas, donc le message part sans preuve, en quarantaine. Jean le retrouve dans l'onglet « Indésirables ».
+
+Pour récupérer un faux positif : dans l'admin, ouvrir l'onglet « Indésirables » (`/admin/messages?statut=indesirable`), ouvrir le message, puis cliquer « Ce n'est pas du spam ». Le message repasse « Non lu » dans l'onglet « Messages ». Le bouton « Marquer comme indésirable » fait l'inverse. Aucun e-mail n'est envoyé après coup.
+
+Les indésirables sont purgés au bout de 30 jours, les autres messages au bout de 12 mois (voir « Production »).
+
+Deux réglages, côté API :
+
+- `CONTACT_ALTCHA_MAX_NUMBER` (`maxnumber` du défi, 50 000 par défaut) règle la difficulté. Le navigateur essaie en moyenne la moitié de ce nombre. Plus haut, un robot paie plus cher chaque envoi, mais un vieux téléphone attend plus longtemps. Si des visiteurs réels finissent en quarantaine (preuve pas prête au moment d'envoyer), baisser la valeur. Si le spam passe malgré tout, la monter, par exemple à 100 000.
+- `CONTACT_DAILY_LIMIT` (20 par défaut) borne le volume quotidien. Au-delà, tout nouveau message part en quarantaine jusqu'à ce que la fenêtre de 24 h glisse. Si la vraie activité dépasse ce volume, monter la valeur.
+
+En e2e, `CONTACT_DAILY_LIMIT` vaut 1000 pour que les envois répétés des tests ne déclenchent pas cette règle. La règle du doublon reste active : chaque scénario envoie un message de texte unique. Les scénarios avec JavaScript attendent que la preuve soit prête (champ caché `altcha` posé) avant d'envoyer.
+
 Les solutions ALTCHA déjà utilisées sont retenues dans le cache local de l'API (pool `contact.altcha_replay`, 21 minutes) : le refus du rejeu suppose donc **une seule instance de l'API**. Pour en lancer plusieurs, il faudrait adosser ce pool à un stockage partagé, par exemple Redis.
 
 ### Dépendances PHP
@@ -196,7 +223,7 @@ La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y 
 
 Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`), le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie, un article publié dont le slug a changé et un brouillon jamais publié), celui des pages (`app:e2e:seed-pages` : l'accueil de la maquette validée, avec l'étude de cas publiée « archilan.fr » mise en avant, un contenu court pour Offre, À propos et Réalisations, et deux avis de démonstration dont un affiché), que Lighthouse audite aussi, puis deux messages de contact fictifs, l'un lu, l'autre non lu (`app:e2e:seed-contact`, adresses en `@e2e.test`). Les quatre commandes refusent de tourner hors `APP_ENV=test` et, relancées, ne recréent rien. Les scénarios Playwright préparent chacun leurs propres articles, études de cas et avis par l'API (port 8080, ou `E2E_API_URL`) ou l'administration, avec des slugs et des textes uniques, et les suppriment à la fin (réussite ou échec) ; une page qu'ils modifient est remise dans l'état lu avant le test, et les messages de contact qu'ils envoient (objet unique) sont supprimés. Ils ne dépendent ni de leur ordre ni d'une exécution précédente, et une stack réutilisée retrouve le contenu semé.
 
-La stack e2e limite le formulaire de contact à 3 envois par heure et par IP (`CONTACT_RATE_LIMIT=3`) pour tester le refus du quatrième. Chaque scénario du contact se présente avec sa propre IP (en-tête `X-Forwarded-For`, différent par projet et par test) : il n'épuise pas le quota des autres, et les projets `mobile` et `desktop` ne se gênent pas. Comme un vrai visiteur, chaque scénario attend que le jeton du formulaire ait plus de 3 secondes avant d'envoyer.
+La stack e2e limite le formulaire de contact à 3 envois par heure et par IP (`CONTACT_RATE_LIMIT=3`) pour tester le refus du quatrième. Chaque scénario du contact se présente avec sa propre IP (en-tête `X-Forwarded-For`, différent par projet et par test) : il n'épuise pas le quota des autres, et les projets `mobile` et `desktop` ne se gênent pas. Comme un vrai visiteur, chaque scénario attend que le jeton du formulaire ait plus de 3 secondes avant d'envoyer. Cette attente se mesure aussi en temps réel côté hôte : sous Docker Desktop (Windows), l'horloge des conteneurs peut avoir jusqu'à 2 secondes de retard sur celle de l'hôte.
 
 ## Piloter le site avec un agent
 
