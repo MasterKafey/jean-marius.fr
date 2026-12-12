@@ -97,6 +97,29 @@ final class SeedBlogE2eCommandTest extends KernelTestCase
         self::assertCount(1, $this->auditActions($category->id()));
     }
 
+    public function testSeedsANeverPublishedDraft(): void
+    {
+        $owner = $this->seedAccounts();
+        $tester = $this->tester();
+
+        $tester->execute([]);
+
+        $tester->assertCommandIsSuccessful();
+        $now = new \DateTimeImmutable('2026-12-10 12:00:00', new \DateTimeZone('UTC'));
+        self::assertNotInstanceOf(Article::class, $this->articles()->findVisibleBySlug(SeedBlogE2eCommand::DRAFT_SLUG, $now));
+        $row = $this->entityManager()->getConnection()->fetchAssociative(
+            'SELECT id, status, published_at FROM articles WHERE slug = ?',
+            [SeedBlogE2eCommand::DRAFT_SLUG],
+        );
+        self::assertIsArray($row);
+        self::assertSame('draft', $row['status']);
+        self::assertNull($row['published_at']);
+        self::assertIsString($row['id']);
+        $actions = $this->auditActions($row['id']);
+        self::assertCount(1, $actions);
+        self::assertSame($owner, $actions[0]['actor_account_id']);
+    }
+
     public function testIsIdempotent(): void
     {
         $this->seedAccounts();
@@ -108,6 +131,10 @@ final class SeedBlogE2eCommandTest extends KernelTestCase
 
         $tester->assertCommandIsSuccessful();
         self::assertSame($version, $this->demoArticleVersion());
+        self::assertCount(1, $this->entityManager()->getConnection()->fetchFirstColumn(
+            'SELECT id FROM articles WHERE slug = ?',
+            [SeedBlogE2eCommand::DRAFT_SLUG],
+        ));
         self::assertCount(1, $this->entityManager()->getConnection()->fetchFirstColumn(
             'SELECT id FROM categories WHERE slug = ?',
             [SeedBlogE2eCommand::CATEGORY_SLUG],
