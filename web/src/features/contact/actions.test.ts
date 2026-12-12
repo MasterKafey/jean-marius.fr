@@ -225,6 +225,26 @@ describe("submitContact", () => {
     });
   });
 
+  it("sends the ALTCHA proof when the widget solved it", async () => {
+    const proof = "eyJhbGdvcml0aG0iOiJTSEEtMjU2In0=";
+    await submitContact(INITIAL_CONTACT_STATE, form({ altcha: proof }));
+    expect(await sent().clone().json()).toEqual({
+      ...typed,
+      website: "",
+      token: "1797076800.sig",
+      altcha: proof,
+    });
+  });
+
+  it("omits the ALTCHA proof when the field is missing or empty", async () => {
+    await submitContact(INITIAL_CONTACT_STATE, form({ altcha: "" }));
+    await submitContact(INITIAL_CONTACT_STATE, form());
+    for (const [request] of fetchMock.mock.calls) {
+      expect(await request.clone().json()).not.toHaveProperty("altcha");
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("sends the honeypot as typed: the API decides", async () => {
     await submitContact(
       INITIAL_CONTACT_STATE,

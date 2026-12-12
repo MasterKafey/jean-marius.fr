@@ -1,8 +1,7 @@
 "use server";
 
-import { headers } from "next/headers";
 import { publicApi } from "@/lib/api/client";
-import { clientIpFrom } from "./clientIp";
+import { proxyHeaders } from "./proxyHeaders";
 import {
   getFormToken,
   isStaleToken,
@@ -30,26 +29,6 @@ function text(data: FormData, key: string): string {
 
 function isContactField(field: unknown): field is ContactField {
   return (CONTACT_FIELDS as readonly unknown[]).includes(field);
-}
-
-/**
- * En-tetes de confiance pour la limite de debit : l'IP du visiteur et le
- * secret partage avec l'API. Sans secret ou sans IP, aucun : l'API compte
- * alors l'IP de la requete (celle du front).
- */
-async function proxyHeaders(): Promise<{
-  "X-Client-Ip"?: string;
-  "X-Contact-Proxy-Key"?: string;
-}> {
-  const secret = process.env.CONTACT_PROXY_SECRET;
-  if (!secret) {
-    return {};
-  }
-  const ip = clientIpFrom((await headers()).get("x-forwarded-for"));
-  if (ip === null) {
-    return {};
-  }
-  return { "X-Client-Ip": ip, "X-Contact-Proxy-Key": secret };
 }
 
 /**
@@ -130,6 +109,10 @@ export async function submitContact(
     return failed(values, fresh, CONTACT_STALE_TOKEN_MESSAGE);
   }
 
+  // Preuve de travail du widget ALTCHA, absente sans JavaScript ou si le
+  // calcul n'a pas abouti : l'API met alors le message en quarantaine.
+  const altcha = text(data, "altcha");
+
   let result;
   try {
     result = await publicApi.POST("/api/contact", {
@@ -138,6 +121,7 @@ export async function submitContact(
         ...values,
         website: text(data, "website"),
         token,
+        ...(altcha === "" ? {} : { altcha }),
       },
       cache: "no-store",
       signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
