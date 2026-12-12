@@ -32,6 +32,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("home page", () => {
+  function types(): string[] {
+    return Array.from(
+      document.querySelectorAll('script[type="application/ld+json"]'),
+    ).map((s) => JSON.parse(s.textContent ?? "")["@type"]);
+  }
+
+  it("embeds the Person and ProfessionalService JSON-LD", async () => {
+    vi.mocked(getPage).mockResolvedValue(page());
+    render(await HomePage());
+    expect(types()).toEqual(["Person", "ProfessionalService"]);
+  });
+
+  it("embeds them on the static fallback too", async () => {
+    vi.mocked(getPage).mockResolvedValue(null);
+    render(await HomePage());
+    expect(types()).toEqual(["Person", "ProfessionalService"]);
+  });
+
   it("reads the accueil page and renders its blocks", async () => {
     vi.mocked(getPage).mockResolvedValue(page());
     render(await HomePage());
@@ -111,6 +129,15 @@ describe("home page", () => {
 });
 
 describe("offre and à propos pages", () => {
+  it("à propos embeds the Person and ProfessionalService JSON-LD", async () => {
+    vi.mocked(getPage).mockResolvedValue(page({ key: "a-propos" }));
+    render(await AboutPage());
+    const found = Array.from(
+      document.querySelectorAll('script[type="application/ld+json"]'),
+    ).map((s) => JSON.parse(s.textContent ?? "")["@type"]);
+    expect(found).toEqual(["Person", "ProfessionalService"]);
+  });
+
   it("offre reads the offre page", async () => {
     vi.mocked(getPage).mockResolvedValue(page({ key: "offre", blocks: [] }));
     render(await OfferPage());

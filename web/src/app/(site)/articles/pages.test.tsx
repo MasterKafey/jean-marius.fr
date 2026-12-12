@@ -208,6 +208,18 @@ describe("article page", () => {
     expect(screen.getByText("18 avril 2026").tagName).toBe("TIME");
   });
 
+  it("embeds a BlogPosting JSON-LD", async () => {
+    vi.mocked(getArticle).mockResolvedValue(article);
+    render(await ArticlePage({ params: params("mon-article") }));
+    const scripts = document.querySelectorAll(
+      'script[type="application/ld+json"]',
+    );
+    expect(scripts).toHaveLength(1);
+    const data = JSON.parse(scripts[0]?.textContent ?? "");
+    expect(data["@type"]).toBe("BlogPosting");
+    expect(data.headline).toBe("Mon article");
+  });
+
   it("renders no cover outside the site's media", async () => {
     vi.mocked(getArticle).mockResolvedValue({
       ...article,

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { cache } from "react";
 import { getArticle } from "@/features/blog/getArticle";
 import { Markdown } from "@/features/blog/Markdown";
+import { JsonLd } from "@/features/seo/JsonLd";
+import { blogPostingLd } from "@/features/seo/structuredData";
 import { pageMetadata } from "@/features/seo/siteConfig";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
@@ -54,6 +56,7 @@ export default async function ArticlePage({ params }: Props) {
 
   return (
     <main id="contenu" className={styles.main}>
+      <JsonLd data={blogPostingLd(article)} />
       <article>
         <header className={styles.header}>
           <p className={styles.meta}>

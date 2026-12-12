@@ -140,6 +140,18 @@ describe("realisations list page", () => {
 const props = (slug: string) => ({ params: Promise.resolve({ slug }) });
 
 describe("case study detail page", () => {
+  it("embeds a CreativeWork JSON-LD", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue(detail);
+    render(await CaseStudyPage(props("plateforme-archilan")));
+    const scripts = document.querySelectorAll(
+      'script[type="application/ld+json"]',
+    );
+    expect(scripts).toHaveLength(1);
+    expect(JSON.parse(scripts[0]?.textContent ?? "")["@type"]).toBe(
+      "CreativeWork",
+    );
+  });
+
   it("renders the title, meta line, figures, body, stack and links", async () => {
     vi.mocked(getCaseStudy).mockResolvedValue(detail);
     render(await CaseStudyPage(props("plateforme-archilan")));

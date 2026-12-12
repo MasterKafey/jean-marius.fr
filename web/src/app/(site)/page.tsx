@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getPage } from "@/features/pages/getPage";
 import { pageMetadata, renderBlockPage } from "@/features/pages/sitePage";
+import { JsonLd } from "@/features/seo/JsonLd";
+import { personLd, professionalServiceLd } from "@/features/seo/structuredData";
 import { CONTACT } from "@/features/site/navigation";
 import styles from "./page.module.css";
 
@@ -33,8 +35,17 @@ export default async function HomePage() {
   // Lue a chaque requete : jamais une accueil figee (ou de secours) au build.
   await connection();
   const page = await getPage("accueil");
-  if (page === null || page.blocks.length === 0) {
-    return <StaticHome />;
-  }
-  return renderBlockPage("accueil", page);
+  const main =
+    page === null || page.blocks.length === 0 ? (
+      <StaticHome />
+    ) : (
+      await renderBlockPage("accueil", page)
+    );
+  return (
+    <>
+      <JsonLd data={personLd()} />
+      <JsonLd data={professionalServiceLd()} />
+      {main}
+    </>
+  );
 }

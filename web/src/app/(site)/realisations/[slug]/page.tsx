@@ -6,6 +6,8 @@ import { BlockLink } from "@/features/pages/BlockLink";
 import { Figures } from "@/features/pages/Figures";
 import { formatLongDate } from "@/features/pages/formatFigure";
 import { Markdown } from "@/features/blog/Markdown";
+import { JsonLd } from "@/features/seo/JsonLd";
+import { creativeWorkLd } from "@/features/seo/structuredData";
 import { pageMetadata } from "@/features/seo/siteConfig";
 import { getCaseStudy } from "@/features/portfolio/getCaseStudy";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
@@ -60,6 +62,7 @@ export default async function CaseStudyPage({ params }: Props) {
 
   return (
     <main id="contenu" className={styles.main}>
+      <JsonLd data={creativeWorkLd(caseStudy)} />
       <article>
         <header className={styles.header}>
           <h1 className={styles.title}>{caseStudy.title}</h1>
