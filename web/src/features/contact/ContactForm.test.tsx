@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -14,13 +15,26 @@ import { INITIAL_CONTACT_STATE, type ContactState } from "./messages";
 
 vi.mock("./actions", () => ({ submitContact: vi.fn() }));
 
-// Widget ALTCHA factice : un element `altcha-widget` qui ne resout rien.
+// Widget ALTCHA factice : un element `altcha-widget` qui ne resout rien. Comme
+// le vrai, il pose en DOM leger une case `required` (jamais cochee ici) : elle
+// bloquerait l'envoi si le widget etait dans le formulaire. Le vrai widget est
+// teste dans ContactForm.altcha.test.tsx.
 const verifyWidget = vi.hoisted(() => vi.fn());
+const resetWidget = vi.hoisted(() => vi.fn());
 vi.mock("altcha", () => {
   if (!customElements.get("altcha-widget")) {
     customElements.define(
       "altcha-widget",
       class extends HTMLElement {
+        connectedCallback() {
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.required = true;
+          this.append(checkbox);
+        }
+        reset() {
+          resetWidget();
+        }
         verify() {
           verifyWidget();
         }
@@ -281,7 +295,18 @@ describe("ContactForm", () => {
   });
 
   describe("with the ALTCHA proof of work", () => {
-    beforeEach(() => verifyWidget.mockClear());
+    beforeEach(() => {
+      verifyWidget.mockClear();
+      resetWidget.mockClear();
+    });
+
+    function emitState(element: HTMLElement, state: string, payload?: string) {
+      act(() => {
+        element.dispatchEvent(
+          new CustomEvent("statechange", { detail: { state, payload } }),
+        );
+      });
+    }
 
     async function widget(): Promise<HTMLElement> {
       return waitFor(() => {
@@ -295,11 +320,11 @@ describe("ContactForm", () => {
       render(<ContactForm token="tok" />);
       const element = await widget();
 
-      expect(element.closest("form")).not.toBeNull();
+      // Hors du formulaire : sa case `required` n'entre pas dans la validation.
+      expect(element.closest("form")).toBeNull();
       expect(element.closest("[hidden]")).not.toBeNull();
       expect(element).toHaveAttribute("challengeurl", "/contact/challenge");
       expect(element).toHaveAttribute("auto", "onload");
-      expect(element).toHaveAttribute("name", "altcha");
       // Aucun service ALTCHA heberge : ni verification distante, ni Sentinel.
       for (const name of ["verifyurl", "sentinel", "spamfilter", "floating"]) {
         expect(element).not.toHaveAttribute(name);
@@ -314,8 +339,12 @@ describe("ContactForm", () => {
 
     it("never blocks the submit while the proof is not ready", async () => {
       render(<ContactForm token="tok" />);
-      await widget();
+      const element = await widget();
+      emitState(element, "verifying");
       fill();
+      expect(
+        document.querySelector<HTMLFormElement>("form")?.checkValidity(),
+      ).toBe(true);
       send();
 
       await vi.waitFor(() => expect(submitContact).toHaveBeenCalledTimes(1));
@@ -326,24 +355,35 @@ describe("ContactForm", () => {
     it("sends the proof once the widget has solved it", async () => {
       render(<ContactForm token="tok" />);
       const element = await widget();
-      // Ce que pose le vrai widget une fois verifie (DOM leger, sans ombre).
-      const proof = document.createElement("input");
-      proof.type = "hidden";
-      proof.name = "altcha";
-      proof.value = "cHJldXZl";
-      element.append(proof);
+      // Ce qu'emet le vrai widget une fois la preuve trouvee.
+      emitState(element, "verified", "cHJldXZl");
       fill();
       send();
 
       await vi.waitFor(() => expect(submitContact).toHaveBeenCalledTimes(1));
       const data = vi.mocked(submitContact).mock.calls[0]?.[1] as FormData;
-      expect(data.get("altcha")).toBe("cHJldXZl");
+      expect(data.getAll("altcha")).toEqual(["cHJldXZl"]);
+    });
+
+    it("forgets the proof once it expires or the widget fails", async () => {
+      render(<ContactForm token="tok" />);
+      const element = await widget();
+      emitState(element, "verified", "cHJldXZl");
+      expect(document.querySelector('input[name="altcha"]')).toHaveValue(
+        "cHJldXZl",
+      );
+      emitState(element, "expired");
+      expect(document.querySelector('input[name="altcha"]')).toBeNull();
+      emitState(element, "verified", "bm91dmVsbGU=");
+      emitState(element, "error");
+      expect(document.querySelector('input[name="altcha"]')).toBeNull();
     });
 
     it("solves a new proof after a refused send: each proof serves once", async () => {
       resolveWith({ status: "failed", values: typed, formError: DOWN });
       render(<ContactForm token="tok" />);
-      await widget();
+      const element = await widget();
+      emitState(element, "verified", "cHJldXZl");
       fill();
       send();
 
@@ -351,6 +391,12 @@ describe("ContactForm", () => {
         expect(screen.getByRole("alert")).toHaveTextContent(DOWN),
       );
       await vi.waitFor(() => expect(verifyWidget).toHaveBeenCalledTimes(1));
+      expect(resetWidget).toHaveBeenCalledTimes(1);
+      expect(resetWidget.mock.invocationCallOrder[0]).toBeLessThan(
+        verifyWidget.mock.invocationCallOrder[0] ?? 0,
+      );
+      // La preuve consommee ne repart pas avec l'envoi suivant.
+      expect(document.querySelector('input[name="altcha"]')).toBeNull();
     });
   });
 });

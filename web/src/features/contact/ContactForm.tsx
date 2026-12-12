@@ -24,8 +24,14 @@ const AUTOCOMPLETE: Record<ContactField, string> = {
 
 const ALTCHA_STRINGS_JSON = JSON.stringify(ALTCHA_STRINGS);
 
-/** Methode du widget ALTCHA qui relance la resolution d'un nouveau defi. */
-type AltchaElement = HTMLElement & { verify?: () => unknown };
+/** Methodes du widget ALTCHA : oublier la preuve, en resoudre une nouvelle. */
+type AltchaElement = HTMLElement & {
+  reset?: () => unknown;
+  verify?: () => unknown;
+};
+
+/** Detail de l'evenement `statechange` du widget. */
+type AltchaStateDetail = { state?: string; payload?: string | null };
 
 /**
  * Charge le widget ALTCHA (paquet npm, servi par le site) apres l'hydratation
@@ -94,10 +100,11 @@ function Field({
  * desactive que pendant l'envoi (double clic) ou sans jeton de formulaire.
  * Apres un succes, la confirmation remplace le formulaire et prend le focus.
  *
- * Avec JavaScript, un widget ALTCHA invisible resout une preuve de travail des
- * le chargement et l'ajoute a l'envoi (champ `altcha`). Il ne bloque jamais
- * l'envoi : sans preuve prete, le message part sans, et l'API le met en
- * quarantaine.
+ * Avec JavaScript, un widget ALTCHA invisible, rendu hors du formulaire,
+ * resout une preuve de travail des le chargement ; la preuve part dans le
+ * champ cache `altcha`. Il ne bloque jamais l'envoi : sans preuve prete
+ * (resolution en cours, echec, 503, 429, pas de `crypto.subtle`, widget non
+ * charge), le message part sans, et l'API le met en quarantaine.
  */
 export function ContactForm({
   token: renderedToken,
@@ -110,6 +117,8 @@ export function ContactForm({
   const statusRef = useRef<HTMLParagraphElement>(null);
   const altchaRef = useRef<AltchaElement>(null);
   const altchaLoaded = useAltchaLoaded();
+  // Preuve ALTCHA resolue ; vide tant qu'aucune n'est prete.
+  const [proof, setProof] = useState("");
   // Jeton renouvele par l'action (l'ancien avait expire), sinon celui du rendu.
   const token = state.token !== undefined ? state.token : renderedToken;
   const unavailable = token === null;
@@ -118,24 +127,40 @@ export function ContactForm({
     formRef.current?.setAttribute("data-hydrated", "true");
   }, []);
 
+  // Le widget vit hors du `form` : sa case `required` n'entre pas dans la
+  // validation native et il ne pose aucun ecouteur `submit`, donc rien ne
+  // bloque l'envoi, quel que soit son etat. On recopie la preuve resolue dans
+  // le champ cache `altcha` du formulaire, et on l'efface des que le widget
+  // n'est plus verifie (expiration, nouvelle resolution, echec).
+  useEffect(() => {
+    const widget = altchaRef.current;
+    if (!altchaLoaded || widget === null) {
+      return;
+    }
+    const onStateChange = (event: Event) => {
+      const detail = (event as CustomEvent<AltchaStateDetail>).detail;
+      setProof(
+        detail.state === "verified" && detail.payload ? detail.payload : "",
+      );
+    };
+    widget.addEventListener("statechange", onStateChange);
+    return () => widget.removeEventListener("statechange", onStateChange);
+  }, [altchaLoaded]);
+
   // Une preuve ne sert qu'une fois. Apres chaque envoi, React reinitialise le
-  // formulaire ; le widget, sur cet evenement `reset`, oublie sa preuve. On en
-  // resout alors une nouvelle, apres le traitement du widget (tache suivante).
+  // formulaire : on oublie alors la preuve et le widget en resout une nouvelle.
   useEffect(() => {
     const form = formRef.current;
     if (!altchaLoaded || form === null) {
       return;
     }
-    let timer: ReturnType<typeof setTimeout> | undefined;
     const solveAgain = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => altchaRef.current?.verify?.(), 0);
+      setProof("");
+      altchaRef.current?.reset?.();
+      altchaRef.current?.verify?.();
     };
     form.addEventListener("reset", solveAgain);
-    return () => {
-      clearTimeout(timer);
-      form.removeEventListener("reset", solveAgain);
-    };
+    return () => form.removeEventListener("reset", solveAgain);
   }, [altchaLoaded]);
 
   useEffect(() => {
@@ -162,6 +187,7 @@ export function ContactForm({
             <p className={styles.note}>{CONTACT_FORM_DOWN_NOTE}</p>
           ) : null}
           <input type="hidden" name="token" value={token ?? ""} />
+          {proof ? <input type="hidden" name="altcha" value={proof} /> : null}
           <fieldset disabled={unavailable} className={styles.fields}>
             <Field name="name" state={state} />
             <Field name="email" state={state} />
@@ -181,24 +207,6 @@ export function ContactForm({
               />
             </div>
           </fieldset>
-          {altchaLoaded ? (
-            // Invisible (`hidden`) : resolution au chargement, sans case a
-            // cocher. Le widget n'a pas de shadow DOM : son champ cache
-            // `altcha`, pose une fois la preuve trouvee, part avec le formulaire.
-            // Aucun service ALTCHA heberge : le defi vient du site.
-            <div hidden>
-              <altcha-widget
-                ref={altchaRef}
-                challengeurl="/contact/challenge"
-                auto="onload"
-                name="altcha"
-                workers={2}
-                hidefooter
-                hidelogo
-                strings={ALTCHA_STRINGS_JSON}
-              />
-            </div>
-          ) : null}
           <button
             type="submit"
             className={styles.button}
@@ -213,6 +221,22 @@ export function ContactForm({
           ) : null}
         </form>
       )}
+      {altchaLoaded && state.status !== "sent" ? (
+        // Invisible (`hidden`) et hors du `form` : resolution au chargement,
+        // sans case a cocher ni validation native. Aucun service ALTCHA
+        // heberge : le defi vient du site.
+        <div hidden>
+          <altcha-widget
+            ref={altchaRef}
+            challengeurl="/contact/challenge"
+            auto="onload"
+            workers={2}
+            hidefooter
+            hidelogo
+            strings={ALTCHA_STRINGS_JSON}
+          />
+        </div>
+      ) : null}
       <p className={styles.notice}>{CONTACT_DATA_NOTICE}</p>
     </div>
   );
