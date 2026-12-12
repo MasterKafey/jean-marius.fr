@@ -9,6 +9,9 @@
 parameters:
     # Dossier des images téléversées (surchargé par la variable MEDIA_DIR, voir compose.yaml).
     env(MEDIA_DIR): '%kernel.project_dir%/var/media'
+    # Contact : messages non indésirables acceptés sur 24 h glissantes, au-delà
+    # quarantaine (SpamRules::DAILY_LIMIT, surchargé par CONTACT_DAILY_LIMIT).
+    env(CONTACT_DAILY_LIMIT): '20'
 
 services:
     # default configuration for services in *this* file
@@ -34,6 +37,10 @@ services:
     App\Media\Infrastructure\GdImageSanitizer:
         arguments:
             $lockFile: '%kernel.project_dir%/var/locks/media-sanitize.lock'
+
+    App\Contact\Application\SubmitContactMessageHandler:
+        arguments:
+            $dailyLimit: '%env(int:CONTACT_DAILY_LIMIT)%'
 
     App\AuditLog\Application\RecordAuditEntry:
         tags:

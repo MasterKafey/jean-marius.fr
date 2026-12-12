@@ -21,7 +21,7 @@ final class AdminContactMessagesTest extends WebTestCase
     /**
      * Message enregistré directement (la route publique arrive avec la tâche 2).
      */
-    private function received(string $subject, string $receivedAt = '2026-12-01 09:00:00'): string
+    private function received(string $subject, string $receivedAt = '2026-12-01 09:00:00', bool $quarantined = false): string
     {
         $at = new \DateTimeImmutable($receivedAt, new \DateTimeZone('UTC'));
         $id = UuidV7::generate($at);
@@ -31,7 +31,7 @@ final class AdminContactMessagesTest extends WebTestCase
             'subject' => $subject,
             'message' => "Bonjour,\nun projet.",
         ]);
-        self::getContainer()->get(ContactMessageRepository::class)->save(ContactMessage::receive($id, $content, $at));
+        self::getContainer()->get(ContactMessageRepository::class)->save(ContactMessage::receive($id, $content, $at, $quarantined));
 
         return $id;
     }
@@ -51,6 +51,8 @@ final class AdminContactMessagesTest extends WebTestCase
 
         $routes = [
             ['GET', '/contact-messages', null],
+            ['GET', '/contact-messages?statut=indesirable', null],
+            ['GET', '/contact-messages?statut=inconnu', null],
             ['GET', '/contact-messages/unread-count', null],
             ['GET', '/contact-messages/' . $id, null],
             ['POST', \sprintf('/contact-messages/%s/status', $id), ['status' => 'lu']],
@@ -105,6 +107,51 @@ final class AdminContactMessagesTest extends WebTestCase
 
         self::assertSame([$newUnread, $oldUnread, $newRead, $oldHandled], array_column($ours, 'id'));
         self::assertSame(['non_lu', 'non_lu', 'lu', 'traite'], array_column($ours, 'status'));
+    }
+
+    public function testDefaultListExcludesSpamAndFilterShowsOnlySpam(): void
+    {
+        $unread = $this->received('Non lu');
+        $spam = $this->received('Indésirable', '2026-12-02 09:00:00', quarantined: true);
+        $rescued = $this->received('Remis en non lu', '2026-12-03 09:00:00', quarantined: true);
+        $this->ok(ActorRole::Owner, 'POST', \sprintf('/contact-messages/%s/status', $rescued), ['status' => 'non_lu']);
+        $marked = $this->received('Marqué indésirable', '2026-12-04 09:00:00');
+        $view = $this->ok(ActorRole::Owner, 'POST', \sprintf('/contact-messages/%s/status', $marked), ['status' => 'indesirable']);
+        self::assertSame('indesirable', $view['status']);
+
+        $default = array_column($this->listed(), 'status', 'id');
+        self::assertArrayHasKey($unread, $default);
+        self::assertArrayHasKey($rescued, $default);
+        self::assertArrayNotHasKey($spam, $default);
+        self::assertArrayNotHasKey($marked, $default);
+        self::assertNotContains('indesirable', $default);
+
+        $filtered = array_values($this->ok(ActorRole::Owner, 'GET', '/contact-messages?statut=indesirable'));
+        self::assertSame([$marked, $spam], array_values(array_filter(array_column($filtered, 'id'), static fn(mixed $id): bool => \in_array($id, [$unread, $spam, $rescued, $marked], true))));
+        foreach (array_column($filtered, 'status') as $status) {
+            self::assertSame('indesirable', $status);
+        }
+
+        // Filtre vide : comme sans filtre.
+        self::assertSame(array_column($this->listed(), 'id'), array_column(array_values($this->ok(ActorRole::Owner, 'GET', '/contact-messages?statut=')), 'id'));
+    }
+
+    public function testUnknownStatusFilterGets422(): void
+    {
+        foreach (['/contact-messages?statut=inconnu', '/contact-messages?statut[]=indesirable'] as $path) {
+            $this->call(ActorRole::Owner, 'GET', $path);
+            $this->assertViolations([['field' => 'statut', 'message' => 'Valeur invalide.']]);
+        }
+    }
+
+    public function testUnreadCountIgnoresSpam(): void
+    {
+        $before = $this->ok(ActorRole::Owner, 'GET', '/contact-messages/unread-count');
+        self::assertIsInt($before['count']);
+
+        $this->received('Indésirable', quarantined: true);
+
+        self::assertSame(['count' => $before['count']], $this->ok(ActorRole::Owner, 'GET', '/contact-messages/unread-count'));
     }
 
     public function testUnreadCount(): void

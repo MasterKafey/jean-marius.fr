@@ -27,7 +27,7 @@ final class ContactMessageViewSchema
     #[OA\Property(description: 'Fins de ligne LF.', maxLength: 5000)]
     public string $message;
 
-    #[OA\Property(description: 'Non lu, Lu ou Traité.', enum: ['non_lu', 'lu', 'traite'])]
+    #[OA\Property(description: 'Non lu, Lu, Traité ou Indésirable.', enum: ['non_lu', 'lu', 'traite', 'indesirable'])]
     public string $status;
 
     #[OA\Property(description: 'Réception (ISO 8601, heure de Paris).', format: 'date-time', example: '2026-12-10T09:30:00+01:00')]

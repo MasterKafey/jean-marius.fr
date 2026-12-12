@@ -1548,7 +1548,25 @@
                     "Messages"
                 ],
                 "summary": "Messages de contact, non lus d'abord puis du plus récent au plus ancien (compte de Jean uniquement).",
+                "description": "Sans filtre, les messages indésirables sont exclus.",
                 "operationId": "listContactMessages",
+                "parameters": [
+                    {
+                        "name": "statut",
+                        "in": "query",
+                        "description": "Filtre facultatif : seulement les messages de ce statut (indesirable pour l'onglet « Indésirables »).",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "non_lu",
+                                "lu",
+                                "traite",
+                                "indesirable"
+                            ]
+                        }
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "Liste des messages.",
@@ -1579,6 +1597,16 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Statut inconnu (« Valeur invalide. » sur statut).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
                                 }
                             }
                         }
@@ -1722,7 +1750,7 @@
                     "Messages"
                 ],
                 "summary": "Change le statut d'un message (compte de Jean uniquement).",
-                "description": "Les trois statuts vont dans tous les sens. Sans effet (ni écriture ni audit) si le message a déjà ce statut. L'audit ne garde que l'identifiant et le statut.",
+                "description": "Les quatre statuts vont dans tous les sens (indesirable : « Marquer comme indésirable », retour en non_lu : « Ce n'est pas du spam »). Sans effet (ni écriture ni audit) si le message a déjà ce statut. L'audit ne garde que l'identifiant et le statut.",
                 "operationId": "changeContactMessageStatus",
                 "parameters": [
                     {
@@ -7682,12 +7710,13 @@
                         "maxLength": 5000
                     },
                     "status": {
-                        "description": "Non lu, Lu ou Traité.",
+                        "description": "Non lu, Lu, Traité ou Indésirable.",
                         "type": "string",
                         "enum": [
                             "non_lu",
                             "lu",
-                            "traite"
+                            "traite",
+                            "indesirable"
                         ]
                     },
                     "receivedAt": {
@@ -7710,7 +7739,8 @@
                         "enum": [
                             "non_lu",
                             "lu",
-                            "traite"
+                            "traite",
+                            "indesirable"
                         ]
                     }
                 },

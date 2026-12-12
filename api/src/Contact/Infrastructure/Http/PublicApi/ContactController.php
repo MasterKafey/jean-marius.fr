@@ -27,7 +27,8 @@ use Symfony\Component\Routing\Attribute\Route;
  * serveur à serveur par la Server Action du front. Ordre de traitement :
  * champ piège et jeton (échec : 202 silencieux, identique à un envoi reçu),
  * limite de débit (429), validation (422, traduite par JsonErrorListener),
- * enregistrement, puis notification.
+ * enregistrement, puis notification, sauf pour un message mis en
+ * quarantaine (même réponse 202, statut indésirable, aucun e-mail).
  */
 #[AsController]
 final readonly class ContactController
@@ -78,7 +79,8 @@ final readonly class ContactController
             return JsonResponses::error('too_many_messages', Response::HTTP_TOO_MANY_REQUESTS, ['Retry-After' => (string) $retryAfter], self::TOO_MANY_MESSAGES);
         }
 
-        $handler(new SubmitContactMessage($payload));
+        // Preuve ALTCHA : vérifiée à la tâche suivante ; d'ici là, toujours valide.
+        $handler(new SubmitContactMessage($payload, proofValid: true));
 
         return $this->received();
     }

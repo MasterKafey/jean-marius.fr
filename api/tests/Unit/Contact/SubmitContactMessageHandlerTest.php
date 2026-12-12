@@ -30,7 +30,19 @@ final class SubmitContactMessageHandlerTest extends TestCase
 
     private bool $notifierFails = false;
 
-    private function handler(): SubmitContactMessageHandler
+    /** Réponse du double à existsWithFingerprintSince. */
+    public bool $duplicate = false;
+
+    /** Réponse du double à countNotSpamSince. */
+    public int $notSpamCount = 0;
+
+    /** @var list<array{string, string}> requêtes de règles reçues par le double : [méthode, borne] */
+    public array $queries = [];
+
+    /**
+     * @param int|null $dailyLimit null : la valeur par défaut du handler
+     */
+    private function handler(?int $dailyLimit = null): SubmitContactMessageHandler
     {
         $test = $this;
         $repository = new readonly class ($test) implements ContactMessageRepository {
@@ -48,7 +60,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
 
             public function delete(ContactMessage $message): void {}
 
-            public function list(): array
+            public function list(?ContactMessageStatus $only = null): array
             {
                 return [];
             }
@@ -58,7 +70,26 @@ final class SubmitContactMessageHandlerTest extends TestCase
                 return 0;
             }
 
+            public function existsWithFingerprintSince(string $hash, \DateTimeImmutable $since): bool
+            {
+                $this->test->queries[] = ['fingerprint:' . $hash, $since->format('Y-m-d H:i:s')];
+
+                return $this->test->duplicate;
+            }
+
+            public function countNotSpamSince(\DateTimeImmutable $since): int
+            {
+                $this->test->queries[] = ['volume', $since->format('Y-m-d H:i:s')];
+
+                return $this->test->notSpamCount;
+            }
+
             public function deleteReceivedBefore(\DateTimeImmutable $cutoff): int
+            {
+                return 0;
+            }
+
+            public function deleteSpamReceivedBefore(\DateTimeImmutable $before): int
             {
                 return 0;
             }
@@ -83,7 +114,11 @@ final class SubmitContactMessageHandlerTest extends TestCase
             }
         };
 
-        return new SubmitContactMessageHandler($repository, $notifier, new MockClock('2026-12-10 12:00:00', 'UTC'), $logger);
+        $clock = new MockClock('2026-12-10 12:00:00', 'UTC');
+
+        return null === $dailyLimit
+            ? new SubmitContactMessageHandler($repository, $notifier, $clock, $logger)
+            : new SubmitContactMessageHandler($repository, $notifier, $clock, $logger, $dailyLimit);
     }
 
     /** @internal appelé par les doubles */
@@ -109,16 +144,38 @@ final class SubmitContactMessageHandlerTest extends TestCase
     }
 
     /**
+     * @param array<string, string> $overrides
+     *
      * @return array<string, string>
      */
-    private function fields(): array
+    private function fields(array $overrides = []): array
     {
-        return ['name' => 'Claire Martin', 'email' => 'claire@example.com', 'subject' => 'Un projet', 'message' => 'Bonjour'];
+        return array_merge(['name' => 'Claire Martin', 'email' => 'claire@example.com', 'subject' => 'Un projet', 'message' => 'Bonjour'], $overrides);
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     */
+    private function submit(array $overrides = [], bool $proofValid = true, ?int $dailyLimit = null): void
+    {
+        $this->handler($dailyLimit)(new SubmitContactMessage($this->fields($overrides), $proofValid));
+    }
+
+    private function assertQuarantined(): void
+    {
+        self::assertSame(['save'], $this->calls, 'Aucun e-mail pour un message en quarantaine.');
+        self::assertSame(ContactMessageStatus::Spam, $this->saved[0]->status());
+    }
+
+    private function assertAccepted(): void
+    {
+        self::assertSame(['save', 'notify'], $this->calls);
+        self::assertSame(ContactMessageStatus::Unread, $this->saved[0]->status());
     }
 
     public function testStoresUnreadMessageThenNotifies(): void
     {
-        $id = $this->handler()(new SubmitContactMessage($this->fields()));
+        $id = $this->handler()(new SubmitContactMessage($this->fields(), true));
 
         self::assertSame(['save', 'notify'], $this->calls);
         self::assertCount(1, $this->saved);
@@ -133,7 +190,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
     public function testInvalidFieldsStoreAndNotifyNothing(): void
     {
         try {
-            $this->handler()(new SubmitContactMessage(['email' => 'invalide']));
+            $this->handler()(new SubmitContactMessage(['email' => 'invalide'], true));
             self::fail('InvalidContactMessage attendue.');
         } catch (InvalidContactMessage $e) {
             self::assertCount(4, $e->violations);
@@ -146,7 +203,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
     {
         $this->notifierFails = true;
 
-        $id = $this->handler()(new SubmitContactMessage($this->fields()));
+        $id = $this->handler()(new SubmitContactMessage($this->fields(), true));
 
         self::assertSame(['save', 'notify'], $this->calls);
         self::assertCount(1, $this->logs);
@@ -155,5 +212,81 @@ final class SubmitContactMessageHandlerTest extends TestCase
         self::assertStringContainsString($id, $message);
         self::assertSame(['messageId' => $id], $context);
         self::assertStringNotContainsString('claire', $message . json_encode($context, \JSON_THROW_ON_ERROR));
+    }
+
+    public function testRulesAreQueriedOverTheirWindows(): void
+    {
+        $this->submit();
+
+        $this->assertAccepted();
+        self::assertSame([
+            ['fingerprint:' . hash('sha256', 'bonjour'), '2026-11-10 12:00:00'],
+            ['volume', '2026-12-09 12:00:00'],
+        ], $this->queries);
+    }
+
+    public function testMarkupQuarantinesWithoutQueryingTheRepository(): void
+    {
+        $this->submit(['subject' => '<b>Promo</b>']);
+
+        $this->assertQuarantined();
+        self::assertSame([], $this->queries);
+    }
+
+    public function testTwoLinksQuarantineWithoutQueryingTheRepository(): void
+    {
+        $this->submit(['message' => 'https://a.example et www.b.example']);
+
+        $this->assertQuarantined();
+        self::assertSame([], $this->queries);
+    }
+
+    public function testOneLinkIsAccepted(): void
+    {
+        $this->submit(['message' => 'Mon site : https://a.example']);
+
+        $this->assertAccepted();
+    }
+
+    public function testDuplicateQuarantinesWithoutCountingTheVolume(): void
+    {
+        $this->duplicate = true;
+
+        $this->submit();
+
+        $this->assertQuarantined();
+        self::assertCount(1, $this->queries);
+    }
+
+    public function testVolumeQuarantinesFromTheDailyLimit(): void
+    {
+        $this->notSpamCount = 2;
+        $this->submit(dailyLimit: 3);
+        $this->assertAccepted();
+
+        $this->calls = $this->saved = [];
+        $this->notSpamCount = 3;
+        $this->submit(dailyLimit: 3);
+        $this->assertQuarantined();
+    }
+
+    public function testDefaultDailyLimitIsTwenty(): void
+    {
+        $this->notSpamCount = 19;
+        $this->submit();
+        $this->assertAccepted();
+
+        $this->calls = $this->saved = [];
+        $this->notSpamCount = 20;
+        $this->submit();
+        $this->assertQuarantined();
+    }
+
+    public function testMissingProofQuarantines(): void
+    {
+        $this->submit(proofValid: false);
+
+        $this->assertQuarantined();
+        self::assertSame([], $this->logs);
     }
 }

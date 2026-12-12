@@ -14,9 +14,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 
 /**
  * Lancée chaque jour par un cron (voir README) : les messages de contact ne
- * sont pas gardés plus de 12 mois.
+ * sont pas gardés plus de 12 mois, les indésirables pas plus de 30 jours.
  */
-#[AsCommand(name: 'app:contact:purge', description: 'Supprime les messages de contact reçus il y a plus de 12 mois.')]
+#[AsCommand(name: 'app:contact:purge', description: 'Supprime les messages de contact reçus il y a plus de 12 mois, et les indésirables reçus il y a plus de 30 jours.')]
 final class PurgeContactMessagesCommand extends Command
 {
     public function __construct(private readonly PurgeContactMessagesHandler $purge)
