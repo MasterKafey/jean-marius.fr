@@ -119,6 +119,28 @@ describe("RevisionPage", () => {
     );
   });
 
+  it("warns when the live article changed after the revision", async () => {
+    await renderPage();
+    expect(
+      screen.queryByText(
+        "Le contenu en ligne a changé depuis cette révision : l'approuver remplacera ces changements.",
+      ),
+    ).toBeNull();
+    cleanup();
+
+    vi.mocked(getAdminArticle).mockResolvedValue(
+      view({ updatedAt: "2026-12-10T10:15:00+01:00" }) as never,
+    );
+    await renderPage();
+    expect(
+      screen.getByText(
+        "Le contenu en ligne a changé depuis cette révision : l'approuver remplacera ces changements.",
+      ),
+    ).toBeVisible();
+    // Le diff compare toujours le contenu en ligne a la revision.
+    expect(screen.getByRole("heading", { name: "Titre" })).toBeInTheDocument();
+  });
+
   it("says when Jean proposed it", async () => {
     vi.mocked(getAdminArticle).mockResolvedValue(
       view({
