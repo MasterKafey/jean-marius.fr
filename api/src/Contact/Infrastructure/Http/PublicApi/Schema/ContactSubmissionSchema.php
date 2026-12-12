@@ -12,7 +12,7 @@ final class ContactSubmissionSchema
     #[OA\Property(example: 'Claire Martin', maxLength: 100)]
     public string $name;
 
-    #[OA\Property(example: 'claire@example.com')]
+    #[OA\Property(example: 'claire@example.com', maxLength: 180)]
     public string $email;
 
     #[OA\Property(example: 'Un projet de refonte', maxLength: 150)]

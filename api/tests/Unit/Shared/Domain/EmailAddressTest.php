@@ -16,7 +16,7 @@ final class EmailAddressTest extends TestCase
     public static function emails(): iterable
     {
         yield 'simple' => ['claire@example.com', true];
-        yield 'unicode' => ['élodie@exemple.fr', true];
+        yield 'unicode' => ['élodie@example.com', true];
         yield '180 octets' => [str_repeat('a', 64) . '@' . str_repeat('b', 60) . '.' . str_repeat('c', 49) . '.test', true];
         yield '181 octets' => [str_repeat('a', 64) . '@' . str_repeat('b', 61) . '.' . str_repeat('c', 49) . '.test', false];
         yield 'sans arobase' => ['claire.example.com', false];

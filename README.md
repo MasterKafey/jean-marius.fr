@@ -40,6 +40,8 @@ Le formulaire de `/contact` enregistre chaque message, puis prévient Jean par e
 
 `CONTACT_PROXY_SECRET` doit avoir **la même valeur** dans l'API et dans le front. Sans lui (absent d'un côté, ou différent), l'API ignore l'IP transmise et compte celle de la requête, c'est-à-dire celle du front : **tous les visiteurs partagent alors un seul quota**, et quelques envois suffisent à bloquer le formulaire pour tout le monde. En production, c'est une vraie valeur aléatoire, injectée dans les deux services. Le front prend l'entrée la plus à droite de `X-Forwarded-For`, celle posée par l'unique proxy de confiance placé devant lui.
 
+Cela suppose que le front n'est joignable qu'à travers exactement un reverse proxy, qui ajoute l'adresse de son interlocuteur à la fin de `X-Forwarded-For` (par exemple avec nginx : `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). Next.js ne doit jamais être exposé directement : sinon un visiteur peut falsifier son IP et contourner la limite. Derrière un CDN, l'entrée la plus à droite est celle du CDN, donc tous les visiteurs partagent un seul quota : il faut alors utiliser l'en-tête d'IP cliente que fournit le CDN. Sans `X-Forwarded-For`, ou sans `CONTACT_PROXY_SECRET`, l'API utilise l'IP de la requête, c'est-à-dire celle du conteneur web : un seul quota pour tous.
+
 Au-delà de la limite, l'API répond 429 et le visiteur lit « Trop de messages envoyés. Réessayez dans une heure. ». Un envoi dont le champ piège est rempli, ou envoyé moins de 3 secondes après l'affichage du formulaire, reçoit la même confirmation qu'un envoi réel, sans rien enregistrer ni envoyer.
 
 ### Dépendances PHP
@@ -58,11 +60,13 @@ L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `AP
 
 `var/media` (images envoyées) et `var/locks` (verrou du réencodage des images) doivent être inscriptibles par l'utilisateur du serveur ; `var/media` doit en plus survivre aux déploiements.
 
-Les messages de contact ne sont pas gardés plus de 12 mois : un cron quotidien les purge, par exemple à 3 h 15 :
+Les messages de contact ne sont pas gardés plus de 12 mois : un cron quotidien de l'hôte les purge (un cron dans le conteneur n'hériterait pas de son environnement) :
 
 ```cron
-15 3 * * * cd /app && php bin/console app:contact:purge
+0 3 * * * cd /chemin/du/projet && docker compose exec -T api php bin/console app:contact:purge
 ```
+
+Le chemin et la commande compose de production sont fixés au déploiement. Pour vérifier que la purge a tourné, lire la sortie de la commande (nombre de messages supprimés) et son code de retour (0 si tout va bien), par exemple en redirigeant la sortie du cron vers un fichier de log.
 
 ## Quality gates
 
