@@ -101,6 +101,27 @@ describe("CaseStudyRevisionPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("warns when the live case study changed after the revision", async () => {
+    render(await CaseStudyRevisionPage(params));
+    expect(
+      screen.queryByText(
+        "Le contenu en ligne a changé depuis cette révision : l'approuver remplacera ces changements.",
+      ),
+    ).toBeNull();
+    cleanup();
+
+    vi.mocked(getAdminCaseStudy).mockResolvedValue({
+      ...view,
+      updatedAt: "2026-12-11T08:00:00+01:00",
+    } as never);
+    render(await CaseStudyRevisionPage(params));
+    expect(
+      screen.getByText(
+        "Le contenu en ligne a changé depuis cette révision : l'approuver remplacera ces changements.",
+      ),
+    ).toBeVisible();
+  });
+
   it("says when there is no pending revision", async () => {
     vi.mocked(getAdminCaseStudy).mockResolvedValue(
       caseStudyView({ pendingRevision: null }) as never,

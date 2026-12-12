@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LiveChangedWarning } from "@/features/articles/LiveChangedWarning";
 import { renderPreview } from "@/features/articles/actions";
 import { fromIso } from "@/features/articles/parisDateTime";
 import { RevisionDecision } from "@/features/articles/RevisionDecision";
@@ -93,6 +94,10 @@ export default async function CaseStudyRevisionPage({
           {proposedOn(revision.createdAt)}
         </time>
       </p>
+      <LiveChangedWarning
+        liveUpdatedAt={caseStudy.updatedAt}
+        revisionCreatedAt={revision.createdAt}
+      />
 
       <h2 className={revisionStyles.heading}>Modifications proposées</h2>
       <RevisionDiff

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { LiveChangedWarning } from "@/features/articles/LiveChangedWarning";
 import { renderPreview } from "@/features/articles/actions";
 import {
   getAdminArticle,
@@ -100,6 +101,10 @@ export default async function RevisionPage({
           {proposedOn(revision.createdAt)}
         </time>
       </p>
+      <LiveChangedWarning
+        liveUpdatedAt={article.updatedAt}
+        revisionCreatedAt={revision.createdAt}
+      />
 
       <h2 className={revisionStyles.heading}>Modifications proposées</h2>
       <RevisionDiff

@@ -87,6 +87,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("PageRevisionPage", () => {
+  it("warns when the live page changed after the revision", async () => {
+    await renderPage();
+    expect(
+      screen.queryByText(
+        "Le contenu en ligne a changé depuis cette révision : l'approuver remplacera ces changements.",
+      ),
+    ).toBeNull();
+    cleanup();
+
+    vi.mocked(getAdminPage).mockResolvedValue(
+      view({ updatedAt: "2026-12-10T11:00:00+01:00" }) as never,
+    );
+    await renderPage();
+    expect(
+      screen.getByText(
+        "Le contenu en ligne a changé depuis cette révision : l'approuver remplacera ces changements.",
+      ),
+    ).toBeVisible();
+  });
+
   it("shows the author, the SEO changes, then the block changes", async () => {
     await renderPage();
 
