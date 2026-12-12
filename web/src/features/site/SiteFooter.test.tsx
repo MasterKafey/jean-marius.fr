@@ -43,7 +43,10 @@ describe("SiteFooter", () => {
       "href",
       "https://www.malt.fr/profile/jeanmarius",
     );
-    expect(screen.queryByRole("link", { name: "LinkedIn" })).toBeNull();
+    expect(screen.getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/jean-marius",
+    );
   });
 
   it("links the legal notice, current on its page", () => {
