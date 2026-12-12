@@ -28,7 +28,6 @@ const KNOWN: ReadonlyArray<readonly [string, string]> = [
   ["/category/snippets", "/articles"],
   ["/category/non-classe", "/articles"],
   ["/category/evenement", "/articles/archilan"],
-  ["/contact", "/contact"],
   // Article daté inconnu, archives par mois et par année, pagination.
   ["/:yyyy(\\d{4})/:mm(\\d{2})/:dd(\\d{2})/:slug", "/articles"],
   ["/:yyyy(\\d{4})/:mm(\\d{2})", "/articles"],
