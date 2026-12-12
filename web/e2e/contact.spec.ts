@@ -270,6 +270,44 @@ function withTwoLinks(values: ContactFields, id: string): ContactFields {
   };
 }
 
+/** Etat du widget ALTCHA invisible (`error`, `verifying`, `verified`...). */
+async function widgetState(page: Page): Promise<string | null> {
+  return page
+    .locator("altcha-widget")
+    .evaluate((element) =>
+      typeof (element as { getState?: unknown }).getState === "function"
+        ? (element as unknown as { getState: () => string }).getState()
+        : null,
+    );
+}
+
+/** Boites de dialogue natives (`alert`...) ouvertes par la page, refermees. */
+function recordDialogs(page: Page): string[] {
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  return dialogs;
+}
+
+/**
+ * Envoi sans preuve prete : le formulaire passe la validation native (aucune
+ * bulle, rien de bloque), part sans champ `altcha` et affiche la confirmation.
+ */
+async function sendWithoutProof(page: Page): Promise<void> {
+  await waitUntilTokenIsOldEnough(page);
+  await expect(page.locator('form input[name="altcha"]')).toHaveCount(0);
+  expect(
+    await page
+      .locator("form")
+      .evaluate((form) => (form as HTMLFormElement).checkValidity()),
+    "validation native du formulaire",
+  ).toBe(true);
+  await page.getByRole("button", { name: "Envoyer" }).click();
+  await expect(confirmation(page)).toBeVisible(AFTER_ACTION);
+}
+
 /** Visiteur avec JavaScript : formulaire rempli puis envoye, confirmation affichee. */
 async function submitWithJavaScript(
   page: Page,
@@ -620,9 +658,11 @@ test.describe("anti-spam", () => {
       withTwoLinks(fields(id, subject), id),
     );
 
-    await expectNoMail(request, subject);
+    // D'abord la ligne en quarantaine (le message est bien enregistre), puis
+    // l'absence d'e-mail : un message perdu ne passe pas pour « sans e-mail ».
     await login(page, "owner");
     await expectMessageIn(page, subject, "Indésirables");
+    await expectNoMail(request, subject);
   });
 
   test("message sent without JavaScript is in the Indésirables tab", async ({
@@ -685,6 +725,73 @@ test.describe("anti-spam", () => {
       (await storedWithSubject(request, subject)).map((m) => m.status),
     ).toEqual(["non_lu"]);
     await expectMessageIn(page, subject, "Messages");
+  });
+
+  test("challenge unavailable: the form still sends and the message is quarantined", async ({
+    page,
+    request,
+    content,
+  }, testInfo) => {
+    const id = unique(testInfo);
+    const subject = `Défi indisponible ${id}`;
+    content.trackContactSubject(subject);
+    const dialogs = recordDialogs(page);
+    // Le relais du defi tombe : le widget passe en erreur, sans preuve.
+    await page.route("**/contact/challenge", (route) =>
+      route.fulfill({ status: 503, body: "indisponible" }),
+    );
+
+    await asVisitor(page, testInfo);
+    await openContactForm(page);
+    await expect.poll(() => widgetState(page), AFTER_ACTION).toBe("error");
+    await fillContactForm(page, fields(id, subject));
+    await sendWithoutProof(page);
+    expect(dialogs, "aucune alerte du navigateur").toEqual([]);
+
+    await login(page, "owner");
+    await expectMessageIn(page, subject, "Indésirables");
+    await expectNoMail(request, subject);
+  });
+
+  test("submit while the proof is still solving: not blocked, no alert, quarantined", async ({
+    page,
+    request,
+    content,
+  }, testInfo) => {
+    const id = unique(testInfo);
+    const subject = `Preuve en cours ${id}`;
+    content.trackContactSubject(subject);
+    const dialogs = recordDialogs(page);
+    // Le defi n'arrive qu'apres l'envoi : le widget reste « verifying ».
+    let release: () => void = () => {};
+    const delayed = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/contact/challenge", async (route) => {
+      await Promise.race([
+        delayed,
+        new Promise((resolve) => setTimeout(resolve, 30_000)),
+      ]);
+      await route.fallback().catch(() => {});
+    });
+
+    try {
+      await asVisitor(page, testInfo);
+      await openContactForm(page);
+      await expect
+        .poll(() => widgetState(page), AFTER_ACTION)
+        .toBe("verifying");
+      await fillContactForm(page, fields(id, subject));
+      await sendWithoutProof(page);
+      expect(dialogs, "aucune alerte du navigateur").toEqual([]);
+    } finally {
+      release();
+    }
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+
+    await login(page, "owner");
+    await expectMessageIn(page, subject, "Indésirables");
+    await expectNoMail(request, subject);
   });
 
   test("after a refused submission, the corrected message gets a fresh proof and is kept", async ({
