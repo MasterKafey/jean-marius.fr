@@ -7,13 +7,17 @@ export const PRIMARY_NAV: readonly NavItem[] = [
   { href: "/a-propos", label: "À propos" },
 ];
 
-export const CONTACT: NavItem = {
-  href: "mailto:jean.marius@dyosis.com",
-  label: "Contact",
+export const CONTACT: NavItem = { href: "/contact", label: "Contact" };
+
+export const LEGAL_NOTICE: NavItem = {
+  href: "/mentions-legales",
+  label: "Mentions légales",
 };
 
 export const SOURCE_CODE_URL = "https://github.com/MasterKafey/jean-marius.fr";
 export const MALT_URL = "https://www.malt.fr/profile/jeanmarius";
+/** Profil LinkedIn, que Jean renseignera : `null`, aucun lien n'est affiche. */
+export const LINKEDIN_URL: string | null = null;
 
 /**
  * Section courante : le chemin vaut la section ou l'une de ses sous-pages

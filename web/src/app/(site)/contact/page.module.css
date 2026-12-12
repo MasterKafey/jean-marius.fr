@@ -1,0 +1,44 @@
+/* Colonne de lecture sur la grille du site (1120 px, gouttieres de 20 px). */
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+
+.wrap + .wrap {
+  padding-top: 0;
+}
+
+.title {
+  margin: 0;
+  font-weight: 700;
+  font-size: clamp(2rem, 5.2vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.profile {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 48rem) {
+  .wrap {
+    padding-block: 56px;
+  }
+}

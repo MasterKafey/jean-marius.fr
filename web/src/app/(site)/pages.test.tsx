@@ -58,7 +58,7 @@ describe("home page", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Me contacter" })).toHaveAttribute(
       "href",
-      "mailto:jean.marius@dyosis.com",
+      "/contact",
     );
     expect(document.querySelector("main#contenu")).not.toBeNull();
     // Aucune zone de disponibilite : l'API n'est meme pas interrogee.

@@ -53,8 +53,18 @@ describe("SiteHeader", () => {
     const contacts = screen.getAllByRole("link", { name: "Contact" });
     expect(contacts).toHaveLength(2);
     for (const contact of contacts) {
-      expect(contact).toHaveAttribute("href", "mailto:jean.marius@dyosis.com");
+      expect(contact).toHaveAttribute("href", "/contact");
+      expect(contact).not.toHaveAttribute("aria-current");
     }
     expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument();
+  });
+
+  it("leads Contact to the contact page, current there", () => {
+    vi.mocked(usePathname).mockReturnValue("/contact");
+    render(<SiteHeader />);
+    for (const contact of screen.getAllByRole("link", { name: "Contact" })) {
+      expect(contact).toHaveAttribute("href", "/contact");
+      expect(contact).toHaveAttribute("aria-current", "page");
+    }
   });
 });

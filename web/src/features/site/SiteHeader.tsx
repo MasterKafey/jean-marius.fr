@@ -22,16 +22,16 @@ export function SiteHeader() {
               {item.label}
             </NavLink>
           ))}
-          <a href={CONTACT.href} className={styles.contact}>
+          <NavLink href={CONTACT.href} className={styles.contact}>
             {CONTACT.label}
-          </a>
+          </NavLink>
         </nav>
-        <a
+        <NavLink
           href={CONTACT.href}
           className={`${styles.contact} ${styles.mobileContact}`}
         >
           {CONTACT.label}
-        </a>
+        </NavLink>
         <MobileMenu />
       </div>
     </header>

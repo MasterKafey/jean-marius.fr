@@ -49,6 +49,8 @@ services:
       target: dev
     environment:
       API_INTERNAL_URL: http://api:8080
+      # Même valeur factice que api/.env : X-Client-Ip du formulaire de contact.
+      CONTACT_PROXY_SECRET: dev-only-secret
       WATCHPACK_POLLING: "true"
     ports:
       - "3000:3000"
