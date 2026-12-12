@@ -71,6 +71,16 @@
   text-decoration: none;
 }
 
+.badge {
+  margin-left: 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 1rem;
+  background: #1f2937;
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .navLink:hover {
   text-decoration: underline;
 }
