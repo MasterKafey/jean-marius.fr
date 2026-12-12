@@ -44,6 +44,7 @@
     "eslint-config-next": "16.5.1",
     "jsdom": "^31.1.0",
     "openapi-typescript": "^7.13.0",
+    "path-to-regexp": "6.3.0",
     "prettier": "^3.10.2",
     "typescript": "^5",
     "vitest": "^5.1.2"
