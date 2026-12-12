@@ -12,7 +12,7 @@ use Psr\Log\AbstractLogger;
  */
 final class RecordingLogger extends AbstractLogger
 {
-    /** @var list<array{level: string, message: string}> */
+    /** @var list<array{level: string, message: string, context: string}> */
     public static array $records = [];
 
     /**
@@ -21,6 +21,6 @@ final class RecordingLogger extends AbstractLogger
     #[\Override]
     public function log(mixed $level, string|\Stringable $message, array $context = []): void
     {
-        self::$records[] = ['level' => \is_string($level) ? $level : 'unknown', 'message' => (string) $message];
+        self::$records[] = ['level' => \is_string($level) ? $level : 'unknown', 'message' => (string) $message, 'context' => (string) json_encode($context, \JSON_PARTIAL_OUTPUT_ON_ERROR | \JSON_UNESCAPED_UNICODE)];
     }
 }

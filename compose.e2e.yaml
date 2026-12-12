@@ -8,6 +8,7 @@
 # WEB_PORT (defaut 3000) : port hote du front, a changer si 3000 est occupe
 # (alors E2E_BASE_URL=http://localhost:<port> pour Playwright).
 # DB_PORT (defaut 5499 ici) : port hote de la base ; 5432 est souvent occupe.
+# MAILPIT_PORT (defaut 8025) : port hote de l'interface Mailpit, si 8025 est occupe.
 services:
   db:
     ports: !override
@@ -28,6 +29,11 @@ services:
       # non l'instant fige des tests PHP : le navigateur, lui, vit a l'heure reelle
       # et jetterait un cookie de session expire selon un « maintenant » passe.
       TEST_CLOCK_NOW: now
+      # Notifications de contact capturées par Mailpit (et non null://, valeur de .env.test).
+      MAILER_DSN: smtp://mailpit:1025
+    depends_on:
+      mailpit:
+        condition: service_started
     # Images jetables comme la base : tmpfs à la place du volume api_media (accessible en écriture, 1777).
     volumes: !override
       - ./api:/app
@@ -54,6 +60,11 @@ services:
       timeout: 5s
       retries: 30
       start_period: 20s
+
+  # Boîte de réception jetable (messages en mémoire) : l'API de Mailpit est sur
+  # http://localhost:${MAILPIT_PORT:-8025}/api/v1 pour vérifier les notifications.
+  mailpit:
+    image: axllent/mailpit:v1.28.0
 
   web:
     build:
