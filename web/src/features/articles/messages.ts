@@ -6,6 +6,8 @@ import type { ArticleStatus } from "./statusLabel";
 export const CONFLICT_MESSAGE =
   "Le contenu a été modifié entre-temps. Rechargez la page.";
 export const FORBIDDEN_MESSAGE = "Action réservée au compte de Jean.";
+export const REVISION_PENDING_MESSAGE =
+  "Une révision est déjà en attente : approuvez-la ou refusez-la d'abord.";
 export const GENERIC_ERROR = "Erreur serveur, réessayez.";
 export const NOT_FOUND_MESSAGE = "Cet article n'existe plus.";
 export const INVALID_DATE = "Date invalide.";

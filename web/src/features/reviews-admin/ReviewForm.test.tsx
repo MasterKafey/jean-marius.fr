@@ -140,30 +140,31 @@ describe("ReviewForm", () => {
     );
   });
 
-  it("agent editing displayed review sees owner-only message", async () => {
-    resolveWith({ formError: "Action réservée au compte de Jean." });
-    renderForm({
-      role: "agent",
-      review: { id: REVIEW_ID, version: 3, selected: true },
-    });
-
-    save();
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Action réservée au compte de Jean.",
-    );
-  });
-
-  it("hints the agent that a displayed review is Jean's to change", () => {
+  it("shows a displayed review read-only to the agent", () => {
     renderForm({
       role: "agent",
       review: { id: REVIEW_ID, version: 3, selected: true },
     });
     expect(
       screen.getByText(
-        "Cet avis est affiché sur le site : seul Jean peut modifier son texte, son auteur et son rôle.",
+        "Cet avis est affiché sur le site : seul Jean peut le modifier. Retirez-le du site pour le reprendre.",
       ),
     ).toBeVisible();
+    for (const field of ["text", "author", "sourceUrl", "source"]) {
+      expect(document.querySelector(`[name="${field}"]`)).toBeDisabled();
+    }
+    expect(screen.queryByRole("button", { name: "Enregistrer" })).toBeNull();
+  });
+
+  it("keeps a displayed review editable for Jean", () => {
+    renderForm({
+      role: "owner",
+      review: { id: REVIEW_ID, version: 3, selected: true },
+    });
+    expect(document.querySelector('[name="author"]')).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Enregistrer" }),
+    ).toBeInTheDocument();
   });
 
   it("restarts from the saved review and announces it", async () => {

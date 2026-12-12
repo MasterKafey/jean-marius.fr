@@ -98,6 +98,7 @@ export default async function EditPagePage({
         role={session.role}
         caseStudies={caseStudies}
         initialMessage={flashMessage(revision)}
+        pendingRevision={page.pendingRevision !== null}
       />
     </>
   );

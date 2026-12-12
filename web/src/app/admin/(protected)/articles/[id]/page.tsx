@@ -121,6 +121,7 @@ export default async function EditArticlePage({
           categories={categories}
           initial={initialValues(article, session.role)}
           initialMessage={flashMessage(cree, revision)}
+          pendingRevision={article.pendingRevision !== null}
         />
         <PublicationActions
           resource="articles"

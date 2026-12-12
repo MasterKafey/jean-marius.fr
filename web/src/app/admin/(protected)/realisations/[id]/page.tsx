@@ -117,6 +117,7 @@ export default async function EditCaseStudyPage({
           role={session.role}
           initial={caseStudyValues(caseStudy, session.role)}
           initialMessage={flashMessage(cree, revision)}
+          pendingRevision={caseStudy.pendingRevision !== null}
         />
         <PublicationActions
           resource="case-studies"

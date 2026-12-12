@@ -263,6 +263,16 @@ describe("BlockEditor", () => {
     expect(screen.getByLabelText("Proposer comme révision")).not.toBeChecked();
   });
 
+  it("hides « Proposer comme révision » from Jean while a revision is pending", () => {
+    render(editor({ pendingRevision: true }));
+    expect(screen.queryByLabelText("Proposer comme révision")).toBeNull();
+    expect(
+      screen.getByText(
+        "Une révision est en attente : approuvez-la ou refusez-la avant d'en proposer une autre.",
+      ),
+    ).toBeVisible();
+  });
+
   it("every field has a visible label", () => {
     const blocks: Block[] = BLOCK_TYPES.map((type, index) =>
       newBlock(

@@ -30,7 +30,7 @@ const ADMIN_PATH = "/admin/avis";
 export const LINK_HINT =
   "Lien complet vers l'avis sur la plateforme (pas de lien raccourci).";
 export const DISPLAYED_HINT =
-  "Cet avis est affiché sur le site : seul Jean peut modifier son texte, son auteur et son rôle.";
+  "Cet avis est affiché sur le site : seul Jean peut le modifier. Retirez-le du site pour le reprendre.";
 
 function sameValues(a: ReviewFormValues, b: ReviewFormValues): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -215,6 +215,8 @@ function ReviewFormBody({
       ? { ...state, message: mounted ? (initialMessage ?? null) : null }
       : state;
   const sourceError = errors.source;
+  // Avis affiche : tout son contenu est public, l'agent le lit sans le modifier.
+  const locked = selected && role === "agent";
 
   return (
     <form
@@ -235,97 +237,99 @@ function ReviewFormBody({
         value={version === null ? "" : String(version)}
       />
 
-      {selected && role === "agent" ? (
-        <p className={formStyles.hint}>{DISPLAYED_HINT}</p>
-      ) : null}
+      {locked ? <p className={formStyles.hint}>{DISPLAYED_HINT}</p> : null}
 
-      <Field
-        name="text"
-        label={LABELS.text}
-        value={values.text}
-        onChange={set("text")}
-        error={errors.text}
-        multiline
-      />
-      <Field
-        name="author"
-        label={LABELS.author}
-        value={values.author}
-        onChange={set("author")}
-        error={errors.author}
-      />
-      <Field
-        name="authorRole"
-        label={LABELS.authorRole}
-        value={values.authorRole}
-        onChange={set("authorRole")}
-        error={errors.authorRole}
-      />
+      <fieldset disabled={locked} className={formStyles.group}>
+        <Field
+          name="text"
+          label={LABELS.text}
+          value={values.text}
+          onChange={set("text")}
+          error={errors.text}
+          multiline
+        />
+        <Field
+          name="author"
+          label={LABELS.author}
+          value={values.author}
+          onChange={set("author")}
+          error={errors.author}
+        />
+        <Field
+          name="authorRole"
+          label={LABELS.authorRole}
+          value={values.authorRole}
+          onChange={set("authorRole")}
+          error={errors.authorRole}
+        />
 
-      <div className={formStyles.field}>
-        <label htmlFor="source" className={formStyles.label}>
-          {LABELS.source}
-        </label>
-        <select
-          id="source"
-          name="source"
-          className={formStyles.input}
-          value={values.source}
-          onChange={(event) =>
-            set("source")(event.target.value as ReviewSource)
-          }
-          aria-invalid={sourceError ? true : undefined}
-          aria-describedby={sourceError ? "source-error" : undefined}
+        <div className={formStyles.field}>
+          <label htmlFor="source" className={formStyles.label}>
+            {LABELS.source}
+          </label>
+          <select
+            id="source"
+            name="source"
+            className={formStyles.input}
+            value={values.source}
+            onChange={(event) =>
+              set("source")(event.target.value as ReviewSource)
+            }
+            aria-invalid={sourceError ? true : undefined}
+            aria-describedby={sourceError ? "source-error" : undefined}
+          >
+            {REVIEW_SOURCES.map((source) => (
+              <option key={source.value} value={source.value}>
+                {source.label}
+              </option>
+            ))}
+          </select>
+          {sourceError ? (
+            <p id="source-error" className={formStyles.error}>
+              {sourceError}
+            </p>
+          ) : null}
+        </div>
+
+        <Field
+          name="sourceUrl"
+          label={LABELS.sourceUrl}
+          type="url"
+          required
+          value={values.sourceUrl}
+          onChange={set("sourceUrl")}
+          error={errors.sourceUrl}
+          hint={LINK_HINT}
+        />
+        <Field
+          name="rating"
+          label={LABELS.rating}
+          type="number"
+          min={1}
+          max={5}
+          value={values.rating}
+          onChange={set("rating")}
+          error={errors.rating}
+        />
+        <Field
+          name="receivedOn"
+          label={LABELS.receivedOn}
+          type="date"
+          value={values.receivedOn}
+          onChange={set("receivedOn")}
+          error={errors.receivedOn}
+        />
+      </fieldset>
+
+      {locked ? null : (
+        <button
+          type="submit"
+          className={formStyles.button}
+          disabled={pending || !mounted}
         >
-          {REVIEW_SOURCES.map((source) => (
-            <option key={source.value} value={source.value}>
-              {source.label}
-            </option>
-          ))}
-        </select>
-        {sourceError ? (
-          <p id="source-error" className={formStyles.error}>
-            {sourceError}
-          </p>
-        ) : null}
-      </div>
-
-      <Field
-        name="sourceUrl"
-        label={LABELS.sourceUrl}
-        type="url"
-        required
-        value={values.sourceUrl}
-        onChange={set("sourceUrl")}
-        error={errors.sourceUrl}
-        hint={LINK_HINT}
-      />
-      <Field
-        name="rating"
-        label={LABELS.rating}
-        type="number"
-        min={1}
-        max={5}
-        value={values.rating}
-        onChange={set("rating")}
-        error={errors.rating}
-      />
-      <Field
-        name="receivedOn"
-        label={LABELS.receivedOn}
-        type="date"
-        value={values.receivedOn}
-        onChange={set("receivedOn")}
-        error={errors.receivedOn}
-      />
-
-      <button
-        type="submit"
-        className={formStyles.button}
-        disabled={pending || !mounted}
-      >
-        Enregistrer
-      </button>
+          Enregistrer
+        </button>
+      )}
 
       <ActionAlert
         message={shown.message}

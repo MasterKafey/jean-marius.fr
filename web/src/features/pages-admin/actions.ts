@@ -2,17 +2,23 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { loginUrl, sessionForAction } from "@/features/auth/requireSession";
-import { clearSessionCookie } from "@/features/auth/session";
+import {
+  actionState,
+  call,
+  statusFailure,
+  text,
+  version,
+  violationsOf,
+  type Violation,
+} from "@/features/admin/serverActions";
+import { sessionForAction } from "@/features/auth/requireSession";
 import type { LifecycleState } from "@/features/articles/messages";
 import { adminApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { applyIntent, blockFormData } from "./blockFormData";
 import {
-  CONFLICT_MESSAGE,
   editableContent,
   FIX_FIELDS_MESSAGE,
-  FORBIDDEN_MESSAGE,
   GENERIC_ERROR,
   PAGE_NOT_FOUND_MESSAGE,
   PAGE_SAVED_MESSAGE,
@@ -24,19 +30,6 @@ import {
 import { isPageKey, type Block, type PageContent } from "./types";
 
 const LIST_PATH = "/admin/pages";
-
-type Violation = components["schemas"]["Violations"]["violations"][number];
-type ApiResult = { error?: unknown; response: Response };
-
-function text(data: FormData, key: string): string {
-  const value = data.get(key);
-  return typeof value === "string" ? value : "";
-}
-
-/** Version rendue avec la page ; une valeur absente part telle quelle et l'API repond 422. */
-function version(data: FormData): number {
-  return Number.parseInt(text(data, "version"), 10);
-}
 
 function pagePath(key: string): string {
   return isPageKey(key) ? `${LIST_PATH}/${key}` : LIST_PATH;
@@ -51,63 +44,6 @@ function formState(overrides: Partial<PageFormState>): PageFormState {
     conflict: false,
     ...overrides,
   };
-}
-
-function lifecycleState(overrides: Partial<LifecycleState>): LifecycleState {
-  return {
-    message: null,
-    errors: {},
-    formError: null,
-    conflict: false,
-    ...overrides,
-  };
-}
-
-function violationsOf(error: unknown): Violation[] {
-  const list = (error as { violations?: unknown } | undefined)?.violations;
-  return Array.isArray(list) ? (list as Violation[]) : [];
-}
-
-async function call<T extends ApiResult>(
-  request: () => Promise<T>,
-  context: string,
-): Promise<T | null> {
-  try {
-    return await request();
-  } catch {
-    console.error(`${context}: API unreachable`);
-    return null;
-  }
-}
-
-/**
- * Echec commun aux actions : 401 renvoie au login, 403, 404 et 409 ont leur
- * message exact (409 propose « Recharger »). `null` pour un 422, que chaque
- * action range a sa facon.
- */
-async function statusFailure(
-  status: number,
-  path: string,
-  context: string,
-): Promise<{ formError: string; conflict?: true } | null> {
-  if (status === 401) {
-    await clearSessionCookie();
-    redirect(loginUrl(path));
-  }
-  if (status === 403) {
-    return { formError: FORBIDDEN_MESSAGE };
-  }
-  if (status === 404) {
-    return { formError: PAGE_NOT_FOUND_MESSAGE };
-  }
-  if (status === 409) {
-    return { formError: CONFLICT_MESSAGE, conflict: true };
-  }
-  if (status !== 422) {
-    console.error(`${context}: unexpected API response (${status})`);
-    return { formError: GENERIC_ERROR };
-  }
-  return null;
 }
 
 /**
@@ -193,27 +129,25 @@ export async function savePage(
     nonce: crypto.randomUUID(),
   };
 
-  const result = await call(
-    () =>
-      adminApi(session.token).PUT("/api/admin/pages/{key}", {
-        params: { path: { key } },
-        body: {
-          version: version(data),
-          changes: content,
-          asRevision: data.get("asRevision") === "on",
-        },
-      }),
-    "savePage",
+  const result = await call("savePage", () =>
+    adminApi(session.token).PUT("/api/admin/pages/{key}", {
+      params: { path: { key } },
+      body: {
+        version: version(data),
+        changes: content,
+        asRevision: data.get("asRevision") === "on",
+      },
+    }),
   );
   if (result === null) {
     return formState({ formError: GENERIC_ERROR, ...draft });
   }
   if (!result.response.ok || result.data === undefined) {
-    const failed = await statusFailure(
-      result.response.status,
+    const failed = await statusFailure(result, {
+      context: "savePage",
       path,
-      "savePage",
-    );
+      notFound: PAGE_NOT_FOUND_MESSAGE,
+    });
     return formState({
       ...(failed ??
         placeViolations(violationsOf(result.error), content.blocks)),
@@ -258,31 +192,29 @@ export async function decidePageRevision(
     !isPageKey(key) ||
     (intent !== "approve" && intent !== "reject")
   ) {
-    return lifecycleState({ formError: GENERIC_ERROR });
+    return actionState({ formError: GENERIC_ERROR });
   }
 
   const api = adminApi(session.token);
   const init = { params: { path: { key } }, body: { version: version(data) } };
-  const result = await call(
-    () =>
-      intent === "approve"
-        ? api.POST("/api/admin/pages/{key}/revision/approve", init)
-        : api.POST("/api/admin/pages/{key}/revision/reject", init),
-    "decidePageRevision",
+  const result = await call("decidePageRevision", () =>
+    intent === "approve"
+      ? api.POST("/api/admin/pages/{key}/revision/approve", init)
+      : api.POST("/api/admin/pages/{key}/revision/reject", init),
   );
   if (result === null) {
-    return lifecycleState({ formError: GENERIC_ERROR });
+    return actionState({ formError: GENERIC_ERROR });
   }
   if (!result.response.ok) {
-    const failed = await statusFailure(
-      result.response.status,
-      `${path}/revision`,
-      "decidePageRevision",
-    );
+    const failed = await statusFailure(result, {
+      context: "decidePageRevision",
+      path: `${path}/revision`,
+      notFound: PAGE_NOT_FOUND_MESSAGE,
+    });
     const message =
       failed?.formError ??
       placeViolations(violationsOf(result.error), []).formError;
-    return lifecycleState({
+    return actionState({
       formError: message,
       conflict: failed?.conflict === true,
     });

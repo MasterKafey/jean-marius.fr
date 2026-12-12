@@ -36,6 +36,8 @@ export type BlockEditorProps = {
   caseStudies: readonly CaseStudyOption[];
   /** Message affiche avant toute action (ex. apres la decision sur une revision). */
   initialMessage?: string;
+  /** Une revision attend : Jean l'approuve ou la refuse avant d'en proposer une. */
+  pendingRevision?: boolean;
 };
 
 /** Violations d'un bloc qui ne visent aucun de ses champs (le bloc lui-meme). */
@@ -156,6 +158,7 @@ function EditorForm({
   role,
   caseStudies,
   initialMessage,
+  pendingRevision = false,
   snapshot,
   focusAfter,
   state,
@@ -336,7 +339,12 @@ function EditorForm({
         {button("add", "Ajouter un bloc", formStyles.secondary)}
       </div>
 
-      {role === "owner" ? (
+      {role === "owner" && pendingRevision ? (
+        <p className={formStyles.hint}>
+          Une révision est en attente : approuvez-la ou refusez-la avant
+          d&apos;en proposer une autre.
+        </p>
+      ) : role === "owner" ? (
         <label htmlFor="asRevision" className={formStyles.checkbox}>
           <input
             id="asRevision"

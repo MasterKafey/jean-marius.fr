@@ -211,6 +211,25 @@ describe("savePage", () => {
     expect(state.snapshot?.content.blocks[0]).toMatchObject({ body: "Saisie" });
   });
 
+  it("409 revision_pending explains that a revision is already waiting", async () => {
+    apiRoute = () =>
+      json(409, {
+        error: "revision_pending",
+        message:
+          "Une révision est déjà en attente : approuvez-la ou refusez-la d'abord.",
+      });
+
+    const state = await savePage(
+      INITIAL_PAGE_FORM_STATE,
+      form({ asRevision: "on", "blocks.0.body": "Saisie" }),
+    );
+
+    expect(state.formError).toBe(
+      "Une révision est déjà en attente : approuvez-la ou refusez-la d'abord.",
+    );
+    expect(state.snapshot?.content.blocks[0]).toMatchObject({ body: "Saisie" });
+  });
+
   it("403 gives the owner-only message", async () => {
     apiRoute = () => json(403, { error: { code: "forbidden" } });
     const state = await savePage(INITIAL_PAGE_FORM_STATE, form());

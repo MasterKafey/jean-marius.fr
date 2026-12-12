@@ -54,6 +54,8 @@ export type CaseStudyFormProps = {
   initial: CaseStudyFormValues;
   /** Message affiche avant toute action (ex. apres une creation). */
   initialMessage?: string;
+  /** Une revision attend : Jean l'approuve ou la refuse avant d'en proposer une. */
+  pendingRevision?: boolean;
 };
 
 /**
@@ -68,6 +70,7 @@ export function CaseStudyForm({
   role,
   initial,
   initialMessage,
+  pendingRevision = false,
 }: Readonly<CaseStudyFormProps>) {
   const [state, action, pending] = useActionState<CaseStudyFormState, FormData>(
     saveCaseStudy,
@@ -96,6 +99,7 @@ export function CaseStudyForm({
       initial={snapshot?.values ?? initial}
       role={role}
       initialMessage={initialMessage}
+      pendingRevision={pendingRevision}
       state={state}
       action={action}
       pending={pending}
@@ -109,6 +113,7 @@ function CaseStudyFormBody({
   initial,
   role,
   initialMessage,
+  pendingRevision,
   state,
   action,
   pending,
@@ -118,6 +123,7 @@ function CaseStudyFormBody({
   initial: CaseStudyFormValues;
   role: Role;
   initialMessage?: string;
+  pendingRevision: boolean;
   state: CaseStudyFormState;
   action: (data: FormData) => void;
   pending: boolean;
@@ -165,8 +171,8 @@ function CaseStudyFormBody({
       ? { ...state, message: mounted ? (initialMessage ?? null) : null }
       : state;
   const isNew = caseStudy === null;
-  const canProposeRevision =
-    role === "owner" && caseStudy?.status === "published";
+  const ownerOnline = role === "owner" && caseStudy?.status === "published";
+  const canProposeRevision = ownerOnline && !pendingRevision;
 
   return (
     <form
@@ -335,6 +341,11 @@ function CaseStudyFormBody({
           <input type="checkbox" name="asRevision" />
           Proposer comme révision
         </label>
+      ) : ownerOnline ? (
+        <p className={formStyles.hint}>
+          Une révision est en attente : approuvez-la ou refusez-la avant
+          d&apos;en proposer une autre.
+        </p>
       ) : null}
 
       <button
