@@ -82,13 +82,14 @@ Si le port 3000 est occupé : `WEB_PORT=3100` au démarrage de la stack, puis `E
 
 ```bash
 pnpm lhci --collect.url=http://localhost:3100/ \
+  --collect.url=http://localhost:3100/offre \
   --collect.url=http://localhost:3100/articles \
   --collect.url=http://localhost:3100/articles/article-de-demonstration
 ```
 
 La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y lancer `composer qa`, qui partage ses données de test avec elle.
 
-Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`) puis le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie et un article publié dont le slug a changé), que Lighthouse audite aussi. Les deux commandes refusent de tourner hors `APP_ENV=test`. Les scénarios Playwright préparent chacun leurs propres articles par l'API (port 8080, ou `E2E_API_URL`), avec des slugs uniques, et les suppriment à la fin (réussite ou échec) : ils ne dépendent ni de leur ordre ni d'une exécution précédente, et une stack réutilisée ne garde pas leurs articles.
+Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`), le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie et un article publié dont le slug a changé), puis celui des pages (`app:e2e:seed-pages` : l'accueil de la maquette validée, avec l'étude de cas publiée « archilan.fr » mise en avant, un contenu court pour Offre, À propos et Réalisations, et deux avis de démonstration dont un affiché), que Lighthouse audite aussi. Les trois commandes refusent de tourner hors `APP_ENV=test` et, relancées, ne recréent rien. Les scénarios Playwright préparent chacun leurs propres articles, études de cas et avis par l'API (port 8080, ou `E2E_API_URL`) ou l'administration, avec des slugs et des textes uniques, et les suppriment à la fin (réussite ou échec) ; une page qu'ils modifient est remise dans l'état lu avant le test. Ils ne dépendent ni de leur ordre ni d'une exécution précédente, et une stack réutilisée retrouve le contenu semé.
 
 ## Piloter le site avec un agent
 
@@ -176,6 +177,197 @@ Les catégories (renommage, suppression) et les réglages ne portent pas de vers
 ### Dans le navigateur
 
 L'administration n'ouvre **aucune boîte de dialogue** (`alert`, `confirm`, `prompt`) : un agent qui pilote Chrome y resterait bloqué. Les confirmations sont dans la page (« Supprimer », puis « Confirmer la suppression ») et chaque résultat s'affiche dans une zone `role="status"` (succès) ou `role="alert"` (erreur). Les boutons d'envoi restent désactivés tant que la page n'est pas prête.
+
+## Piloter les pages avec un agent
+
+Les pages fixes du site sont `accueil` (`/`), `offre` (`/offre`), `a-propos` (`/a-propos`) et `realisations` (`/realisations`). Chacune est une liste ordonnée de **blocs typés**, toujours en ligne : il n'y a rien à publier.
+
+| Méthode et route | Rôle |
+| --- | --- |
+| `GET /api/admin/pages` | liste des pages, avec leur révision en attente éventuelle |
+| `GET /api/admin/pages/{key}` | lit une page : `version`, `content` (en ligne) et `pendingRevision` |
+| `PUT /api/admin/pages/{key}` | modifie : `{"version": n, "changes": {"seoTitle": …, "description": …, "blocks": […]}}` |
+| `POST /api/admin/pages/{key}/revision/approve` | valide la révision : `{"version": n}` (Jean seul) |
+| `POST /api/admin/pages/{key}/revision/reject` | rejette la révision : `{"version": n}` (Jean seul) |
+
+**Toute modification de l'agent est une révision.** Un `PUT` de l'agent répond `"outcome": "revision_saved"` : la page publique ne change pas tant que Jean n'a pas validé la révision. Il n'y a qu'une révision en attente par page ; l'agent la modifie en repartant de `pendingRevision.content` (ou de `content` s'il n'y en a pas), et revenir exactement au contenu en ligne la retire (`unchanged`). Le réglage « L'agent peut publier directement » ne concerne que les articles et les études de cas pas encore en ligne, jamais les pages.
+
+Règles d'écriture :
+
+- `version` est celle lue juste avant (409 sinon, comme pour les articles) ; seuls les champs présents dans `changes` changent ;
+- `blocks` remplace **toute** la liste : renvoyer tous les blocs, dans l'ordre voulu, avec leurs `id`. Déplacer un bloc, c'est changer l'ordre ; le supprimer, l'omettre ; en ajouter un, lui donner un nouvel UUID en minuscules ;
+- l'`id` d'un bloc est aussi l'ancre de sa section (`/#<id>`) : le garder quand le bloc change ;
+- l'accroche (`hero`) est le premier bloc, une seule fois ; 30 blocs au plus ;
+- un champ facultatif accepte `null`, qui le vide ; un champ inconnu ou mal typé donne « Valeur invalide. » sur son chemin (`blocks[2].items[0].title`), un type inconnu « Type de bloc inconnu. » ;
+- les liens (`href`) sont un chemin du site (`/…` ou `#…`), une adresse `https://…` ou `mailto:…` ; sinon 422, « Lien invalide : utilisez un chemin du site (/…), une adresse https:// ou mailto:. ».
+
+```bash
+TOKEN='<jeton-personnel-de-l-agent>'
+curl -sS http://localhost:8080/api/admin/pages/offre -H "Authorization: Bearer $TOKEN"
+curl -sS -X PUT http://localhost:8080/api/admin/pages/offre \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"version": 4, "changes": {"blocks": [ … tous les blocs, dans l ordre … ]}}'
+```
+
+### Format des blocs
+
+Un exemple par type, chacun valide tel quel (remplacer seulement les identifiants entre chevrons). Les champs à `null` sont facultatifs.
+
+`hero`, l'accroche (titre 160 caractères, texte 400, bio en Markdown 300). `portrait` vaut `null` ou `{"mediaId": "<id-d-une-image-envoyée>", "alt": "…"}` :
+
+```json
+{
+  "id": "1b4e28ba-2fa1-4d3b-9c5a-1f2e3d4c5b6a",
+  "type": "hero",
+  "eyebrow": null,
+  "title": "J'installe l'ingénierie assistée par agents dans les équipes produit.",
+  "lead": "Avec une qualité outillée, pas promise : chaque pull request passe des contrôles bloquants avant la prod.",
+  "primaryCta": { "label": "Parlons de votre équipe", "href": "mailto:jean.marius@dyosis.com" },
+  "secondaryCta": { "label": "Voir la preuve", "href": "#4e7b5bed-5cd4-4a6e-8f8d-4c5b6a7f8e9d" },
+  "portrait": null,
+  "bio": "**Jean Marius** · architecte et techlead. [À propos](/a-propos)"
+}
+```
+
+`rich_text`, un texte libre en Markdown (20 000 caractères) :
+
+```json
+{
+  "id": "2c5f39cb-3ab2-4e4c-8d6b-2a3f4e5d6c7b",
+  "type": "rich_text",
+  "title": "Ce que couvre l'audit",
+  "body": "Quelques jours sur votre dépôt et votre CI :\n\n- ce qui entre en prod sans contrôle ;\n- les garde-fous à poser en premier."
+}
+```
+
+`steps`, des étapes en cartes (6 au plus). Numérotées, le numéro « 01 » est ajouté par le site ; sinon `label` sert de sur-titre :
+
+```json
+{
+  "id": "3d6a4adc-4bc3-4f5d-9e7c-3b4a5f6e7d8c",
+  "type": "steps",
+  "title": "Comment on travaille",
+  "numbered": true,
+  "items": [
+    { "label": null, "title": "Audit court", "text": "Ce qui entre en prod sans contrôle, et les garde-fous à poser en premier." },
+    { "label": null, "title": "Mise en place", "text": "Les contrôles bloquants et le découpage en specs pour vos agents." }
+  ]
+}
+```
+
+`case_study_highlight`, une étude de cas mise en avant. Sans titre ni introduction, le site reprend ceux de l'étude ; ses chiffres viennent de l'étude. Tant que l'étude n'est pas publiée, le bloc n'est pas affiché :
+
+```json
+{
+  "id": "4e7b5bed-5cd4-4a6e-8f8d-4c5b6a7f8e9d",
+  "type": "case_study_highlight",
+  "eyebrow": "La preuve",
+  "caseStudyId": "<id-de-l-etude-de-cas>",
+  "title": null,
+  "intro": null,
+  "quote": "Depuis juillet 2026, aucune fusion dans main n'a pu contourner les contrôles.",
+  "checklist": {
+    "title": "Ce qui bloque chaque pull request",
+    "items": ["Analyse statique au niveau maximal", "Suite de tests complète"],
+    "footnote": null
+  },
+  "links": [{ "label": "Le code de ce site", "href": "https://github.com/MasterKafey/jean-marius.fr" }]
+}
+```
+
+`checklist`, une liste de points (8 au plus) :
+
+```json
+{
+  "id": "5f8c6cfe-6de5-4b7f-9a9e-5d6c7b8a9f0e",
+  "type": "checklist",
+  "title": "Ce que vous obtenez",
+  "items": ["Un état de votre chaîne de livraison", "Les trois garde-fous à poser en premier"],
+  "footnote": "Livrable écrit."
+}
+```
+
+`references`, des missions passées (4 au plus), chacune pouvant renvoyer à une étude de cas (`caseStudyId`) :
+
+```json
+{
+  "id": "6a9d7d0f-7ef6-4c8a-8b0f-6e7d8c9b0a1f",
+  "type": "references",
+  "title": "Références",
+  "items": [
+    { "period": "Depuis 2026", "title": "Plateforme média", "text": "Tech lead et architecte, 6 millions de visites par mois.", "caseStudyId": null }
+  ],
+  "footnote": "Et depuis 2018, plus de 150 développeurs formés."
+}
+```
+
+`reviews`, les avis que Jean a affichés (`max` de 1 à 6) :
+
+```json
+{
+  "id": "7b0e8e1a-8fa7-4d9b-9c1a-7f8e9d0c1b2a",
+  "type": "reviews",
+  "title": "Ce qu'en disent ceux qui ont travaillé avec moi",
+  "max": 4
+}
+```
+
+`faq`, des questions fréquentes (20 au plus, réponses en Markdown) :
+
+```json
+{
+  "id": "8c1f9f2b-9ab8-4e0c-8d2b-8a9f0e1d2c3b",
+  "type": "faq",
+  "title": "Questions fréquentes",
+  "items": [{ "question": "Travaillez-vous en remote ?", "answer": "Oui, ou en hybride depuis Clermont-Ferrand." }]
+}
+```
+
+`cta`, le bandeau d'appel à l'action, avec la disponibilité de Jean si `showAvailability` :
+
+```json
+{
+  "id": "9d2a0a3c-0bc9-4f1d-9e3c-9b0a1f2e3d4c",
+  "type": "cta",
+  "title": "Commencez par un audit court",
+  "text": null,
+  "button": { "label": "Demander un audit", "href": "mailto:jean.marius@dyosis.com" },
+  "secondary": null,
+  "showAvailability": true
+}
+```
+
+**Retirer un type de bloc du code** demande de migrer d'abord les pages stockées (révisions en attente comprises) : un type inconnu, refusé à l'écriture en 422, fait échouer la lecture d'une page qui le contient déjà (500).
+
+### Images du Markdown
+
+Les champs Markdown (bio de l'accroche, texte libre, introduction d'une étude mise en avant, réponses de FAQ, texte de l'appel à l'action, corps d'une étude de cas, comme celui d'un article) n'acceptent que les **images du site** : l'envoyer d'abord (`POST /api/admin/media`), puis la citer par le chemin renvoyé, `![Description](/media/<fichier>)`. Toute autre image est refusée en 422 : « Seules les images du site sont acceptées : envoyez l'image dans l'admin. ».
+
+### Études de cas
+
+Elles suivent les règles des articles : l'agent crée des brouillons et les envoie en relecture, ne publie que si le réglage l'y autorise, et toute modification d'une étude déjà en ligne devient une révision que Jean valide. Routes : `GET` / `POST /api/admin/case-studies`, `GET` / `PUT /api/admin/case-studies/{id}`, puis `submit-for-review`, `back-to-draft` et `publish` comme pour les articles. Chaque chiffre est un nombre, daté (`asOf`, jamais dans le futur) et, de préférence, sourcé par une adresse `https://` :
+
+```json
+{ "value": 86.8, "unit": "%", "approximate": false, "label": "de couverture", "asOf": "2026-12-11", "sourceUrl": "https://github.com/ArchiLAN-dev" }
+```
+
+### Avis
+
+Seulement des **sources vérifiables** : Malt, Codeur ou LinkedIn, avec le lien vers l'avis d'origine (`sourceUrl`, obligatoire, en `https://`, sur un domaine de la plateforme choisie). Les liens courts `lnkd.in` sont refusés (« Le lien doit mener à l'avis sur LinkedIn. ») : donner l'adresse complète de la recommandation LinkedIn.
+
+L'agent **prépare** les avis (`POST /api/admin/reviews`, `PUT /api/admin/reviews/{id}`) et peut **retirer** un avis du site (`POST /api/admin/reviews/{id}/unselect`) ; **seul Jean les affiche** (`POST /api/admin/reviews/{id}/select`, 403 pour l'agent). L'affichage et le retrait sont immédiats, sans révision. Sur un avis affiché, l'agent ne peut plus changer le texte, l'auteur ni son rôle.
+
+```json
+{
+  "text": "Plus rien n'entre en production sans avoir été vérifié.",
+  "author": "Prénom Nom",
+  "authorRole": "CTO",
+  "source": "linkedin",
+  "sourceUrl": "https://www.linkedin.com/in/<profil>/details/recommendations/",
+  "rating": null,
+  "receivedOn": "2026-11-20"
+}
+```
 
 ## Qualité : lancer les gates en local
 
