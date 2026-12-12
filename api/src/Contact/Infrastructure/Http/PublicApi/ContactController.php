@@ -71,6 +71,8 @@ final readonly class ContactController
 
         $limit = $this->throttle->consume($this->clientIp->of($request));
         if (!$limit->isAccepted()) {
+            // Heure murale et non le service d'horloge : le limiteur de Symfony
+            // calcule getRetryAfter() avec microtime(), hors de toute horloge injectée.
             $retryAfter = max(1, $limit->getRetryAfter()->getTimestamp() - time());
 
             return JsonResponses::error('too_many_messages', Response::HTTP_TOO_MANY_REQUESTS, ['Retry-After' => (string) $retryAfter], self::TOO_MANY_MESSAGES);

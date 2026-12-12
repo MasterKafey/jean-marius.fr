@@ -10,6 +10,7 @@ use App\Contact\Domain\ContactMessageStatus;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SwitchableMailerTransport;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\MockClock;
@@ -166,7 +167,12 @@ final class SubmitContactMessageTest extends WebTestCase
         self::assertResponseStatusCodeSame(429);
         $data = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
         self::assertSame(['error' => 'too_many_messages', 'message' => self::TOO_MANY], $data);
-        self::assertGreaterThanOrEqual(1, (int) $this->client->getResponse()->headers->get('Retry-After'));
+        // Borné par deux intervalles (fenêtre glissante de Symfony) : l'horloge figée
+        // des tests, décalée de jours sur l'heure murale du limiteur, ne doit pas
+        // entrer dans le calcul.
+        $retryAfter = (int) $this->client->getResponse()->headers->get('Retry-After');
+        self::assertGreaterThanOrEqual(1, $retryAfter);
+        self::assertLessThanOrEqual(2 * 3600, $retryAfter);
     }
 
     public function testFormTokenIsTimestampAndSignature(): void
@@ -351,6 +357,41 @@ final class SubmitContactMessageTest extends WebTestCase
             foreach (['Claire', 'Martin', 'claire@example.com', 'Un projet de refonte', 'Bonjour', 'jean@example.com'] as $personal) {
                 self::assertStringNotContainsString($personal, $record['message'] . $record['context']);
             }
+        }
+    }
+
+    /**
+     * Adresses réelles que filter_var (EmailAddress::isValid) accepte et que Mime
+     * refuse : barre oblique inverse échappée dans une partie locale entre
+     * guillemets (RfcComplianceException), caractère de contrôle entre guillemets
+     * (InvalidArgumentException).
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function addressesRefusedByMime(): iterable
+    {
+        yield 'barre oblique inverse échappée' => ['"\\\\"@bizarre.example.org'];
+        yield 'caractère de contrôle' => ["\"\x01\"@bizarre.example.org"];
+    }
+
+    #[DataProvider('addressesRefusedByMime')]
+    public function testAddressRefusedByMimeStillGives202AndLogsNoPersonalData(string $address): void
+    {
+        $this->submitValid(['email' => $address]);
+
+        $this->assertReceived();
+        $stored = $this->stored();
+        self::assertCount(1, $stored);
+        self::assertSame($address, $stored[0]->content()->email);
+        self::assertEmailCount(0);
+        $errors = array_values(array_filter(RecordingLogger::$records, static fn(array $r): bool => 'error' === $r['level']));
+        self::assertCount(1, $errors);
+        self::assertStringContainsString($stored[0]->id(), $errors[0]['message']);
+        foreach (RecordingLogger::$records as $record) {
+            if ('debug' === $record['level']) {
+                continue; // trace SQL de Doctrine, seulement en mode debug
+            }
+            self::assertStringNotContainsString('bizarre.example.org', $record['message'] . $record['context']);
         }
     }
 }

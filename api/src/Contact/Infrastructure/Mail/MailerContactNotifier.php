@@ -12,6 +12,7 @@ use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\Exception\ExceptionInterface as MimeException;
 
 /**
  * E-mail de notification à Jean, en texte brut uniquement : aucune partie
@@ -36,17 +37,22 @@ final readonly class MailerContactNotifier implements ContactNotifier
     public function notify(ContactMessage $message): void
     {
         $content = $message->content();
-        $email = new Email()
-            ->from(new Address($this->from))
-            ->to(new Address($this->to))
-            ->replyTo(new Address($content->email))
-            // Objet sur une ligne : les retours à la ligne saisis deviennent des espaces.
-            ->subject(self::SUBJECT_PREFIX . preg_replace('/\s+/u', ' ', $content->subject))
-            ->text($this->body($message));
 
+        // Construction comprise dans le try : Mime revalide les adresses plus
+        // strictement que filter_var (EmailAddress::isValid). Une adresse acceptée
+        // par le domaine mais refusée par Mime, par exemple "\\"@example.com,
+        // doit faire échouer la notification, pas l'envoi déjà enregistré : sinon
+        // 500, nouvel essai du visiteur (doublon) et adresse dans le journal.
         try {
+            $email = new Email()
+                ->from(new Address($this->from))
+                ->to(new Address($this->to))
+                ->replyTo(new Address($content->email))
+                // Objet sur une ligne : les retours à la ligne saisis deviennent des espaces.
+                ->subject(self::SUBJECT_PREFIX . preg_replace('/\s+/u', ' ', $content->subject))
+                ->text($this->body($message));
             $this->mailer->send($email);
-        } catch (TransportExceptionInterface $e) {
+        } catch (TransportExceptionInterface|MimeException $e) {
             throw ContactNotificationFailed::forMessage($message->id(), $e);
         }
     }
