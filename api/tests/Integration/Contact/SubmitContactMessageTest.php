@@ -598,6 +598,18 @@ final class SubmitContactMessageTest extends WebTestCase
         self::assertEmailCount(1);
     }
 
+    public function testOneUrlInAngleBracketsIsUnreadAndNotified(): void
+    {
+        $this->submitValid(['message' => "Bonjour,\nmon site : <https://societe.example/projet>"]);
+
+        $this->assertReceived();
+        $stored = $this->stored();
+        self::assertCount(1, $stored);
+        self::assertSame('non_lu', $stored[0]->status()->value);
+        self::assertSame([], $this->spam());
+        self::assertEmailCount(1);
+    }
+
     public function testSameTextResentIsQuarantined(): void
     {
         $this->submitValid(['message' => 'Bonjour Jean, un projet de site.']);

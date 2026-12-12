@@ -29,6 +29,10 @@ final class SpamRulesTest extends TestCase
         yield 'balise fermante collée' => ['gras</b>'];
         yield 'lien mailto' => ['<a href="mailto:jean@example.com">écrire</a>'];
         yield 'adresse puis vraie balise' => ['Jean <jean@example.com> <script>x</script>'];
+        yield 'lien HTML vers une URL' => ['<a href="https://example.com">site</a>'];
+        yield 'URL entre chevrons puis vraie balise' => ['<https://example.com> <script>x</script>'];
+        yield 'URL entre chevrons non refermée' => ['<https://example.com voir'];
+        yield 'protocole autre que http' => ['<ftp://example.com>'];
     }
 
     #[DataProvider('markup')]
@@ -54,6 +58,10 @@ final class SpamRulesTest extends TestCase
         yield 'expéditeur entre chevrons' => ['Jean <jean@example.com>'];
         yield 'adresse seule entre chevrons' => ['Écrivez à <contact@societe.example> svp'];
         yield 'adresse en début de ligne' => ["Bonjour,\n<contact@societe.example>"];
+        yield 'URL https entre chevrons' => ['Mon site <https://example.com>'];
+        yield 'URL http entre chevrons, avec chemin' => ['Voir <http://example.com/page?x=1&y=2#fin>'];
+        yield 'URL entre chevrons, majuscules' => ['Mon site <HTTPS://EXAMPLE.COM>'];
+        yield 'URL entre chevrons en début de ligne' => ["Bonjour,\n<https://example.com>"];
     }
 
     public function testAddressInAngleBracketsWithTwoLinksIsStillQuarantinedByTheLinksRule(): void
@@ -62,6 +70,17 @@ final class SpamRulesTest extends TestCase
 
         self::assertFalse(SpamRules::hasMarkup('Un projet', $message));
         self::assertTrue(SpamRules::hasTooManyLinks($message));
+    }
+
+    public function testOneUrlInAngleBracketsIsAcceptedButTwoAreTooManyLinks(): void
+    {
+        $one = 'Mon site <https://a.example>';
+        $two = 'Mon site <https://a.example> et <http://b.example>';
+
+        self::assertFalse(SpamRules::hasMarkup('Un projet', $one));
+        self::assertFalse(SpamRules::hasTooManyLinks($one));
+        self::assertFalse(SpamRules::hasMarkup('Un projet', $two));
+        self::assertTrue(SpamRules::hasTooManyLinks($two));
     }
 
     #[DataProvider('noMarkup')]
