@@ -13,6 +13,31 @@ function names(): string[] {
 }
 
 describe("AdminNav", () => {
+  it("hides Messages from the agent", () => {
+    vi.mocked(usePathname).mockReturnValue("/admin/avis");
+    render(<AdminNav role="agent" unread={4} />);
+    expect(names()).not.toContain("Messages");
+    expect(screen.queryByText(/non lus?/)).toBeNull();
+  });
+
+  it("shows the unread badge to the owner and hides it at 0", () => {
+    vi.mocked(usePathname).mockReturnValue("/admin/avis");
+    render(<AdminNav role="owner" unread={3} />);
+    expect(
+      screen.getByRole("link", { name: /Messages.*3 messages non lus/ }),
+    ).toHaveAttribute("href", "/admin/messages");
+    cleanup();
+    render(<AdminNav role="owner" unread={1} />);
+    expect(screen.getByText("1 message non lu")).toBeInTheDocument();
+    cleanup();
+    render(<AdminNav role="owner" unread={0} />);
+    expect(screen.queryByText(/non lus?/)).toBeNull();
+    cleanup();
+    render(<AdminNav role="owner" unread={null} />);
+    expect(screen.queryByText(/non lus?/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Messages" })).toBeInTheDocument();
+  });
+
   it("shows Réglages to Jean only", () => {
     vi.mocked(usePathname).mockReturnValue("/admin/disponibilite");
     render(<AdminNav role="owner" />);
@@ -21,6 +46,7 @@ describe("AdminNav", () => {
       "Pages",
       "Réalisations",
       "Avis",
+      "Messages",
       "Articles",
       "Catégories",
       "Réglages",

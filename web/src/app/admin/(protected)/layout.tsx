@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { logout } from "@/features/auth/actions";
 import { requireSession } from "@/features/auth/requireSession";
+import { countUnreadMessages } from "@/features/messages-admin/adminReads";
 import { AdminNav } from "./AdminNav";
 import styles from "./layout.module.css";
 
@@ -12,6 +13,9 @@ export default async function ProtectedLayout({
   // Le layout ne connait pas son URL : `requireSession` prend le chemin
   // transmis par `proxy.ts`. Chaque page et chaque action verifient aussi.
   const session = await requireSession();
+  // Le compteur est reserve a Jean : l'agent n'appelle jamais cette route.
+  const unread =
+    session.role === "owner" ? await countUnreadMessages(session.token) : null;
 
   return (
     <>
@@ -25,7 +29,7 @@ export default async function ProtectedLayout({
             Se déconnecter
           </button>
         </form>
-        <AdminNav role={session.role} />
+        <AdminNav role={session.role} unread={unread} />
       </header>
       <main id="contenu" className={styles.main}>
         {children}
