@@ -10,6 +10,10 @@
 # DB_PORT (defaut 5499 ici) : port hote de la base ; 5432 est souvent occupe.
 # MAILPIT_PORT (defaut 8026 ici) : port hote de Mailpit ; 8025 est souvent pris par la
 # boite d'un autre projet (alors MAILPIT_PORT ou E2E_MAILPIT_URL pour Playwright aussi).
+#
+# Projet Compose distinct du developpement : conteneurs, reseau et volumes a
+# part, donc `down -v` ne supprime que ceux de la stack e2e.
+name: jean-marius-e2e
 services:
   db:
     ports: !override
