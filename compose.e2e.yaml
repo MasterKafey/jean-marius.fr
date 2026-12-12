@@ -88,8 +88,11 @@ services:
       API_INTERNAL_URL: http://api:8080
       # Même valeur factice que l'API : la Server Action transmet l'IP du visiteur.
       CONTACT_PROXY_SECRET: e2e-only-not-a-secret
-      # Origine des URL canoniques ; SITE_INDEXABLE volontairement absente (noindex).
+      # Origine des URL canoniques.
       SITE_URL: http://localhost:3000
+      # Vide par défaut (noindex), ce que vérifie Playwright. Lighthouse audite
+      # le réglage de production : web relancé avec SITE_INDEXABLE=true.
+      SITE_INDEXABLE: ${SITE_INDEXABLE:-}
     volumes: !reset []
     depends_on: !override
       api:

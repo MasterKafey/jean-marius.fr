@@ -312,6 +312,9 @@ jobs:
       - name: Playwright (mobile et desktop)
         working-directory: web
         run: pnpm e2e
+      # Playwright a vérifié le noindex par défaut ; Lighthouse audite le réglage de production.
+      - name: Relancer le front indexable pour Lighthouse
+        run: SITE_INDEXABLE=true docker compose -f compose.yaml -f compose.e2e.yaml up -d --wait web
       # Chrome est celui du runner ; --no-sandbox : sandbox indisponible dans le runner.
       - name: Lighthouse CI (3 passes, seuils de lighthouserc.json)
         working-directory: web
