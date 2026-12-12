@@ -201,6 +201,49 @@ describe("ContactForm", () => {
     expect(screen.getByText(DATA_SENTENCE)).toBeVisible();
   });
 
+  it("sends the renewed token after a stale one, with the message kept", async () => {
+    const stale =
+      "La page est restée ouverte longtemps : vérifiez votre message puis renvoyez-le.";
+    resolveWith({
+      status: "failed",
+      values: typed,
+      formError: stale,
+      token: "1797083700.fresh",
+    });
+    render(<ContactForm token="1797076800.old" />);
+    fill();
+    send();
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(stale),
+    );
+    expect(screen.getByLabelText("Message")).toHaveValue(typed.message);
+    expect(document.querySelector('input[name="token"]')).toHaveValue(
+      "1797083700.fresh",
+    );
+
+    resolveWith({ status: "sent" });
+    send();
+    await screen.findByRole("status");
+    const data = vi.mocked(submitContact).mock.calls[1]?.[1] as FormData;
+    expect(data.get("token")).toBe("1797083700.fresh");
+  });
+
+  it("disables the form when no new token could be fetched", async () => {
+    resolveWith({ status: "failed", values: typed, token: null });
+    render(<ContactForm token="1797076800.old" />);
+    fill();
+    send();
+
+    expect(
+      await screen.findByText(
+        "Le formulaire est momentanément indisponible. Écrivez-moi via Malt en attendant.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled();
+    expect(screen.getByLabelText("Message")).toHaveValue(typed.message);
+  });
+
   it("without a form token, disables the form and points to Malt", () => {
     render(<ContactForm token={null} />);
     expect(

@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { submitContact } from "./actions";
 import { INITIAL_CONTACT_STATE } from "./messages";
 
@@ -11,6 +11,11 @@ function json(status: number, body?: unknown, extra: HeadersInit = {}) {
     headers: { "Content-Type": "application/json", ...extra },
   });
 }
+
+/** Instant d'emission du jeton des tests (secondes Unix). */
+const ISSUED_AT = 1797076800;
+const STALE =
+  "La page est restée ouverte longtemps : vérifiez votre message puis renvoyez-le.";
 
 const typed = {
   name: "Claire Martin",
@@ -47,6 +52,68 @@ beforeEach(() => {
   fetchMock = vi.fn(async () => respond());
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // Une minute apres l'emission du jeton : jeton frais.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime((ISSUED_AT + 60) * 1000);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("submitContact with a stale form token", () => {
+  beforeEach(() => {
+    fetchMock.mockImplementation(async (request: Request) =>
+      request.url.endsWith("/api/contact/form-token")
+        ? json(200, { token: "1797083700.fresh" })
+        : respond(),
+    );
+  });
+
+  function posts(): Request[] {
+    return fetchMock.mock.calls
+      .map(([request]) => request)
+      .filter((request) => request.method === "POST");
+  }
+
+  it("still posts a token issued 109 minutes ago", async () => {
+    vi.setSystemTime((ISSUED_AT + 109 * 60) * 1000);
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+    expect(posts()).toHaveLength(1);
+    expect(state.status).toBe("sent");
+  });
+
+  it("does not post a token older than 110 minutes: new token, values kept", async () => {
+    vi.setSystemTime((ISSUED_AT + 111 * 60) * 1000);
+
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+
+    expect(posts()).toHaveLength(0);
+    expect(state.status).toBe("failed");
+    expect(state.token).toBe("1797083700.fresh");
+    expect(state.values).toEqual(typed);
+    expect(state.formError).toBe(STALE);
+  });
+
+  it("treats an unreadable token as stale", async () => {
+    for (const token of ["", "abc.sig", "nodot", "-5.sig", "1797076800."]) {
+      fetchMock.mockClear();
+      const state = await submitContact(INITIAL_CONTACT_STATE, form({ token }));
+      expect(posts()).toHaveLength(0);
+      expect(state.formError).toBe(STALE);
+    }
+  });
+
+  it("falls back to the unavailable form when no new token comes", async () => {
+    vi.setSystemTime((ISSUED_AT + 111 * 60) * 1000);
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+
+    expect(posts()).toHaveLength(0);
+    expect(state.token).toBeNull();
+    expect(state.values).toEqual(typed);
+    expect(state.formError).toBeNull();
+  });
 });
 
 describe("submitContact", () => {

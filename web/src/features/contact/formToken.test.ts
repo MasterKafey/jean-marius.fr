@@ -50,4 +50,16 @@ describe("getFormToken", () => {
     );
     await expect(getFormToken()).resolves.toBeNull();
   });
+
+  it("waits up to 5 s, its own budget, without retrying", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetchMock = vi.fn(async () => {
+      throw new DOMException("The operation timed out.", "TimeoutError");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(getFormToken()).resolves.toBeNull();
+    expect(timeout).toHaveBeenCalledWith(5000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

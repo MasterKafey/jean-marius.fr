@@ -3,10 +3,12 @@
 import { headers } from "next/headers";
 import { publicApi } from "@/lib/api/client";
 import { clientIpFrom } from "./clientIp";
+import { getFormToken, isStaleToken } from "./formToken";
 import {
   CONTACT_FIELDS,
   CONTACT_FIX_FIELDS_MESSAGE,
   CONTACT_RATE_LIMITED_MESSAGE,
+  CONTACT_STALE_TOKEN_MESSAGE,
   CONTACT_UNAVAILABLE_MESSAGE,
   INITIAL_CONTACT_STATE,
   type ContactField,
@@ -96,6 +98,28 @@ export async function submitContact(
     message: text(data, "message"),
   };
 
+  // Jeton trop vieux (onglet reste ouvert) ou illisible : l'API ecarterait
+  // l'envoi en repondant 202. On ne l'envoie pas ; nouveau jeton, saisie
+  // rendue, et le visiteur relit puis renvoie.
+  const token = text(data, "token");
+  if (isStaleToken(token)) {
+    const fresh = await getFormToken();
+    if (fresh === null) {
+      // Formulaire « momentanément indisponible », saisie gardee.
+      return {
+        status: "failed",
+        values,
+        errors: {},
+        formError: null,
+        token: null,
+      };
+    }
+    return {
+      ...failed(values, CONTACT_STALE_TOKEN_MESSAGE),
+      token: fresh,
+    };
+  }
+
   let result;
   try {
     result = await publicApi.POST("/api/contact", {
@@ -103,7 +127,7 @@ export async function submitContact(
       body: {
         ...values,
         website: text(data, "website"),
-        token: text(data, "token"),
+        token,
       },
       cache: "no-store",
       signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),

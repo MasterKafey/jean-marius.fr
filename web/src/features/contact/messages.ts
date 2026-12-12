@@ -27,6 +27,8 @@ export const CONTACT_UNAVAILABLE_MESSAGE =
 export const CONTACT_RATE_LIMITED_MESSAGE =
   "Trop de messages envoyés. Réessayez dans une heure.";
 export const CONTACT_FIX_FIELDS_MESSAGE = "Corrigez les champs signalés.";
+export const CONTACT_STALE_TOKEN_MESSAGE =
+  "La page est restée ouverte longtemps : vérifiez votre message puis renvoyez-le.";
 export const CONTACT_FORM_DOWN_NOTE =
   "Le formulaire est momentanément indisponible. Écrivez-moi via Malt en attendant.";
 
@@ -36,6 +38,11 @@ export type ContactState = {
   values: ContactValues;
   errors: Partial<Record<ContactField, string>>;
   formError: string | null;
+  /**
+   * Jeton renouvele par l'action (l'ancien avait expire) ; `null` : aucun
+   * jeton obtenu, formulaire indisponible. Absent : celui du rendu.
+   */
+  token?: string | null;
 };
 
 export const EMPTY_CONTACT_VALUES: ContactValues = {
