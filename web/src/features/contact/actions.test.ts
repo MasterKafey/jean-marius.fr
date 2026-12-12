@@ -64,7 +64,7 @@ describe("submitContact with a stale form token", () => {
   beforeEach(() => {
     fetchMock.mockImplementation(async (request: Request) =>
       request.url.endsWith("/api/contact/form-token")
-        ? json(200, { token: "1797083700.fresh" })
+        ? json(200, { token: "1797083400.fresh" })
         : respond(),
     );
   });
@@ -89,12 +89,13 @@ describe("submitContact with a stale form token", () => {
 
     expect(posts()).toHaveLength(0);
     expect(state.status).toBe("failed");
-    expect(state.token).toBe("1797083700.fresh");
+    expect(state.token).toBe("1797083400.fresh");
     expect(state.values).toEqual(typed);
     expect(state.formError).toBe(STALE);
   });
 
   it("treats an unreadable token as stale", async () => {
+    vi.setSystemTime((ISSUED_AT + 111 * 60) * 1000);
     for (const token of ["", "abc.sig", "nodot", "-5.sig", "1797076800."]) {
       fetchMock.mockClear();
       const state = await submitContact(INITIAL_CONTACT_STATE, form({ token }));
@@ -103,10 +104,48 @@ describe("submitContact with a stale form token", () => {
     }
   });
 
+  it("waits until the renewed token is 3 s old before giving the form back", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    const now = (ISSUED_AT + 111 * 60) * 1000;
+    vi.setSystemTime(now);
+    // Jeton renouvele a l'instant meme.
+    fetchMock.mockImplementation(async (request: Request) =>
+      request.url.endsWith("/api/contact/form-token")
+        ? json(200, { token: `${now / 1000}.fresh` })
+        : respond(),
+    );
+
+    let done = false;
+    const pending = submitContact(INITIAL_CONTACT_STATE, form()).then((s) => {
+      done = true;
+      return s;
+    });
+    await vi.advanceTimersByTimeAsync(2900);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(400);
+    const state = await pending;
+
+    expect(done).toBe(true);
+    expect(state.formError).toBe(STALE);
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("does not wait when the renewed token is already old enough", async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout"] });
+    vi.setSystemTime((ISSUED_AT + 111 * 60) * 1000);
+
+    // Aucun avancement du temps : une attente reelle ferait echouer le test.
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+
+    expect(state.formError).toBe(STALE);
+  });
+
   it("keeps the renewed token through a 422 resubmit: no loop", async () => {
     vi.setSystemTime((ISSUED_AT + 111 * 60) * 1000);
     const renewed = await submitContact(INITIAL_CONTACT_STATE, form());
-    expect(renewed.token).toBe("1797083700.fresh");
+    expect(renewed.token).toBe("1797083400.fresh");
 
     // Le visiteur corrige un champ et renvoie avec le jeton renouvele.
     respond = () =>
@@ -121,10 +160,10 @@ describe("submitContact with a stale form token", () => {
 
     expect(posts()).toHaveLength(1);
     expect(await posts()[0]?.clone().json()).toMatchObject({
-      token: "1797083700.fresh",
+      token: "1797083400.fresh",
     });
     expect(refused.formError).toBe("Corrigez les champs signalés.");
-    expect(refused.token).toBe("1797083700.fresh");
+    expect(refused.token).toBe("1797083400.fresh");
 
     // Puis un renvoi correct part avec ce meme jeton, sans « page restee ouverte ».
     respond = () => json(202, { status: "received" });

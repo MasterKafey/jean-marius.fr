@@ -50,3 +50,30 @@ export function isStaleToken(token: string, now: number = Date.now()): boolean {
   const issuedAtMs = Number(match[1]) * 1000;
   return now - issuedAtMs > CONTACT_TOKEN_MAX_AGE_MS;
 }
+
+/** Age minimal accepte par l'API : plus jeune, l'envoi est ecarte sans le dire. */
+export const CONTACT_TOKEN_MIN_AGE_MS = 3000;
+
+/** Marge pour l'ecart d'horloge entre le front et l'API. */
+const CLOCK_SKEW_MARGIN_MS = 200;
+
+/**
+ * Attend que le jeton ait l'age minimal de l'API (plus une marge). A utiliser
+ * sur un jeton que l'action vient elle-meme de renouveler : un renvoi immediat
+ * serait sinon ecarte en 202 et la saisie perdue. Sans effet sur un jeton illisible.
+ */
+export async function waitUntilTokenIsOldEnough(
+  token: string,
+  now: number = Date.now(),
+): Promise<void> {
+  const match = /^(\d+)\./.exec(token);
+  if (match === null) {
+    return;
+  }
+  const readyAt =
+    Number(match[1]) * 1000 + CONTACT_TOKEN_MIN_AGE_MS + CLOCK_SKEW_MARGIN_MS;
+  const delay = Math.max(0, readyAt - now);
+  if (delay > 0) {
+    await new Promise<void>((resolve) => setTimeout(resolve, delay));
+  }
+}
