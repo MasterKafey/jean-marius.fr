@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
@@ -85,8 +86,8 @@ describe("CategoryManager", () => {
     fireEvent.change(input, { target: { value: "Conseil" } });
     fireEvent.click(screen.getByRole("button", { name: "Créer la catégorie" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Catégorie créée.",
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("Catégorie créée."),
     );
     expect(sent(createCategory).get("name")).toBe("Conseil");
     expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
@@ -149,8 +150,10 @@ describe("CategoryManager", () => {
       screen.getByRole("button", { name: "Enregistrer le nom de Missions" }),
     );
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Catégorie renommée.",
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Catégorie renommée.",
+      ),
     );
     expect(sent(renameCategory).get("id")).toBe(MISSIONS);
     expect(sent(renameCategory).get("name")).toBe("Mission");
@@ -199,8 +202,10 @@ describe("CategoryManager", () => {
     expect(confirm).toHaveFocus();
     fireEvent.click(confirm);
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Catégorie supprimée.",
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Catégorie supprimée.",
+      ),
     );
     expect(sent(deleteCategory).get("id")).toBe(MISSIONS);
     expect(confirmSpy).not.toHaveBeenCalled();

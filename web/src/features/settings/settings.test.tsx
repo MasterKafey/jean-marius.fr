@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { saveSettings } from "./actions";
@@ -38,8 +44,10 @@ describe("SettingsForm", () => {
     fireEvent.click(box);
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Réglage enregistré.",
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Réglage enregistré.",
+      ),
     );
     const data = vi.mocked(saveSettings).mock.calls[0]?.[1] as FormData;
     expect(data.get("agentCanPublish")).toBe("on");
@@ -51,8 +59,10 @@ describe("SettingsForm", () => {
 
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Réglage enregistré.",
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Réglage enregistré.",
+      ),
     );
 
     fireEvent.click(screen.getByRole("checkbox"));
