@@ -46,6 +46,8 @@ Cela suppose que le front n'est joignable qu'à travers exactement un reverse pr
 
 Au-delà de la limite, l'API répond 429 et le visiteur lit « Trop de messages envoyés. Réessayez dans une heure. ». Un envoi dont le champ piège est rempli, ou envoyé moins de 3 secondes après l'affichage du formulaire, reçoit la même confirmation qu'un envoi réel, sans rien enregistrer ni envoyer.
 
+Les solutions ALTCHA déjà utilisées sont retenues dans le cache local de l'API (pool `contact.altcha_replay`, 21 minutes) : le refus du rejeu suppose donc **une seule instance de l'API**. Pour en lancer plusieurs, il faudrait adosser ce pool à un stockage partagé, par exemple Redis.
+
 ### Dépendances PHP
 
 Les dépendances sont installées à la construction de l'image et conservées dans le volume nommé `api_vendor`. Après une modification de `composer.lock`, les rafraîchir avec :

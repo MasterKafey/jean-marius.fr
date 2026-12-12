@@ -21,12 +21,16 @@ use Symfony\Contracts\Cache\ItemInterface;
  * désactivé). La clé HMAC est dérivée de kernel.secret, jamais le secret brut.
  *
  * Une solution ne sert qu'une fois : sa signature est consommée dans le pool
- * de cache « contact.altcha_replay » pour 20 minutes, la durée de validité de
- * tout défi encore acceptable.
+ * de cache « contact.altcha_replay » pour 21 minutes : la durée de validité
+ * de tout défi encore acceptable, plus une minute de marge. Ce cache est
+ * local : la protection suppose une seule instance de l'API.
  */
 final readonly class ProofOfWork
 {
     public const int VALIDITY = 20 * 60;
+
+    /** Durée de conservation d'une signature consommée : la validité plus une minute de marge. */
+    public const int REPLAY_TTL = self::VALIDITY + 60;
 
     /** Une vraie charge utile fait moins de 400 caractères : au-delà, refusée sans décoder. */
     public const int MAX_PAYLOAD_LENGTH = 1024;
@@ -138,12 +142,15 @@ final readonly class ProofOfWork
     private function consume(string $signature): bool
     {
         $first = false;
+        // Une minute de marge : consommée à l'émission, la preuve est encore
+        // valable à la seconde « expires » ; l'entrée doit lui survivre. beta 0 :
+        // pas d'expiration anticipée probabiliste.
         $this->consumed->get($signature, static function (ItemInterface $item) use (&$first): bool {
-            $item->expiresAfter(self::VALIDITY);
+            $item->expiresAfter(self::REPLAY_TTL);
             $first = true;
 
             return true;
-        });
+        }, 0.0);
 
         return $first;
     }

@@ -17,10 +17,11 @@ framework:
         # Namespaced pools use the above "app" backend by default
         pools:
             # Signatures des solutions ALTCHA déjà utilisées (usage unique), gardées
-            # 20 minutes : la durée de validité d'un défi (voir ProofOfWork).
+            # 21 minutes : la durée de validité d'un défi plus une minute de marge
+            # (voir ProofOfWork::REPLAY_TTL).
             # Pas d'adaptateur en mémoire dans les tests d'intégration : kernel.reset
             # le viderait entre deux requêtes, et le rejeu ne serait plus testable.
             # Les signatures sont aléatoires : rien ne fuit d'un test à l'autre.
             contact.altcha_replay:
                 adapter: cache.app
-                default_lifetime: 1200
+                default_lifetime: 1260
