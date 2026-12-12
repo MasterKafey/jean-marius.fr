@@ -103,6 +103,58 @@ describe("submitContact with a stale form token", () => {
     }
   });
 
+  it("keeps the renewed token through a 422 resubmit: no loop", async () => {
+    vi.setSystemTime((ISSUED_AT + 111 * 60) * 1000);
+    const renewed = await submitContact(INITIAL_CONTACT_STATE, form());
+    expect(renewed.token).toBe("1797083700.fresh");
+
+    // Le visiteur corrige un champ et renvoie avec le jeton renouvele.
+    respond = () =>
+      json(422, {
+        violations: [{ field: "email", message: "Adresse e-mail invalide." }],
+      });
+    vi.setSystemTime((ISSUED_AT + 116 * 60) * 1000);
+    const refused = await submitContact(
+      renewed,
+      form({ token: renewed.token ?? "" }),
+    );
+
+    expect(posts()).toHaveLength(1);
+    expect(await posts()[0]?.clone().json()).toMatchObject({
+      token: "1797083700.fresh",
+    });
+    expect(refused.formError).toBe("Corrigez les champs signalés.");
+    expect(refused.token).toBe("1797083700.fresh");
+
+    // Puis un renvoi correct part avec ce meme jeton, sans « page restee ouverte ».
+    respond = () => json(202, { status: "received" });
+    const sentState = await submitContact(
+      refused,
+      form({ token: refused.token ?? "" }),
+    );
+    expect(sentState.status).toBe("sent");
+    expect(posts()).toHaveLength(2);
+  });
+
+  it("keeps the submitted token on 429 and when the API is down", async () => {
+    respond = () => json(429, { error: "too_many_messages", message: "Trop." });
+    expect((await submitContact(INITIAL_CONTACT_STATE, form())).token).toBe(
+      "1797076800.sig",
+    );
+
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    expect((await submitContact(INITIAL_CONTACT_STATE, form())).token).toBe(
+      "1797076800.sig",
+    );
+  });
+
+  it("posts a token issued in the future: the API judges it", async () => {
+    vi.setSystemTime((ISSUED_AT - 3600) * 1000);
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+    expect(posts()).toHaveLength(1);
+    expect(state.status).toBe("sent");
+  });
+
   it("falls back to the unavailable form when no new token comes", async () => {
     vi.setSystemTime((ISSUED_AT + 111 * 60) * 1000);
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
