@@ -6,12 +6,11 @@ namespace App\Identity\Domain;
 
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
+use App\Shared\Domain\EmailAddress;
 use App\Shared\Domain\UuidV7;
 
 final readonly class Account
 {
-    private const int EMAIL_MAX_LENGTH = 180;
-
     private function __construct(
         private string $id,
         private string $email,
@@ -26,7 +25,7 @@ final readonly class Account
     public static function register(string $email, string $passwordHash, ActorRole $role, \DateTimeImmutable $now): self
     {
         $email = self::normalizeEmail($email);
-        if (\strlen($email) > self::EMAIL_MAX_LENGTH || false === filter_var($email, \FILTER_VALIDATE_EMAIL, \FILTER_FLAG_EMAIL_UNICODE)) {
+        if (!EmailAddress::isValid($email)) {
             throw InvalidAccount::invalidEmail();
         }
 

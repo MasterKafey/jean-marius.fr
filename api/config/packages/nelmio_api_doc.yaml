@@ -89,6 +89,9 @@ when@dev:
                 - { alias: PublicCaseStudyView, type: App\Portfolio\Infrastructure\Http\PublicApi\Schema\PublicCaseStudyViewSchema }
                 - { alias: PublicCaseStudyCover, type: App\Portfolio\Infrastructure\Http\PublicApi\Schema\PublicCaseStudyCoverSchema }
                 - { alias: Figure, type: App\Portfolio\Infrastructure\Http\Admin\Schema\FigureSchema }
+                - { alias: ContactMessageView, type: App\Contact\Infrastructure\Http\Admin\Schema\ContactMessageViewSchema }
+                - { alias: ChangeContactMessageStatusRequest, type: App\Contact\Infrastructure\Http\Admin\Schema\ChangeContactMessageStatusRequestSchema }
+                - { alias: UnreadContactMessagesCount, type: App\Contact\Infrastructure\Http\Admin\Schema\UnreadContactMessagesCountSchema }
                 - { alias: Link, type: App\Shared\Infrastructure\Http\Schema\LinkSchema }
                 - { alias: Error, type: App\Shared\Infrastructure\Http\Schema\ErrorSchema }
                 - { alias: Violation, type: App\Shared\Infrastructure\Http\Schema\ViolationSchema }

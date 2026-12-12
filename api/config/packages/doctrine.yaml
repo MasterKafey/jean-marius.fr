@@ -78,6 +78,11 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Portfolio/Infrastructure/Doctrine/mapping'
                 prefix: 'App\Portfolio\Domain'
+            Contact:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Contact/Infrastructure/Doctrine/mapping'
+                prefix: 'App\Contact\Domain'
 
 when@test:
     doctrine:
