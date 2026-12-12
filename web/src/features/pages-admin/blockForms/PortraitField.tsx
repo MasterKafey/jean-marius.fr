@@ -23,6 +23,9 @@ export function PortraitField({
   const [pending, startTransition] = useTransition();
   const [mediaId, setMediaId] = useState(defaultValue?.mediaId ?? "");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Retirer le portrait vide aussi son texte alternatif : un alt sans image
+  // serait refusé (422 sur portrait.mediaId) au prochain enregistrement.
+  const [altCleared, setAltCleared] = useState(false);
   const path = "portrait.mediaId";
   const id = `block-${block.id}-portrait-mediaId`;
   const error = uploadError ?? block.errors[path] ?? null;
@@ -88,7 +91,10 @@ export function PortraitField({
             type="button"
             className={formStyles.secondary}
             disabled={pending || !mounted}
-            onClick={() => setMediaId("")}
+            onClick={() => {
+              setMediaId("");
+              setAltCleared(true);
+            }}
           >
             Retirer le portrait
           </button>
@@ -100,8 +106,9 @@ export function PortraitField({
         ) : null}
       </div>
       <TextInput
+        key={altCleared ? "cleared" : "initial"}
         path="portrait.alt"
-        defaultValue={defaultValue?.alt}
+        defaultValue={altCleared ? "" : defaultValue?.alt}
         max={200}
       />
       <GroupError path="portrait" />
