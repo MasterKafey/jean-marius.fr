@@ -22,12 +22,13 @@ final class SpamRules
 
     /**
      * Balise HTML : « < » suivi d'une lettre ou de « / », sauf collé derrière
-     * une lettre ou un chiffre (« a<b » est une comparaison) et sauf une
-     * adresse entre chevrons (« Jean <jean@example.com> ») ; collée à un mot,
-     * seule une balise compacte complète compte (« ligne<br/> », « x</b> »).
-     * BBCode : [url, [link.
+     * une lettre ou un chiffre (« a<b » est une comparaison), sauf une
+     * adresse entre chevrons (« Jean <jean@example.com> ») et sauf une URL
+     * entre chevrons (« Mon site <https://example.com> », RFC 3986 annexe C,
+     * comme l'écrivent les messageries) ; collée à un mot, seule une balise
+     * compacte complète compte (« ligne<br/> », « x</b> »). BBCode : [url, [link.
      */
-    private const string MARKUP = '~(?<![\p{L}\p{N}])<(?![^\s<>@]+@[^\s<>]+>)[a-z/]|</?[a-z][a-z0-9]*/?>|\[(?:url|link)~iu';
+    private const string MARKUP = '~(?<![\p{L}\p{N}])<(?![^\s<>@]+@[^\s<>]+>|https?://[^\s<>]+>)[a-z/]|</?[a-z][a-z0-9]*/?>|\[(?:url|link)~iu';
 
     /**
      * Une URL entière (https://www.x compte pour une). « www. » seulement en
