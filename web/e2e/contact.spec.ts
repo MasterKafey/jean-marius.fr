@@ -85,9 +85,18 @@ function fields(id: string, subject: string): ContactFields {
   };
 }
 
+/** Fin du chargement de /contact, horloge de l'hote (voir l'attente du jeton). */
+const openedAt = new WeakMap<Page, number>();
+
+/** /contact charge ; le jeton du formulaire est deja emis. */
+async function openContactPage(page: Page): Promise<void> {
+  await page.goto("/contact");
+  openedAt.set(page, Date.now());
+}
+
 /** /contact, formulaire interactif (hydrate). */
 async function openContactForm(page: Page): Promise<void> {
-  await page.goto("/contact");
+  await openContactPage(page);
   await expect(page.locator("form[data-hydrated]")).toBeAttached();
 }
 
@@ -107,20 +116,52 @@ async function fillContactForm(
  * cela ; un test, non. On attend donc que le jeton du formulaire
  * (`<emission en s>.<signature>`, champ cache) ait 4 s : une seconde de marge
  * pour l'arrondi a la seconde et l'ecart d'horloge avec le conteneur.
+ *
+ * Cet ecart n'est pas toujours petit : sous Docker Desktop (Windows), l'horloge
+ * de la VM derive et se recale par sauts, jusqu'a 2 s de retard sur l'hote.
+ * L'heure d'emission seule ne suffit donc pas : on attend aussi 4 s de temps
+ * reel depuis l'ouverture de la page, mesurees par l'hote seul. Le jeton est
+ * emis avant la fin du chargement : son age reel est au moins celui-la.
  */
 async function waitUntilTokenIsOldEnough(page: Page): Promise<void> {
   const token = await page.locator('input[name="token"]').inputValue();
   const issuedAt = Number(token.split(".")[0]);
   expect(issuedAt, `jeton du formulaire : « ${token} »`).toBeGreaterThan(0);
+  const loadedAt = openedAt.get(page) ?? Date.now();
   await expect
-    .poll(() => Date.now() / 1000 - issuedAt, {
-      message: "age du jeton du formulaire, en secondes",
-      timeout: 10_000,
-    })
+    .poll(
+      () =>
+        Math.min(Date.now() / 1000 - issuedAt, (Date.now() - loadedAt) / 1000),
+      {
+        message: "age du jeton du formulaire, en secondes",
+        timeout: 10_000,
+      },
+    )
     .toBeGreaterThanOrEqual(4);
 }
 
+/**
+ * Preuve de travail : le widget ALTCHA invisible la resout au chargement et ne
+ * pose le champ cache `altcha` qu'une fois trouvee. Un envoi sans elle part en
+ * quarantaine. Avant chaque envoi avec JavaScript, on l'attend donc.
+ */
+async function waitUntilProofIsSolved(page: Page): Promise<void> {
+  const proof = page.locator('form input[name="altcha"]');
+  await expect(proof, "preuve ALTCHA resolue").toHaveCount(1, {
+    timeout: 20_000,
+  });
+  await expect(proof).not.toHaveValue("");
+}
+
+/** Envoi avec JavaScript : jeton assez vieux et preuve resolue. */
 async function send(page: Page): Promise<void> {
+  await waitUntilTokenIsOldEnough(page);
+  await waitUntilProofIsSolved(page);
+  await page.getByRole("button", { name: "Envoyer" }).click();
+}
+
+/** Envoi natif, sans JavaScript : ni widget ni preuve, seul le jeton compte. */
+async function sendWithoutJavaScript(page: Page): Promise<void> {
   await waitUntilTokenIsOldEnough(page);
   await page.getByRole("button", { name: "Envoyer" }).click();
 }
@@ -158,6 +199,88 @@ async function storedWithSubject(request: APIRequestContext, subject: string) {
   return (await listContactMessages(request, token)).filter(
     (message) => message.subject === subject,
   );
+}
+
+/**
+ * Aucune notification sous cet objet. L'API envoie l'e-mail avant de
+ * repondre, mais Mailpit peut mettre un instant a l'indexer : on relit la
+ * boite pendant quelques secondes, et chaque lecture doit etre vide.
+ */
+async function expectNoMail(
+  request: APIRequestContext,
+  subject: string,
+): Promise<void> {
+  const deadline = Date.now() + 4_000;
+  do {
+    expect(
+      await mailsWithSubject(request, notificationSubject(subject)),
+      `aucune notification pour « ${subject} »`,
+    ).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  } while (Date.now() < deadline);
+}
+
+/** Onglet de la liste des messages de l'admin (Jean deja connecte). */
+async function openMessagesTab(
+  page: Page,
+  tab: "Messages" | "Indésirables",
+): Promise<void> {
+  await page.goto(
+    tab === "Messages"
+      ? "/admin/messages"
+      : "/admin/messages?statut=indesirable",
+  );
+  await expect(
+    page
+      .getByRole("navigation", { name: "Messages" })
+      .getByRole("link", { name: tab, exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+}
+
+/** Ligne du message de cet objet dans la liste affichee. */
+function messageRow(page: Page, subject: string) {
+  return page.getByRole("row").filter({ hasText: subject });
+}
+
+/**
+ * Le message de cet objet est dans l'onglet attendu, avec ce statut, et
+ * absent de l'autre onglet.
+ */
+async function expectMessageIn(
+  page: Page,
+  subject: string,
+  tab: "Messages" | "Indésirables",
+): Promise<void> {
+  const other = tab === "Messages" ? "Indésirables" : "Messages";
+  await openMessagesTab(page, other);
+  await expect(messageRow(page, subject)).toHaveCount(0);
+  await openMessagesTab(page, tab);
+  const row = messageRow(page, subject);
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole("cell").first()).toHaveText(
+    tab === "Messages" ? "Non lu" : "Indésirable",
+  );
+}
+
+/** Message de deux liens : quarantaine (2 URL ou plus). */
+function withTwoLinks(values: ContactFields, id: string): ContactFields {
+  return {
+    ...values,
+    message: `Voir https://example.com/a-${id} et https://example.com/b-${id}`,
+  };
+}
+
+/** Visiteur avec JavaScript : formulaire rempli puis envoye, confirmation affichee. */
+async function submitWithJavaScript(
+  page: Page,
+  testInfo: TestInfo,
+  values: ContactFields,
+): Promise<void> {
+  await asVisitor(page, testInfo);
+  await openContactForm(page);
+  await fillContactForm(page, values);
+  await send(page);
+  await expect(confirmation(page)).toBeVisible(AFTER_ACTION);
 }
 
 test("visitor sends a message, owner sees it unread and Mailpit received the notification", async ({
@@ -376,9 +499,10 @@ test("fourth submission from the same client is refused with the French message"
   const openFilledTab = async (n: number): Promise<Page> => {
     const tab = await context.newPage();
     await openContactForm(tab);
+    // Corps unique : un doublon sur 30 jours partirait en quarantaine.
     await fillContactForm(tab, {
       ...fields(id, subject),
-      message: `Envoi ${n}`,
+      message: `Envoi ${n} ${id}`,
     });
     return tab;
   };
@@ -391,9 +515,11 @@ test("fourth submission from the same client is refused with the French message"
   await waitUntilTokenIsOldEnough(fourth);
 
   for (const tab of accepted) {
+    await waitUntilProofIsSolved(tab);
     await tab.getByRole("button", { name: "Envoyer" }).click();
     await expect(confirmation(tab)).toBeVisible(AFTER_ACTION);
   }
+  await waitUntilProofIsSolved(fourth);
   await fourth.getByRole("button", { name: "Envoyer" }).click();
   await expect(fourth.locator("form").getByRole("alert")).toHaveText(
     RATE_LIMITED,
@@ -401,13 +527,18 @@ test("fourth submission from the same client is refused with the French message"
   );
   // Rien n'est perdu : la saisie reste dans le formulaire.
   await expect(fourth.getByLabel("Message", { exact: true })).toHaveValue(
-    "Envoi 4",
+    `Envoi 4 ${id}`,
   );
   await expect(fourth.getByLabel("Objet", { exact: true })).toHaveValue(
     subject,
   );
 
-  expect(await storedWithSubject(request, subject)).toHaveLength(3);
+  const stored = await storedWithSubject(request, subject);
+  expect(stored.map((message) => message.status)).toEqual([
+    "non_lu",
+    "non_lu",
+    "non_lu",
+  ]);
 });
 
 test("legal notice is reachable from the footer", async ({ page }) => {
@@ -425,7 +556,7 @@ test("legal notice is reachable from the footer", async ({ page }) => {
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the form is sent natively and the confirmation renders", async ({
+  test("the form is sent natively, the confirmation renders and the message is quarantined", async ({
     page,
     request,
     content,
@@ -435,14 +566,177 @@ test.describe("without JavaScript", () => {
     content.trackContactSubject(subject);
 
     await asVisitor(page, testInfo);
-    await page.goto("/contact");
+    await openContactPage(page);
     await expect(page.getByRole("button", { name: "Envoyer" })).toBeEnabled();
     await expect(page.locator("form[data-hydrated]")).toHaveCount(0);
     await fillContactForm(page, fields(id, subject));
+    await sendWithoutJavaScript(page);
+    // Le visiteur voit la meme confirmation qu'avec JavaScript.
+    await expect(confirmation(page)).toBeVisible(AFTER_ACTION);
+
+    // Sans preuve de travail : enregistre, mais en quarantaine, sans e-mail.
+    const stored = await storedWithSubject(request, subject);
+    expect(stored.map((message) => message.status)).toEqual(["indesirable"]);
+    await expectNoMail(request, subject);
+  });
+});
+
+test.describe("anti-spam", () => {
+  test("clean message with a solved proof is kept unread and notified", async ({
+    page,
+    request,
+    content,
+  }, testInfo) => {
+    const id = unique(testInfo);
+    const subject = `Propre ${id}`;
+    content.trackContactSubject(subject);
+
+    await submitWithJavaScript(page, testInfo, fields(id, subject));
+
+    await expect
+      .poll(
+        async () =>
+          (await mailsWithSubject(request, notificationSubject(subject)))
+            .length,
+        { message: "notifications reçues par Mailpit", timeout: 10_000 },
+      )
+      .toBe(1);
+    await login(page, "owner");
+    await expectMessageIn(page, subject, "Messages");
+  });
+
+  test("message with two links is quarantined without notification", async ({
+    page,
+    request,
+    content,
+  }, testInfo) => {
+    const id = unique(testInfo);
+    const subject = `Deux liens ${id}`;
+    content.trackContactSubject(subject);
+
+    await submitWithJavaScript(
+      page,
+      testInfo,
+      withTwoLinks(fields(id, subject), id),
+    );
+
+    await expectNoMail(request, subject);
+    await login(page, "owner");
+    await expectMessageIn(page, subject, "Indésirables");
+  });
+
+  test("message sent without JavaScript is in the Indésirables tab", async ({
+    browser,
+    page,
+    content,
+  }, testInfo) => {
+    const id = unique(testInfo);
+    const subject = `Sans script ${id}`;
+    content.trackContactSubject(subject);
+
+    const noScript = await browser.newContext({ javaScriptEnabled: false });
+    try {
+      const visitor = await noScript.newPage();
+      await asVisitor(visitor, testInfo);
+      await openContactPage(visitor);
+      await fillContactForm(visitor, fields(id, subject));
+      await sendWithoutJavaScript(visitor);
+      await expect(confirmation(visitor)).toBeVisible(AFTER_ACTION);
+    } finally {
+      await noScript.close();
+    }
+
+    await login(page, "owner");
+    await expectMessageIn(page, subject, "Indésirables");
+  });
+
+  test("owner recovers a quarantined message with « Ce n'est pas du spam »", async ({
+    page,
+    request,
+    content,
+  }, testInfo) => {
+    const id = unique(testInfo);
+    const subject = `Faux positif ${id}`;
+    content.trackContactSubject(subject);
+
+    await submitWithJavaScript(
+      page,
+      testInfo,
+      withTwoLinks(fields(id, subject), id),
+    );
+
+    await login(page, "owner");
+    await openMessagesTab(page, "Indésirables");
+    await messageRow(page, subject)
+      .getByRole("link", { name: subject })
+      .click();
+    await expect(page).toHaveURL(/\/admin\/messages\/[0-9a-f-]{36}$/);
+    const status = page.getByText(/^Statut :/);
+    await expect(status).toHaveText("Statut : Indésirable");
+    const notSpam = page.getByRole("button", { name: "Ce n'est pas du spam" });
+    await expect(notSpam).toBeEnabled();
+    await notSpam.click();
+    await expect(status).toHaveText("Statut : Non lu", AFTER_ACTION);
+    await expect(
+      page.getByRole("button", { name: "Marquer comme indésirable" }),
+    ).toBeVisible();
+
+    expect(
+      (await storedWithSubject(request, subject)).map((m) => m.status),
+    ).toEqual(["non_lu"]);
+    await expectMessageIn(page, subject, "Messages");
+  });
+
+  test("after a refused submission, the corrected message gets a fresh proof and is kept", async ({
+    page,
+    request,
+    content,
+  }, testInfo) => {
+    const id = unique(testInfo);
+    const subject = `Correction ${id}`;
+    content.trackContactSubject(subject);
+    const values = fields(id, subject);
+
+    await asVisitor(page, testInfo);
+    await openContactForm(page);
+    // Adresse acceptee par le navigateur (type="email"), refusee par l'API
+    // (domaine sans point) : 422, champ signale.
+    await fillContactForm(page, { ...values, email: `claire-${id}@e2e` });
+    await waitUntilTokenIsOldEnough(page);
+    await waitUntilProofIsSolved(page);
+    const proof = page.locator('form input[name="altcha"]');
+    const first = await proof.inputValue();
+    await page.getByRole("button", { name: "Envoyer" }).click();
+    const email = page.getByLabel("E-mail", { exact: true });
+    await expect(page.locator("form").getByRole("alert")).toHaveText(
+      "Corrigez les champs signalés.",
+      AFTER_ACTION,
+    );
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(email).toHaveAccessibleDescription("Adresse e-mail invalide.");
+
+    // Apres l'envoi, le formulaire est reinitialise : le widget oublie sa
+    // preuve et en resout une nouvelle (une preuve ne sert qu'une fois).
+    await waitUntilProofIsSolved(page);
+    await expect(proof, "nouvelle preuve apres le refus").not.toHaveValue(
+      first,
+      { timeout: 20_000 },
+    );
+    // Le visiteur corrige et renvoie.
+    await email.fill(values.email);
     await send(page);
     await expect(confirmation(page)).toBeVisible(AFTER_ACTION);
 
-    const stored = await storedWithSubject(request, subject);
-    expect(stored.map((message) => message.status)).toEqual(["non_lu"]);
+    expect(
+      (await storedWithSubject(request, subject)).map((m) => m.status),
+    ).toEqual(["non_lu"]);
+    await expect
+      .poll(
+        async () =>
+          (await mailsWithSubject(request, notificationSubject(subject)))
+            .length,
+        { message: "notifications reçues par Mailpit", timeout: 10_000 },
+      )
+      .toBe(1);
   });
 });

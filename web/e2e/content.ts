@@ -233,20 +233,29 @@ export type ContactMessageView = {
   name: string;
   email: string;
   subject: string;
-  status: "non_lu" | "lu" | "traite";
+  status: "non_lu" | "lu" | "traite" | "indesirable";
 };
 
-/** Messages de contact (compte de Jean), non lus d'abord. */
-export function listContactMessages(
+/**
+ * Tous les messages de contact (compte de Jean) : ceux de l'onglet
+ * « Messages », non lus d'abord, puis les indesirables, que la liste sans
+ * filtre ne rend pas.
+ */
+export async function listContactMessages(
   request: APIRequestContext,
   token: string,
 ): Promise<ContactMessageView[]> {
-  return api<ContactMessageView[]>(
-    request,
-    token,
-    "GET",
-    "/api/admin/contact-messages",
-  );
+  const path = "/api/admin/contact-messages";
+  const [kept, unwanted] = await Promise.all([
+    api<ContactMessageView[]>(request, token, "GET", path),
+    api<ContactMessageView[]>(
+      request,
+      token,
+      "GET",
+      `${path}?statut=indesirable`,
+    ),
+  ]);
+  return [...kept, ...unwanted];
 }
 
 /** Supprime les messages de cet objet (compte de Jean). Aucun : rien a faire. */
