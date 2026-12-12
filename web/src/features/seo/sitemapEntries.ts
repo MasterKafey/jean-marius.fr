@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { getArticles } from "@/features/blog/getArticles";
 import { getCategories } from "@/features/blog/getCategories";
 import { getCaseStudies } from "@/features/portfolio/getCaseStudies";
+import { lastModified } from "./lastModified";
 import { canonical } from "./siteConfig";
 
 const FIXED_PATHS = [
@@ -14,16 +15,6 @@ const FIXED_PATHS = [
   "/contact",
   "/mentions-legales",
 ];
-
-/** Le plus tardif de `updatedAt` et `publishedAt` : une publication programmee ne touche pas `updatedAt`. */
-function lastModified(item: {
-  updatedAt: string;
-  publishedAt: string;
-}): string {
-  return Date.parse(item.publishedAt) > Date.parse(item.updatedAt)
-    ? item.publishedAt
-    : item.updatedAt;
-}
 
 /**
  * Toutes les URL publiques. Leve une erreur si une lecture de l'API echoue :

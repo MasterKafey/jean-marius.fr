@@ -42,6 +42,19 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("structuredData", () => {
+  it("prend publishedAt pour dateModified d'une publication programmée", () => {
+    const scheduled = {
+      publishedAt: "2026-05-01T08:00:00+02:00",
+      updatedAt: "2026-04-19T10:00:00+02:00",
+    };
+    expect(blogPostingLd({ ...article, ...scheduled }).dateModified).toBe(
+      scheduled.publishedAt,
+    );
+    expect(creativeWorkLd({ ...caseStudy, ...scheduled }).dateModified).toBe(
+      scheduled.publishedAt,
+    );
+  });
+
   it("décrit la personne", () => {
     expect(personLd()).toMatchObject({
       "@context": "https://schema.org",

@@ -62,7 +62,7 @@ const search = (page?: string | string[]) => Promise.resolve({ page });
 
 describe("articles list page", () => {
   it("is titled Articles and canonical on /articles", async () => {
-    const metadata = await listMetadata();
+    const metadata = await listMetadata({ searchParams: search() });
     expect(metadata.title).toBe("Articles");
     expect(metadata.alternates?.canonical).toBe(
       "https://jean-marius.fr/articles",
@@ -145,11 +145,36 @@ describe("articles list page", () => {
   });
 });
 
+describe("canonical of paginated listings", () => {
+  const params = Promise.resolve({ slug: "architecture" });
+  const base = "https://jean-marius.fr/articles";
+  const catBase = "https://jean-marius.fr/articles/categorie/architecture";
+
+  it.each([
+    [undefined, base, catBase],
+    ["1", base, catBase],
+    ["2", `${base}?page=2`, `${catBase}?page=2`],
+    ["abc", base, catBase],
+    ["0", base, catBase],
+  ])("page %s", async (page, list, category) => {
+    expect(
+      (await listMetadata({ searchParams: search(page) })).alternates
+        ?.canonical,
+    ).toBe(list);
+    expect(
+      (await categoryMetadata({ params, searchParams: search(page) }))
+        .alternates?.canonical,
+    ).toBe(category);
+  });
+});
+
 describe("category page", () => {
   const params = Promise.resolve({ slug: "architecture" });
 
   it("is titled by its category name", async () => {
-    await expect(categoryMetadata({ params })).resolves.toEqual({
+    await expect(
+      categoryMetadata({ params, searchParams: search() }),
+    ).resolves.toEqual({
       title: "Architecture",
       alternates: {
         canonical: "https://jean-marius.fr/articles/categorie/architecture",

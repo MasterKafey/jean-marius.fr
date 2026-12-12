@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
-import { ArticleList, parsePage } from "@/features/blog/ArticleList";
+import {
+  ArticleList,
+  paginatedPath,
+  parsePage,
+} from "@/features/blog/ArticleList";
 import { getArticles } from "@/features/blog/getArticles";
 import { getCategories } from "@/features/blog/getCategories";
 import { pageMetadata } from "@/features/seo/siteConfig";
@@ -17,15 +21,18 @@ const loadCategories = cache(getCategories);
 
 export async function generateMetadata({
   params,
-}: Pick<Props, "params">): Promise<Metadata> {
+  searchParams,
+}: Pick<Props, "params" | "searchParams">): Promise<Metadata> {
   await connection();
   const { slug } = await params;
   const categories = await loadCategories();
   const name = categories?.find((c) => c.slug === slug)?.name;
-  // La canonique ignore volontairement `?page=` : toutes les pages pointent sur la categorie.
-  return pageMetadata(`/articles/categorie/${encodeURIComponent(slug)}`, {
-    title: name ?? "Articles",
-  });
+  // Canonique auto-referente : `?page=N` des que N > 1.
+  const path = paginatedPath(
+    `/articles/categorie/${encodeURIComponent(slug)}`,
+    (await searchParams).page,
+  );
+  return pageMetadata(path, { title: name ?? "Articles" });
 }
 
 export default async function CategoryArticlesPage({

@@ -27,6 +27,15 @@ export function parsePage(raw: string | string[] | undefined): number {
   return Number(raw);
 }
 
+/** Chemin canonique d'une liste paginee : `?page=N` seulement pour N > 1. */
+export function paginatedPath(
+  basePath: string,
+  raw: string | string[] | undefined,
+): string {
+  const page = parsePage(raw);
+  return page > 1 ? `${basePath}?page=${page}` : basePath;
+}
+
 export function ArticleList({
   title,
   data,

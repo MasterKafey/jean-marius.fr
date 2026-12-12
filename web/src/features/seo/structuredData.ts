@@ -2,6 +2,7 @@ import type { ArticleView } from "@/features/blog/getArticle";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
 import type { CaseStudyView } from "@/features/portfolio/getCaseStudy";
 import { LINKEDIN_URL, MALT_URL } from "@/features/site/navigation";
+import { lastModified } from "./lastModified";
 import { canonical, siteUrl } from "./siteConfig";
 
 const CONTEXT = "https://schema.org";
@@ -39,7 +40,7 @@ export function blogPostingLd(article: ArticleView) {
     headline: article.title,
     description: article.description,
     datePublished: article.publishedAt,
-    dateModified: article.updatedAt,
+    dateModified: lastModified(article),
     author: personLd(),
     mainEntityOfPage: canonical(
       `/articles/${encodeURIComponent(article.slug)}`,
@@ -55,7 +56,7 @@ export function creativeWorkLd(caseStudy: CaseStudyView) {
     name: caseStudy.title,
     description: caseStudy.summary,
     datePublished: caseStudy.publishedAt,
-    dateModified: caseStudy.updatedAt,
+    dateModified: lastModified(caseStudy),
     author: personLd(),
     mainEntityOfPage: canonical(
       `/realisations/${encodeURIComponent(caseStudy.slug)}`,
