@@ -65,13 +65,17 @@ function Field({
  * desactive que pendant l'envoi (double clic) ou sans jeton de formulaire.
  * Apres un succes, la confirmation remplace le formulaire et prend le focus.
  */
-export function ContactForm({ token }: Readonly<{ token: string | null }>) {
+export function ContactForm({
+  token: renderedToken,
+}: Readonly<{ token: string | null }>) {
   const [state, action, pending] = useActionState(
     submitContact,
     INITIAL_CONTACT_STATE,
   );
   const formRef = useRef<HTMLFormElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
+  // Jeton renouvele par l'action (l'ancien avait expire), sinon celui du rendu.
+  const token = state.token !== undefined ? state.token : renderedToken;
   const unavailable = token === null;
 
   useEffect(() => {
