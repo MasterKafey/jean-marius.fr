@@ -30,16 +30,36 @@ function notificationSubject(subject: string): string {
 }
 
 /**
+ * Demarrage du processus de test, en secondes : distingue deux passages sur
+ * la meme stack, dont le limiteur garde les envois une heure.
+ */
+const STARTED_AT = Math.floor(Date.now() / 1000);
+/** Rang de l'IP dans ce processus : chaque appel en donne une nouvelle. */
+let issued = 0;
+
+/**
  * IP cliente propre au test : la limite de debit (3 envois par heure en e2e)
  * se compte par IP. Le front prend l'entree la plus a droite de
  * `X-Forwarded-For` et la transmet a l'API (X-Client-Ip, avec le secret
- * partage). Le deuxieme octet separe les projets ; les deux suivants, tires
- * au hasard, separent les tests et les passages successifs sur la meme stack.
+ * partage). Adresse IPv6 privee (fd00::/8), sans hasard :
+ * `fd00:<projet>:<demarrage, 2 groupes>:<worker>:<rang>::1`. Le projet separe
+ * mobile et desktop ; `workerIndex`, unique dans un passage (un worker
+ * relance apres un echec en prend un nouveau), et le rang separent les tests,
+ * `--repeat-each` et les reprises ; le demarrage separe les passages.
  */
 function uniqueClientIp(testInfo: TestInfo): string {
   const project = testInfo.project.name === "mobile" ? 1 : 2;
-  const n = Math.floor(Math.random() * 65_536);
-  return `10.${project}.${n >> 8}.${n & 255}`;
+  issued += 1;
+  return [
+    "fd00",
+    project,
+    (STARTED_AT >>> 16).toString(16),
+    (STARTED_AT & 0xffff).toString(16),
+    (testInfo.workerIndex & 0xffff).toString(16),
+    (issued & 0xffff).toString(16),
+    "",
+    "1",
+  ].join(":");
 }
 
 /** Les requetes de la page viennent desormais d'un visiteur d'IP unique. */
@@ -157,9 +177,18 @@ test("visitor sends a message, owner sees it unread and Mailpit received the not
   await expect(confirmation(page)).toBeVisible(AFTER_ACTION);
   await expect(confirmation(page)).toBeFocused();
 
-  // L'API envoie la notification avant de repondre : elle est deja arrivee.
-  const mails = await mailsWithSubject(request, notificationSubject(subject));
-  expect(mails).toHaveLength(1);
+  // L'API envoie la notification avant de repondre ; Mailpit peut mettre un
+  // instant a l'indexer : lecture repetee, bornee, jusqu'a exactement un e-mail.
+  let mails: MailpitMessage[] = [];
+  await expect
+    .poll(
+      async () => {
+        mails = await mailsWithSubject(request, notificationSubject(subject));
+        return mails.length;
+      },
+      { message: "notifications reçues par Mailpit", timeout: 10_000 },
+    )
+    .toBe(1);
   const mail = mails[0] as MailpitMessage;
   expect(mail.ReplyTo.map((address) => address.Address)).toEqual([
     values.email,
