@@ -1,6 +1,7 @@
 import { test as base } from "@playwright/test";
 import {
   deleteCaseStudy,
+  deleteContactMessages,
   deleteReview,
   readPage,
   restorePage,
@@ -23,12 +24,16 @@ type Fixtures = {
    * (reussite ou echec) : les pages d'abord (une etude de cas citee par une
    * page ne se supprime pas), puis les etudes de cas et les avis crees. Les
    * autres tests, les deux projets et Lighthouse retrouvent le contenu seme.
+   * Les messages de contact envoyes par le test (reperes par leur objet,
+   * unique) sont supprimes aussi : la liste de l'admin reste bornee.
    */
   content: {
     /** Lit la page maintenant, pour la remettre dans cet etat a la fin. */
     keepPage(key: PageKey): Promise<void>;
     trackCaseStudy(id: string): void;
     trackReview(id: string): void;
+    /** Objet (unique) des messages de contact que le test envoie. */
+    trackContactSubject(subject: string): void;
   };
 };
 
@@ -49,6 +54,7 @@ export const test = base.extend<Fixtures>({
     const pages = new Map<PageKey, PageContent>();
     const caseStudies: string[] = [];
     const reviews: string[] = [];
+    const contactSubjects: string[] = [];
     await provide({
       keepPage: async (key) => {
         if (!pages.has(key)) {
@@ -58,8 +64,11 @@ export const test = base.extend<Fixtures>({
       },
       trackCaseStudy: (id) => void caseStudies.push(id),
       trackReview: (id) => void reviews.push(id),
+      trackContactSubject: (subject) => void contactSubjects.push(subject),
     });
-    if (pages.size + caseStudies.length + reviews.length === 0) {
+    const tracked =
+      pages.size + caseStudies.length + reviews.length + contactSubjects.length;
+    if (tracked === 0) {
       return;
     }
     for (const [key, content] of pages) {
@@ -71,6 +80,9 @@ export const test = base.extend<Fixtures>({
     }
     for (const id of reviews) {
       await deleteReview(request, token, id);
+    }
+    for (const subject of contactSubjects) {
+      await deleteContactMessages(request, token, subject);
     }
   },
 });

@@ -52,6 +52,8 @@ for (const colorScheme of ["light", "dark"] as const) {
       "/a-propos",
       "/realisations",
       `/realisations/${SEEDED_CASE_STUDY.slug}`,
+      "/contact",
+      "/mentions-legales",
     ]) {
       test(`on ${path}: theme, no horizontal scroll, 44 px targets`, async ({
         page,
