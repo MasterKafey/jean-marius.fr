@@ -5,7 +5,17 @@ import type { components } from "@/lib/api/schema";
 export type MessageStatus =
   components["schemas"]["ContactMessageView"]["status"];
 
-export const STATUSES: readonly MessageStatus[] = ["non_lu", "lu", "traite"];
+export const STATUSES: readonly MessageStatus[] = [
+  "non_lu",
+  "lu",
+  "traite",
+  "indesirable",
+];
+
+/** Bouton d'un message indesirable : il repasse en non lu. */
+export const NOT_SPAM_ACTION = "Ce n'est pas du spam";
+export const NO_SPAM_MESSAGE = "Aucun message indésirable.";
+export const SPAM_FILTER = "indesirable";
 
 const STATUS_LABELS: Record<MessageStatus, string> = {
   non_lu: "Non lu",

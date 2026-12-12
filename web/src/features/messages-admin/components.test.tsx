@@ -34,6 +34,33 @@ describe("StatusActions", () => {
     ).toBeNull();
   });
 
+  it("offers 'Marquer comme indésirable' once on a normal message", () => {
+    render(<StatusActions id={MESSAGE_ID} status="non_lu" />);
+    expect(
+      screen.getAllByRole("button", { name: "Marquer comme indésirable" }),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByRole("button", { name: "Ce n'est pas du spam" }),
+    ).toBeNull();
+  });
+
+  it("offers only 'Ce n'est pas du spam' on a spam message", async () => {
+    vi.mocked(changeMessageStatus).mockResolvedValue({
+      ...INITIAL_STATE,
+      message: "Statut mis à jour : Non lu.",
+      status: "non_lu",
+    });
+    render(<StatusActions id={MESSAGE_ID} status="indesirable" />);
+    expect(screen.getByText("Indésirable")).toBeInTheDocument();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ce n'est pas du spam" }),
+    );
+    await screen.findByText("Statut mis à jour : Non lu.");
+    const data = vi.mocked(changeMessageStatus).mock.calls[0]?.[1] as FormData;
+    expect(data.get("status")).toBe("non_lu");
+  });
+
   it("shows the status returned by the API and updates the buttons", async () => {
     vi.mocked(changeMessageStatus).mockResolvedValue({
       ...INITIAL_STATE,

@@ -35,6 +35,18 @@ describe("messages reads", () => {
     ]);
   });
 
+  it("asks the API for spam only when a statut is given", async () => {
+    const urls: string[] = [];
+    route = (request) => {
+      urls.push(request.url);
+      return json(200, []);
+    };
+    await listContactMessages("tok");
+    await listContactMessages("tok", "indesirable");
+    expect(urls[0]).not.toContain("statut");
+    expect(urls[1]).toContain("statut=indesirable");
+  });
+
   it("maps 403 to forbidden and 5xx to null", async () => {
     route = () => json(403, { error: "forbidden" });
     expect(await listContactMessages("tok")).toBe("forbidden");

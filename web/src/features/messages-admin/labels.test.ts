@@ -11,6 +11,7 @@ describe("labels", () => {
     expect(statusLabel("non_lu")).toBe("Non lu");
     expect(statusLabel("lu")).toBe("Lu");
     expect(statusLabel("traite")).toBe("Traité");
+    expect(statusLabel("indesirable")).toBe("Indésirable");
   });
 
   it("formats the reception date in Paris time", () => {

@@ -80,6 +80,19 @@ describe("changeMessageStatus", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/admin", "layout");
   });
 
+  it("accepts indesirable, and non_lu coming back from it", async () => {
+    apiRoute = () => json(200, messageView({ status: "indesirable" }));
+    const spam = await changeMessageStatus(
+      INITIAL_STATE,
+      form({ id: ID, status: "indesirable" }),
+    );
+    expect(await apiCalls()[0]?.clone().json()).toEqual({
+      status: "indesirable",
+    });
+    expect(spam.status).toBe("indesirable");
+    expect(spam.message).toBe("Statut mis à jour : Indésirable.");
+  });
+
   it("rejects an unknown status without calling the API", async () => {
     const result = await changeMessageStatus(
       INITIAL_STATE,

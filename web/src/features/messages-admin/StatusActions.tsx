@@ -8,6 +8,7 @@ import listStyles from "@/app/admin/(protected)/articles/page.module.css";
 import { changeMessageStatus } from "./actions";
 import {
   INITIAL_STATE,
+  NOT_SPAM_ACTION,
   STATUSES,
   STATUS_ACTIONS,
   statusLabel,
@@ -29,6 +30,11 @@ export function StatusActions({
   );
   const mounted = useMounted();
   const current = state.status ?? status;
+  // Un indesirable n'a qu'une sortie : « Ce n'est pas du spam » (retour en non lu).
+  const targets: readonly MessageStatus[] =
+    current === "indesirable"
+      ? ["non_lu"]
+      : STATUSES.filter((target) => target !== current);
 
   return (
     <div>
@@ -42,7 +48,7 @@ export function StatusActions({
         </span>
       </p>
       <div className={formStyles.buttons}>
-        {STATUSES.filter((target) => target !== current).map((target) => (
+        {targets.map((target) => (
           <form
             key={target}
             method="post"
@@ -60,7 +66,9 @@ export function StatusActions({
               className={formStyles.secondary}
               disabled={pending || !mounted}
             >
-              {STATUS_ACTIONS[target]}
+              {current === "indesirable"
+                ? NOT_SPAM_ACTION
+                : STATUS_ACTIONS[target]}
             </button>
           </form>
         ))}
