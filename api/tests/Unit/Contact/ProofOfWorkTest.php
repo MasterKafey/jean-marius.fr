@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Contracts\Cache\CacheInterface;
 
 final class ProofOfWorkTest extends TestCase
 {
@@ -121,17 +122,41 @@ final class ProofOfWorkTest extends TestCase
         self::assertTrue($this->proofs->verify($this->solved()));
     }
 
-    public function testConsumedSignatureIsKeptTwentyMinutes(): void
+    public function testProofConsumedAtIssueIsRefusedAtExactlyTwentyMinutes(): void
+    {
+        $payload = $this->solved();
+        self::assertTrue($this->proofs->verify($payload));
+
+        $this->clock->sleep(20 * 60);
+
+        self::assertFalse($this->proofs->verify($payload));
+    }
+
+    public function testConsumedSignatureOutlivesChallengeByOneMinute(): void
     {
         $payload = $this->solved();
         self::assertTrue($this->proofs->verify($payload));
         $signature = AltchaSolver::decode($payload)['signature'];
         self::assertIsString($signature);
 
-        $this->clock->sleep(20 * 60 - 1);
+        // À +20:59, la preuve est de toute façon expirée par l'horloge ; l'entrée
+        // reste pourtant en cache, la marge couvre la seconde « expires ».
+        $this->clock->sleep(20 * 60 + 59);
         self::assertTrue($this->consumed->hasItem($signature));
-        $this->clock->sleep(2);
+        self::assertFalse($this->proofs->verify($payload));
+        $this->clock->sleep(1);
         self::assertFalse($this->consumed->hasItem($signature));
+    }
+
+    public function testConsumptionDisablesEarlyExpiration(): void
+    {
+        $cache = $this->createMock(CacheInterface::class);
+        $cache->expects(self::once())->method('get')
+            ->with(self::isString(), self::isCallable(), 0.0)
+            ->willReturn(true);
+        $proofs = new ProofOfWork(self::SECRET, $this->clock, $cache, 200);
+
+        $proofs->verify($this->solved());
     }
 
     public function testReplayIsSharedBetweenInstances(): void
