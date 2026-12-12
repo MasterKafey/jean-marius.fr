@@ -16,7 +16,7 @@ final class PublicCaseStudiesTest extends WebTestCase
 
     private const string NOW = '2026-12-10 12:00:00';
 
-    private const array SUMMARY_KEYS = ['slug', 'title', 'summary', 'client', 'period', 'role', 'stack', 'cover', 'publishedAt'];
+    private const array SUMMARY_KEYS = ['slug', 'title', 'summary', 'client', 'period', 'role', 'stack', 'cover', 'publishedAt', 'updatedAt'];
 
     /**
      * @param array<string, mixed> $overrides
@@ -109,8 +109,8 @@ final class PublicCaseStudiesTest extends WebTestCase
     public function testListIsMostRecentFirstAndExposesOnlyPublicFields(): void
     {
         $mediaId = $this->mediaId();
-        $this->published('2026-11-01T10:00:00+01:00', ['slug' => 'ancienne', 'client' => null, 'period' => null, 'role' => null, 'stack' => []]);
-        $this->published('2026-12-01T10:00:00+01:00', ['slug' => 'recente', 'coverMediaId' => $mediaId, 'coverAlt' => 'Capture']);
+        $old = $this->published('2026-11-01T10:00:00+01:00', ['slug' => 'ancienne', 'client' => null, 'period' => null, 'role' => null, 'stack' => []]);
+        $recent = $this->published('2026-12-01T10:00:00+01:00', ['slug' => 'recente', 'coverMediaId' => $mediaId, 'coverAlt' => 'Capture']);
 
         $this->publicGet('/api/case-studies', self::NOW);
 
@@ -127,6 +127,7 @@ final class PublicCaseStudiesTest extends WebTestCase
                 'stack' => ['PHP', 'PostgreSQL'],
                 'cover' => ['url' => '/media/' . substr(hash('sha256', $mediaId), 0, 32) . '.png', 'alt' => 'Capture'],
                 'publishedAt' => '2026-12-01T10:00:00+01:00',
+                'updatedAt' => $recent['updatedAt'],
             ],
             [
                 'slug' => 'ancienne',
@@ -138,8 +139,34 @@ final class PublicCaseStudiesTest extends WebTestCase
                 'stack' => [],
                 'cover' => null,
                 'publishedAt' => '2026-11-01T10:00:00+01:00',
+                'updatedAt' => $old['updatedAt'],
             ],
         ], $this->json());
+    }
+
+    public function testPublicListExposesUpdatedAt(): void
+    {
+        $published = $this->published('2026-12-01T10:00:00+01:00', ['slug' => 'archilan']);
+
+        $this->publicGet('/api/case-studies', self::NOW);
+
+        $item = $this->json()[0];
+        self::assertIsArray($item);
+        self::assertSame($published['updatedAt'], $item['updatedAt']);
+        self::assertArrayNotHasKey('id', $item);
+        self::assertArrayNotHasKey('version', $item);
+    }
+
+    public function testPublicViewExposesUpdatedAt(): void
+    {
+        $published = $this->published('2026-12-01T10:00:00+01:00', ['slug' => 'archilan']);
+
+        $this->publicGet('/api/case-studies/archilan', self::NOW);
+
+        $view = $this->json();
+        self::assertSame($published['updatedAt'], $view['updatedAt']);
+        self::assertArrayNotHasKey('id', $view);
+        self::assertArrayNotHasKey('version', $view);
     }
 
     public function testDetailAddsSeoBodyFiguresAndLinks(): void
@@ -168,17 +195,17 @@ final class PublicCaseStudiesTest extends WebTestCase
     {
         $caseStudy = $this->published('2026-12-01T10:00:00+01:00', ['slug' => 'en-ligne']);
         $this->publicGet('/api/case-studies/en-ligne', self::NOW);
-        $detailBefore = $this->rawContent();
+        $detailBefore = $this->rawContentWithoutUpdatedAt();
         $this->publicGet('/api/case-studies');
-        $listBefore = $this->rawContent();
+        $listBefore = $this->rawContentWithoutUpdatedAt();
 
         $result = $this->ok(ActorRole::Agent, 'PUT', '/case-studies/' . $this->id($caseStudy), ['version' => $caseStudy['version'], 'changes' => ['title' => 'Titre secret', 'slug' => 'slug-secret', 'body' => 'Corps secret', 'figures' => []]]);
         self::assertSame('revision_saved', $result['outcome']);
 
         $this->publicGet('/api/case-studies/en-ligne');
-        self::assertSame($detailBefore, $this->rawContent());
+        self::assertSame($detailBefore, $this->rawContentWithoutUpdatedAt());
         $this->publicGet('/api/case-studies');
-        self::assertSame($listBefore, $this->rawContent());
+        self::assertSame($listBefore, $this->rawContentWithoutUpdatedAt());
         $this->publicGet('/api/case-studies/slug-secret');
         self::assertResponseStatusCodeSame(404);
         self::assertStringNotContainsString('secret', $detailBefore . $listBefore);

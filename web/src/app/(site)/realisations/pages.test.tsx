@@ -35,6 +35,7 @@ const summary = {
   stack: ["PHP", "Next.js"],
   cover: null,
   publishedAt: "2026-12-10T09:30:00+01:00",
+  updatedAt: "2026-12-11T10:00:00+01:00",
 };
 const detail = {
   ...summary,
@@ -70,6 +71,7 @@ const pageOf = (blocks: unknown[]) => ({
 });
 
 beforeEach(() => {
+  vi.stubEnv("SITE_URL", "https://jean-marius.fr");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(cleanup);
@@ -228,9 +230,11 @@ describe("case study detail page", () => {
       ...detail,
       slug: "x",
     });
-    await expect(detailMetadata(props("x"))).resolves.toEqual({
+    await expect(detailMetadata(props("ancien-slug"))).resolves.toEqual({
       title: "Plateforme ArchiLAN",
       description: "Description SEO.",
+      // Le slug courant, pas celui de la requete.
+      alternates: { canonical: "https://jean-marius.fr/realisations/x" },
     });
     vi.mocked(getCaseStudy).mockResolvedValue({ ...detail, seoTitle: "SEO" });
     await expect(detailMetadata(props("x"))).resolves.toMatchObject({

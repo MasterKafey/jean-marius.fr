@@ -4,12 +4,17 @@ import { connection } from "next/server";
 import { ArticleList, parsePage } from "@/features/blog/ArticleList";
 import { getArticles } from "@/features/blog/getArticles";
 import { getCategories } from "@/features/blog/getCategories";
+import { pageMetadata } from "@/features/seo/siteConfig";
 
-export const metadata: Metadata = {
-  title: "Articles",
-  description:
-    "Les articles de Jean Marius sur l'ingénierie assistée par agents.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // `SITE_URL` est lue a la requete : jamais d'evaluation au build.
+  await connection();
+  return pageMetadata("/articles", {
+    title: "Articles",
+    description:
+      "Les articles de Jean Marius sur l'ingénierie assistée par agents.",
+  });
+}
 
 export default async function ArticlesPage({
   searchParams,

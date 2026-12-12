@@ -88,6 +88,8 @@ services:
       API_INTERNAL_URL: http://api:8080
       # Même valeur factice que l'API : la Server Action transmet l'IP du visiteur.
       CONTACT_PROXY_SECRET: e2e-only-not-a-secret
+      # Origine des URL canoniques ; SITE_INDEXABLE volontairement absente (noindex).
+      SITE_URL: http://localhost:3000
     volumes: !reset []
     depends_on: !override
       api:

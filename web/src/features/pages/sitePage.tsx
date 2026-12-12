@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import type { ReactElement } from "react";
 import { formatAvailability } from "@/features/availability/formatAvailability";
 import { getAvailability } from "@/features/availability/getAvailability";
+import { pageMetadata as withCanonical } from "@/features/seo/siteConfig";
 import { BlockList } from "./BlockList";
 import { getPage, type PageKey, type PublicPage } from "./getPage";
 
@@ -17,9 +18,20 @@ export const PAGE_LABELS: Record<PageKey, string> = {
   "mentions-legales": "Mentions légales",
 };
 
+/** Chemin public de chaque page fixe (sans barre finale). */
+export const PAGE_PATHS: Record<PageKey, string> = {
+  accueil: "/",
+  offre: "/offre",
+  "a-propos": "/a-propos",
+  realisations: "/realisations",
+  contact: "/contact",
+  "mentions-legales": "/mentions-legales",
+};
+
 /**
  * Titre `seoTitle`, sinon le libelle de la page ; description saisie si elle
- * n'est pas vide (sinon celle du site). Ne leve jamais : sans API, le libelle.
+ * n'est pas vide (sinon celle du site) ; URL canonique de la page. Ne leve
+ * jamais a cause de l'API : sans elle, le libelle.
  */
 export async function pageMetadata(key: PageKey): Promise<Metadata> {
   await connection();
@@ -28,7 +40,7 @@ export async function pageMetadata(key: PageKey): Promise<Metadata> {
   if (page?.description) {
     metadata.description = page.description;
   }
-  return metadata;
+  return withCanonical(PAGE_PATHS[key], metadata);
 }
 
 /**

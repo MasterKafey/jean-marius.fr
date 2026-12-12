@@ -26,6 +26,7 @@ final readonly class PublicCaseStudyView
         public array $stack,
         public ?array $cover,
         public string $publishedAt,
+        public string $updatedAt,
         public ?string $seoTitle,
         public string $description,
         public string $body,

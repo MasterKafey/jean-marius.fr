@@ -5,6 +5,7 @@ import { cache } from "react";
 import { ArticleList, parsePage } from "@/features/blog/ArticleList";
 import { getArticles } from "@/features/blog/getArticles";
 import { getCategories } from "@/features/blog/getCategories";
+import { pageMetadata } from "@/features/seo/siteConfig";
 
 type Props = Readonly<{
   params: Promise<{ slug: string }>;
@@ -17,10 +18,13 @@ const loadCategories = cache(getCategories);
 export async function generateMetadata({
   params,
 }: Pick<Props, "params">): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const categories = await loadCategories();
   const name = categories?.find((c) => c.slug === slug)?.name;
-  return { title: name ?? "Articles" };
+  return pageMetadata(`/articles/categorie/${encodeURIComponent(slug)}`, {
+    title: name ?? "Articles",
+  });
 }
 
 export default async function CategoryArticlesPage({

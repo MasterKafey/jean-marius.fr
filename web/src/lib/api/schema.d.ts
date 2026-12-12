@@ -2090,6 +2090,12 @@ export interface components {
              * @example 2026-12-10T09:30:00+01:00
              */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description Dernière modification du contenu.
+             * @example 2026-12-11T09:30:00+01:00
+             */
+            updatedAt: string;
         };
         /** @description Étude de cas publique : le résumé, le référencement, le corps, les chiffres et les liens. */
         PublicCaseStudyView: {
@@ -2114,6 +2120,12 @@ export interface components {
              * @example 2026-12-10T09:30:00+01:00
              */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description Dernière modification du contenu.
+             * @example 2026-12-11T09:30:00+01:00
+             */
+            updatedAt: string;
             /** @description Titre pour les moteurs de recherche, ou null. */
             seoTitle: string | null;
             description: string;
@@ -2227,6 +2239,12 @@ export interface components {
              * @example 2026-12-10T09:30:00+01:00
              */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description Dernière modification du contenu.
+             * @example 2026-12-11T09:30:00+01:00
+             */
+            updatedAt: string;
         };
         /** @description Une page d'articles visibles, du plus récent au plus ancien. */
         PublicArticlePage: {
@@ -2262,6 +2280,12 @@ export interface components {
              * @example 2026-12-10T09:30:00+01:00
              */
             publishedAt: string;
+            /**
+             * Format: date-time
+             * @description Dernière modification du contenu.
+             * @example 2026-12-11T09:30:00+01:00
+             */
+            updatedAt: string;
             /** @description Titre pour les moteurs de recherche, ou null. */
             seoTitle: string | null;
             /** @description Corps en Markdown (HTML brut non interprété). */

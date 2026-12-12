@@ -12,6 +12,7 @@ const summary = {
   stack: ["PHP"],
   cover: null,
   publishedAt: "2026-12-10T09:30:00+01:00",
+  updatedAt: "2026-12-11T10:00:00+01:00",
 };
 const detail = {
   ...summary,

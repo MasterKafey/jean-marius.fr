@@ -36,6 +36,7 @@ function before(a: Node, b: Node): boolean {
 }
 
 beforeEach(() => {
+  vi.stubEnv("SITE_URL", "https://jean-marius.fr");
   vi.mocked(getFormToken).mockResolvedValue("1797076800.sig");
   vi.mocked(getAvailability).mockResolvedValue({
     status: "available",
@@ -116,9 +117,13 @@ describe("contact page", () => {
     vi.mocked(getPage).mockResolvedValue(page({ seoTitle: "Écrire à Jean" }));
     await expect(contactMetadata()).resolves.toEqual({
       title: "Écrire à Jean",
+      alternates: { canonical: "https://jean-marius.fr/contact" },
     });
     vi.mocked(getPage).mockResolvedValue(null);
-    await expect(contactMetadata()).resolves.toEqual({ title: "Contact" });
+    await expect(contactMetadata()).resolves.toEqual({
+      title: "Contact",
+      alternates: { canonical: "https://jean-marius.fr/contact" },
+    });
   });
 });
 
@@ -157,6 +162,7 @@ describe("mentions légales page", () => {
     await expect(LegalPage()).rejects.toThrow();
     await expect(legalMetadata()).resolves.toEqual({
       title: "Mentions légales",
+      alternates: { canonical: "https://jean-marius.fr/mentions-legales" },
     });
   });
 });

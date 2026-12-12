@@ -12,7 +12,7 @@ use OpenApi\Attributes as OA;
  */
 #[OA\Schema(
     description: 'Article dans la liste publique.',
-    required: ['slug', 'title', 'description', 'category', 'cover', 'publishedAt'],
+    required: ['slug', 'title', 'description', 'category', 'cover', 'publishedAt', 'updatedAt'],
 )]
 final class PublicArticleSummarySchema
 {
@@ -36,4 +36,7 @@ final class PublicArticleSummarySchema
 
     #[OA\Property(format: 'date-time', example: '2026-12-10T09:30:00+01:00')]
     public string $publishedAt;
+
+    #[OA\Property(description: 'Dernière modification du contenu.', format: 'date-time', example: '2026-12-11T09:30:00+01:00')]
+    public string $updatedAt;
 }

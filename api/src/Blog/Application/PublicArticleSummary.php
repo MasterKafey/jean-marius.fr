@@ -17,5 +17,6 @@ final readonly class PublicArticleSummary
         public PublicCategoryRef $category,
         public ?PublicCover $cover,
         public string $publishedAt,
+        public string $updatedAt,
     ) {}
 }
