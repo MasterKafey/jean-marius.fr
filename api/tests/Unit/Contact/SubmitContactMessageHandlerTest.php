@@ -39,10 +39,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
     /** @var list<array{string, string}> requêtes de règles reçues par le double : [méthode, borne] */
     public array $queries = [];
 
-    /**
-     * @param int|null $dailyLimit null : la valeur par défaut du handler
-     */
-    private function handler(?int $dailyLimit = null): SubmitContactMessageHandler
+    private function handler(int $dailyLimit): SubmitContactMessageHandler
     {
         $test = $this;
         $repository = new readonly class ($test) implements ContactMessageRepository {
@@ -114,11 +111,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
             }
         };
 
-        $clock = new MockClock('2026-12-10 12:00:00', 'UTC');
-
-        return null === $dailyLimit
-            ? new SubmitContactMessageHandler($repository, $notifier, $clock, $logger)
-            : new SubmitContactMessageHandler($repository, $notifier, $clock, $logger, $dailyLimit);
+        return new SubmitContactMessageHandler($repository, $notifier, new MockClock('2026-12-10 12:00:00', 'UTC'), $logger, $dailyLimit);
     }
 
     /** @internal appelé par les doubles */
@@ -156,7 +149,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
     /**
      * @param array<string, string> $overrides
      */
-    private function submit(array $overrides = [], bool $proofValid = true, ?int $dailyLimit = null): void
+    private function submit(array $overrides = [], bool $proofValid = true, int $dailyLimit = 20): void
     {
         $this->handler($dailyLimit)(new SubmitContactMessage($this->fields($overrides), $proofValid));
     }
@@ -175,7 +168,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
 
     public function testStoresUnreadMessageThenNotifies(): void
     {
-        $id = $this->handler()(new SubmitContactMessage($this->fields(), true));
+        $id = $this->handler(20)(new SubmitContactMessage($this->fields(), true));
 
         self::assertSame(['save', 'notify'], $this->calls);
         self::assertCount(1, $this->saved);
@@ -190,7 +183,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
     public function testInvalidFieldsStoreAndNotifyNothing(): void
     {
         try {
-            $this->handler()(new SubmitContactMessage(['email' => 'invalide'], true));
+            $this->handler(20)(new SubmitContactMessage(['email' => 'invalide'], true));
             self::fail('InvalidContactMessage attendue.');
         } catch (InvalidContactMessage $e) {
             self::assertCount(4, $e->violations);
@@ -203,7 +196,7 @@ final class SubmitContactMessageHandlerTest extends TestCase
     {
         $this->notifierFails = true;
 
-        $id = $this->handler()(new SubmitContactMessage($this->fields(), true));
+        $id = $this->handler(20)(new SubmitContactMessage($this->fields(), true));
 
         self::assertSame(['save', 'notify'], $this->calls);
         self::assertCount(1, $this->logs);
@@ -267,18 +260,6 @@ final class SubmitContactMessageHandlerTest extends TestCase
         $this->calls = $this->saved = [];
         $this->notSpamCount = 3;
         $this->submit(dailyLimit: 3);
-        $this->assertQuarantined();
-    }
-
-    public function testDefaultDailyLimitIsTwenty(): void
-    {
-        $this->notSpamCount = 19;
-        $this->submit();
-        $this->assertAccepted();
-
-        $this->calls = $this->saved = [];
-        $this->notSpamCount = 20;
-        $this->submit();
         $this->assertQuarantined();
     }
 

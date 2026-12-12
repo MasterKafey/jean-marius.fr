@@ -26,14 +26,14 @@ use Psr\Log\LoggerInterface;
 final readonly class SubmitContactMessageHandler
 {
     /**
-     * @param int $dailyLimit messages non indésirables acceptés sur 24 h glissantes (CONTACT_DAILY_LIMIT) ; au-delà, quarantaine
+     * @param int $dailyLimit messages non indésirables acceptés sur 24 h glissantes (CONTACT_DAILY_LIMIT ; valeur par défaut dans services.yaml, seule source) ; au-delà, quarantaine
      */
     public function __construct(
         private ContactMessageRepository $messages,
         private ContactNotifier $notifier,
         private ClockInterface $clock,
         private LoggerInterface $logger,
-        private int $dailyLimit = SpamRules::DAILY_LIMIT,
+        private int $dailyLimit,
     ) {}
 
     /**

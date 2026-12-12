@@ -23,6 +23,12 @@ final class SpamRulesTest extends TestCase
         yield 'balise en début de ligne' => ["Bonjour\n<img src=x>"];
         yield 'balise après une ponctuation' => ['Bonjour.<b>gras</b>'];
         yield 'majuscules' => ['<A HREF="x">'];
+        yield 'image' => ['<img src=x>'];
+        yield 'saut de ligne autofermant' => ['<br/>'];
+        yield 'saut de ligne collé à un mot' => ['ligne<br/>suite'];
+        yield 'balise fermante collée' => ['gras</b>'];
+        yield 'lien mailto' => ['<a href="mailto:jean@example.com">écrire</a>'];
+        yield 'adresse puis vraie balise' => ['Jean <jean@example.com> <script>x</script>'];
     }
 
     #[DataProvider('markup')]
@@ -45,6 +51,17 @@ final class SpamRulesTest extends TestCase
         yield 'texte simple' => ['Bonjour Jean, un projet.'];
         yield 'chevron final' => ['fin <'];
         yield 'chevron suivi d\'un chiffre' => ['<3 merci'];
+        yield 'expéditeur entre chevrons' => ['Jean <jean@example.com>'];
+        yield 'adresse seule entre chevrons' => ['Écrivez à <contact@societe.example> svp'];
+        yield 'adresse en début de ligne' => ["Bonjour,\n<contact@societe.example>"];
+    }
+
+    public function testAddressInAngleBracketsWithTwoLinksIsStillQuarantinedByTheLinksRule(): void
+    {
+        $message = 'Jean <jean@example.com> : https://a.example et www.b.example';
+
+        self::assertFalse(SpamRules::hasMarkup('Un projet', $message));
+        self::assertTrue(SpamRules::hasTooManyLinks($message));
     }
 
     #[DataProvider('noMarkup')]
@@ -66,6 +83,12 @@ final class SpamRulesTest extends TestCase
         yield 'deux URL' => ['https://a.example et www.b.example', true];
         yield 'deux URL http, majuscules' => ['HTTP://a.example puis WWW.b.example', true];
         yield 'trois URL' => ['https://a.example https://b.example https://c.example', true];
+        yield 'www collé à un mot' => ['awww.x et https://a.example', false];
+        yield 'www dans une adresse e-mail' => ['user@www.example.com et https://a.example', false];
+        yield 'www après un point' => ['x.www.example.com et https://a.example', false];
+        yield 'www en début de ligne' => ["Bonjour\nwww.a.example et https://b.example", true];
+        yield 'www en début de texte' => ['www.a.example et https://b.example', true];
+        yield 'www après une parenthèse' => ['(www.a.example) et https://b.example', true];
     }
 
     #[DataProvider('links')]

@@ -20,17 +20,20 @@ final class SpamRules
     /** Fenêtre glissante du volume de messages non indésirables. */
     public const string VOLUME_WINDOW = '-24 hours';
 
-    /** Volume par défaut (CONTACT_DAILY_LIMIT) : à partir de ce nombre de messages déjà reçus, le suivant est en quarantaine. */
-    public const int DAILY_LIMIT = 20;
-
     /**
      * Balise HTML : « < » suivi d'une lettre ou de « / », sauf collé derrière
-     * une lettre ou un chiffre (« a<b » est une comparaison). BBCode : [url, [link.
+     * une lettre ou un chiffre (« a<b » est une comparaison) et sauf une
+     * adresse entre chevrons (« Jean <jean@example.com> ») ; collée à un mot,
+     * seule une balise compacte complète compte (« ligne<br/> », « x</b> »).
+     * BBCode : [url, [link.
      */
-    private const string MARKUP = '~(?<![\p{L}\p{N}])<[a-z/]|\[(?:url|link)~iu';
+    private const string MARKUP = '~(?<![\p{L}\p{N}])<(?![^\s<>@]+@[^\s<>]+>)[a-z/]|</?[a-z][a-z0-9]*/?>|\[(?:url|link)~iu';
 
-    /** Une URL entière (https://www.x compte pour une). */
-    private const string LINK = '~(?:https?://|www\.)\S*~i';
+    /**
+     * Une URL entière (https://www.x compte pour une). « www. » seulement en
+     * début de mot : ni « awww.x » ni « user@www.example.com ».
+     */
+    private const string LINK = '~(?:https?://|(?<![\w@.-])www\.)\S*~iu';
 
     private function __construct() {}
 
