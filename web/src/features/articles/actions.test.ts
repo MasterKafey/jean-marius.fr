@@ -289,6 +289,26 @@ describe("saveArticle", () => {
     expect(apiCalls()).toHaveLength(1);
   });
 
+  it("409 revision_pending explains that a revision is already waiting", async () => {
+    apiRoute = () =>
+      json(409, {
+        error: "revision_pending",
+        message:
+          "Une révision est déjà en attente : approuvez-la ou refusez-la d'abord.",
+      });
+
+    const result = await saveArticle(
+      INITIAL_FORM_STATE,
+      form({ ...filled, asRevision: "on" }),
+    );
+
+    expect(result.formError).toBe(
+      "Une révision est déjà en attente : approuvez-la ou refusez-la d'abord.",
+    );
+    expect(result.conflict).toBe(true);
+    expect(apiCalls()).toHaveLength(1);
+  });
+
   it("403 shows the owner-only message", async () => {
     apiRoute = () => json(403, { error: "forbidden" });
 

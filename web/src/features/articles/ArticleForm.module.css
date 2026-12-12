@@ -225,3 +225,8 @@
     align-self: flex-start;
   }
 }
+
+/* Groupe de champs sans cadre : sert a les desactiver d'un coup (fieldset disabled). */
+.group {
+  display: contents;
+}

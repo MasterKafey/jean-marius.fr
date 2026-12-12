@@ -2,12 +2,16 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { loginUrl, sessionForAction } from "@/features/auth/requireSession";
-import { clearSessionCookie } from "@/features/auth/session";
 import {
-  CONFLICT_MESSAGE,
-  FIX_FIELDS_MESSAGE,
-  FORBIDDEN_MESSAGE,
+  actionState,
+  call,
+  failureState,
+  text,
+  version,
+  type ApiResult,
+} from "@/features/admin/serverActions";
+import { sessionForAction } from "@/features/auth/requireSession";
+import {
   GENERIC_ERROR,
   REVISION_SAVED_MESSAGE,
   UNCHANGED_MESSAGE,
@@ -29,39 +33,16 @@ const NEW_PATH = "/admin/realisations/nouveau";
 const NOT_FOUND_MESSAGE = "Cette étude de cas n'existe plus.";
 
 type Schemas = components["schemas"];
-type Violation = Schemas["Violations"]["violations"][number];
-type ApiResult = { error?: unknown; response: Response };
-
-function text(data: FormData, key: string): string {
-  const value = data.get(key);
-  return typeof value === "string" ? value : "";
-}
-
-/** Version rendue avec la page ; une valeur absente part telle quelle et l'API repond 422. */
-function version(data: FormData): number {
-  return Number.parseInt(text(data, "version"), 10);
-}
 
 function state(overrides: Partial<CaseStudyFormState>): CaseStudyFormState {
-  return {
-    message: null,
-    errors: {},
-    formError: null,
-    conflict: false,
-    ...overrides,
-  };
-}
-
-function violationsOf(error: unknown): Violation[] {
-  const list = (error as { violations?: unknown } | undefined)?.violations;
-  return Array.isArray(list) ? (list as Violation[]) : [];
+  return { ...actionState<string>(), ...overrides };
 }
 
 /** Chemins de violation affiches sous un champ du formulaire ; le reste va dans l'alerte. */
 const LIST_ITEM_FIELD = /^(?:figures|links)\[\d+\]\.\w+$/;
 const STACK_ITEM = /^stack\[\d+\]$/;
 
-function isFormField(field: string): boolean {
+function isFormField(field: string): field is string {
   return (
     Object.prototype.hasOwnProperty.call(CASE_STUDY_LABELS, field) ||
     LIST_ITEM_FIELD.test(field) ||
@@ -70,65 +51,22 @@ function isFormField(field: string): boolean {
 }
 
 /**
- * Traduit un echec : 401 renvoie au login, 403, 404 et 409 ont leur message
- * exact, 422 range chaque violation sous son champ, le reste dans l'alerte.
- * Les indices de l'API portent sur les listes envoyees (groupes vides
- * retires) : `kept` les ramene au groupe du formulaire dont l'element vient.
- * Jamais de nouvel essai.
+ * Traduit un echec (voir failureState). Les indices de l'API portent sur les
+ * listes envoyees (groupes vides retires) : `kept` les ramene au groupe du
+ * formulaire dont l'element vient. Jamais de nouvel essai.
  */
 async function failure(
   result: ApiResult,
   path: string,
   kept: KeptIndexes,
 ): Promise<CaseStudyFormState> {
-  const { status } = result.response;
-  if (status === 401) {
-    await clearSessionCookie();
-    redirect(loginUrl(path));
-  }
-  if (status === 403) {
-    return state({ formError: FORBIDDEN_MESSAGE });
-  }
-  if (status === 404) {
-    return state({ formError: NOT_FOUND_MESSAGE });
-  }
-  if (status === 409) {
-    return state({ formError: CONFLICT_MESSAGE, conflict: true });
-  }
-  if (status === 422) {
-    const errors: Record<string, string> = {};
-    const others: string[] = [];
-    for (const { field, message } of violationsOf(result.error)) {
-      if (isFormField(field)) {
-        errors[formFieldPath(field, kept)] ??= message;
-      } else if (!others.includes(message)) {
-        others.push(message);
-      }
-    }
-    const hasFieldErrors = Object.keys(errors).length > 0;
-    return state({
-      errors,
-      formError:
-        others.length > 0
-          ? others.join(" ")
-          : hasFieldErrors
-            ? FIX_FIELDS_MESSAGE
-            : GENERIC_ERROR,
-    });
-  }
-  console.error(`saveCaseStudy: unexpected API response (${status})`);
-  return state({ formError: GENERIC_ERROR });
-}
-
-async function call<T extends ApiResult>(
-  request: () => Promise<T>,
-): Promise<T | null> {
-  try {
-    return await request();
-  } catch {
-    console.error("saveCaseStudy: API unreachable");
-    return null;
-  }
+  return failureState(result, {
+    context: "saveCaseStudy",
+    path,
+    notFound: NOT_FOUND_MESSAGE,
+    isField: isFormField,
+    fieldKey: (field) => formFieldPath(field, kept),
+  });
 }
 
 const OUTCOME_MESSAGES: Record<Schemas["EditOutcome"], string> = {
@@ -170,7 +108,7 @@ export async function saveCaseStudy(
     // Slug vide : l'API le deduit du titre.
     const { slug, ...rest } = content;
     const body = slug.trim() === "" ? rest : content;
-    const result = await call(() =>
+    const result = await call("saveCaseStudy", () =>
       api.POST("/api/admin/case-studies", {
         body: body as Schemas["CaseStudyContentInput"],
       }),
@@ -185,7 +123,7 @@ export async function saveCaseStudy(
     redirect(`${LIST_PATH}/${result.data.id}?cree=1`);
   }
 
-  const result = await call(() =>
+  const result = await call("saveCaseStudy", () =>
     api.PUT("/api/admin/case-studies/{id}", {
       params: { path: { id } },
       body: {

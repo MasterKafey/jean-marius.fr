@@ -314,6 +314,19 @@ describe("saving", () => {
     );
   });
 
+  it("hides « Proposer comme révision » from Jean while a revision is pending", () => {
+    renderForm({
+      caseStudy: { id: CASE_STUDY_ID, version: 4, status: "published" },
+      pendingRevision: true,
+    });
+    expect(screen.queryByLabelText("Proposer comme révision")).toBeNull();
+    expect(
+      screen.getByText(
+        "Une révision est en attente : approuvez-la ou refusez-la avant d'en proposer une autre.",
+      ),
+    ).toBeVisible();
+  });
+
   it("offers « Proposer comme révision » to Jean on a published case study", () => {
     renderForm({
       caseStudy: { id: CASE_STUDY_ID, version: 4, status: "published" },

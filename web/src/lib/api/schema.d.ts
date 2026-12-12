@@ -702,7 +702,7 @@ export interface paths {
         get?: never;
         /**
          * Modifie un avis.
-         * @description Seuls les champs présents changent. Sur un avis affiché, l'agent ne peut pas changer le texte, l'auteur ni son rôle (403) ; les autres champs restent ouverts. Changer la plateforme seule revérifie le lien conservé (422 sur sourceUrl). Sans changement réel, rien n'est écrit et la version ne bouge pas.
+         * @description Seuls les champs présents changent. Sur un avis affiché, l'agent ne peut changer aucun champ (403) : il le retire du site, le modifie, et Jean seul le réaffiche. Changer la plateforme seule revérifie le lien conservé (422 sur sourceUrl). Sans changement réel, rien n'est écrit et la version ne bouge pas.
          */
         put: operations["editReview"];
         post?: never;
@@ -724,7 +724,7 @@ export interface paths {
         put?: never;
         /**
          * Affiche un avis sur le site (compte de Jean uniquement).
-         * @description Immédiat, sans révision. Réservé à Jean : l'agent prépare les avis, Jean seul les publie. Sans effet si l'avis est déjà affiché.
+         * @description Immédiat, sans révision. Réservé à Jean : l'agent prépare les avis, Jean seul les publie. Porte la version lue : Jean affiche exactement l'avis qu'il a relu. Sans effet si l'avis est déjà affiché.
          */
         post: operations["selectReview"];
         delete?: never;
@@ -744,7 +744,7 @@ export interface paths {
         put?: never;
         /**
          * Retire un avis du site.
-         * @description Immédiat pour Jean comme pour l'agent : retirer ne publie rien. Sans effet si l'avis n'est pas affiché.
+         * @description Immédiat pour Jean comme pour l'agent : retirer ne publie rien. Porte la version lue. Sans effet si l'avis n'est pas affiché.
          */
         post: operations["unselectReview"];
         delete?: never;
@@ -2027,6 +2027,20 @@ export interface components {
         Violations: {
             violations: components["schemas"]["Violation"][];
         };
+        /** @description Jean propose une révision alors qu'une autre attend déjà : il l'approuve ou la refuse d'abord. */
+        RevisionPendingErrorSchema: {
+            /**
+             * @description Code d'erreur stable.
+             * @example revision_pending
+             * @enum {string}
+             */
+            error: "revision_pending";
+            /**
+             * @description Message à montrer tel quel.
+             * @example Une révision est déjà en attente : approuvez-la ou refusez-la d'abord.
+             */
+            message: string;
+        };
         /** @description Catégorie d'un article. */
         PublicCategoryRef: {
             /** @example architecture */
@@ -2109,6 +2123,14 @@ export interface components {
              * @example 4
              */
             articleCount: number;
+        };
+        /** @description Version de l'avis que le client a lue : l'affichage porte exactement sur cet état. */
+        ReviewVersionRequestSchema: {
+            /**
+             * @description Version lue (409 si elle n'est plus courante).
+             * @example 2
+             */
+            version: number;
         };
     };
     responses: never;
@@ -2835,13 +2857,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Version périmée : l'article a été modifié entre-temps. */
+            /** @description Version périmée : l'article a été modifié entre-temps, ou révision déjà en attente quand Jean en propose une (revision_pending, avec son message). */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["Error"] | components["schemas"]["RevisionPendingErrorSchema"];
                 };
             };
             /** @description Données invalides. Champs possibles : version, changes, asRevision, title, seoTitle, slug, description, body, categoryId, coverMediaId, coverAlt. */
@@ -3572,13 +3594,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Version périmée : la page a été modifiée entre-temps. */
+            /** @description Version périmée : la page a été modifiée entre-temps, ou révision déjà en attente quand Jean en propose une (revision_pending, avec son message). */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["Error"] | components["schemas"]["RevisionPendingErrorSchema"];
                 };
             };
             /** @description Données invalides. Champs possibles : version, changes, asRevision, seoTitle, description, blocks, et blocks[i].<champ> (par exemple blocks[0].primaryCta.href, blocks[2].items[0].title). */
@@ -3969,13 +3991,13 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Version périmée : l'étude de cas a été modifiée entre-temps. */
+            /** @description Version périmée : l'étude de cas a été modifiée entre-temps, ou révision déjà en attente quand Jean en propose une (revision_pending, avec son message). */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Error"];
+                    "application/json": components["schemas"]["Error"] | components["schemas"]["RevisionPendingErrorSchema"];
                 };
             };
             /** @description Données invalides. Champs possibles : version, changes, asRevision, title, seoTitle, slug, description, client, period, role, summary, body, stack, stack[i], figures, figures[i].<champ>, coverMediaId, coverAlt, links, links[i].<champ>. */
@@ -4702,7 +4724,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Action réservée au compte de Jean : l'agent change les mots d'un avis affiché. */
+            /** @description Action réservée au compte de Jean : l'agent change un champ d'un avis affiché. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4796,7 +4818,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewVersionRequestSchema"];
+            };
+        };
         responses: {
             /** @description Avis affiché sur le site. */
             200: {
@@ -4805,6 +4831,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Jeton absent, invalide ou expiré. */
@@ -4834,13 +4869,22 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description L'avis a été modifié pendant l'opération. */
+            /** @description Version périmée : l'avis a été modifié depuis que Jean l'a lu. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version absente ou mal typée. Champ possible : version. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
                 };
             };
         };
@@ -4854,7 +4898,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewVersionRequestSchema"];
+            };
+        };
         responses: {
             /** @description Avis retiré du site. */
             200: {
@@ -4863,6 +4911,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Jeton absent, invalide ou expiré. */
@@ -4883,13 +4940,22 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description L'avis a été modifié pendant l'opération. */
+            /** @description Version périmée : l'avis a été modifié entre-temps. */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Version absente ou mal typée. Champ possible : version. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
                 };
             };
         };

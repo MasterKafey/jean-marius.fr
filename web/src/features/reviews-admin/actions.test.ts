@@ -237,6 +237,7 @@ describe("setSelection", () => {
     expect(request?.url).toBe(
       `http://api.test:8080/api/admin/reviews/${ID}/select`,
     );
+    expect(await sentJson()).toEqual({ version: 3 });
     expect(result.message).toBe("Avis affiché sur le site.");
     expect(result.review).toEqual({ version: 4, selected: true });
     expect(revalidatePath).toHaveBeenCalledWith("/admin/avis");
@@ -253,6 +254,7 @@ describe("setSelection", () => {
     expect(apiCalls()[0]?.url).toBe(
       `http://api.test:8080/api/admin/reviews/${ID}/unselect`,
     );
+    expect(await sentJson()).toEqual({ version: 4 });
     expect(result.message).toBe("Avis retiré du site.");
     expect(result.review).toEqual({ version: 5, selected: false });
   });
@@ -267,6 +269,21 @@ describe("setSelection", () => {
     );
 
     expect(result.formError).toBe("Action réservée au compte de Jean.");
+    expect(result.review).toBeUndefined();
+  });
+
+  it("a stale version gets the conflict message and « Recharger »", async () => {
+    apiRoute = () => json(409, { error: "conflict" });
+
+    const result = await setSelection(
+      INITIAL_SELECTION_STATE,
+      form({ id: ID, version: "3", intent: "select" }),
+    );
+
+    expect(result.formError).toBe(
+      "Le contenu a été modifié entre-temps. Rechargez la page.",
+    );
+    expect(result.conflict).toBe(true);
     expect(result.review).toBeUndefined();
   });
 

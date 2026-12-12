@@ -53,6 +53,8 @@ export type ArticleFormProps = {
   initial: ArticleFormValues;
   /** Message affiche avant toute action (ex. apres une creation). */
   initialMessage?: string;
+  /** Une revision attend : Jean l'approuve ou la refuse avant d'en proposer une. */
+  pendingRevision?: boolean;
 };
 
 export type TextFieldProps = {
@@ -160,6 +162,7 @@ export function ArticleForm({
   categories,
   initial,
   initialMessage,
+  pendingRevision = false,
 }: Readonly<ArticleFormProps>) {
   const [state, action, pending] = useActionState<ArticleFormState, FormData>(
     saveArticle,
@@ -185,6 +188,7 @@ export function ArticleForm({
       role={role}
       categories={categories}
       initialMessage={initialMessage}
+      pendingRevision={pendingRevision}
       state={state}
       action={action}
       pending={pending}
@@ -199,6 +203,7 @@ function ArticleFormBody({
   role,
   categories,
   initialMessage,
+  pendingRevision,
   state,
   action,
   pending,
@@ -209,6 +214,7 @@ function ArticleFormBody({
   role: Role;
   categories: ArticleFormProps["categories"];
   initialMessage?: string;
+  pendingRevision: boolean;
   state: ArticleFormState;
   action: (data: FormData) => void;
   pending: boolean;
@@ -253,8 +259,8 @@ function ArticleFormBody({
       ? { ...state, message: mounted ? (initialMessage ?? null) : null }
       : state;
   const isNew = article === null;
-  const canProposeRevision =
-    role === "owner" && article?.status === "published";
+  const ownerOnline = role === "owner" && article?.status === "published";
+  const canProposeRevision = ownerOnline && !pendingRevision;
   const categoryDescribedBy = errors.categoryId
     ? "categoryId-error"
     : undefined;
@@ -374,6 +380,11 @@ function ArticleFormBody({
           <input type="checkbox" name="asRevision" />
           Proposer comme révision
         </label>
+      ) : ownerOnline ? (
+        <p className={styles.hint}>
+          Une révision est en attente : approuvez-la ou refusez-la avant
+          d&apos;en proposer une autre.
+        </p>
       ) : null}
 
       <button

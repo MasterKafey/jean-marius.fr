@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
@@ -112,6 +113,19 @@ describe("ArticleForm", () => {
     ).not.toBeChecked();
   });
 
+  it("hides Proposer comme révision from Jean while a revision is pending", () => {
+    renderForm({
+      article: { id: ID, version: 3, status: "published" },
+      pendingRevision: true,
+    });
+    expect(screen.queryByLabelText("Proposer comme révision")).toBeNull();
+    expect(
+      screen.getByText(
+        "Une révision est en attente : approuvez-la ou refusez-la avant d'en proposer une autre.",
+      ),
+    ).toBeVisible();
+  });
+
   it("hides Proposer comme révision from the agent and outside Published", () => {
     renderForm({
       role: "agent",
@@ -158,8 +172,10 @@ describe("ArticleForm", () => {
 
     save();
 
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Modification enregistrée comme révision : Jean doit la valider.",
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Modification enregistrée comme révision : Jean doit la valider.",
+      ),
     );
   });
 

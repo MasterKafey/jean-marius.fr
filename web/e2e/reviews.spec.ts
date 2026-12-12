@@ -62,7 +62,7 @@ test("owner selects a review and it appears on / immediately; agent cannot selec
   const agent = await apiToken(request, "agent");
   const refused = await request.post(
     `${API_URL}/api/admin/reviews/${reviewId}/select`,
-    { headers: { Authorization: `Bearer ${agent}` } },
+    { headers: { Authorization: `Bearer ${agent}` }, data: { version: 1 } },
   );
   expect(refused.status()).toBe(403);
   await page.goto("/");

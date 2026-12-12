@@ -4,27 +4,30 @@ import { createElement, type ReactNode } from "react";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  actionState as state,
+  call,
+  failureState,
+  fieldIn,
+  text,
+  version,
+  type ApiResult,
+} from "@/features/admin/serverActions";
+import {
   currentAdminPath,
-  loginUrl,
   sessionForAction,
 } from "@/features/auth/requireSession";
-import { clearSessionCookie } from "@/features/auth/session";
 import { Markdown } from "@/features/blog/Markdown";
 import { adminApi } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { UUID } from "@/lib/uuid";
 import {
   ARTICLE_FIELDS,
-  CONFLICT_MESSAGE,
-  FIX_FIELDS_MESSAGE,
-  FORBIDDEN_MESSAGE,
   GENERIC_ERROR,
   INVALID_DATE,
   NOT_FOUND_MESSAGE,
   REVISION_SAVED_MESSAGE,
   SAVED_MESSAGE,
   UNCHANGED_MESSAGE,
-  type ActionState,
   type ArticleField,
   type ArticleFormState,
   type CoverUploadResult,
@@ -38,108 +41,12 @@ const NEW_PATH = "/admin/articles/nouveau";
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 const MAX_BODY = 100_000;
 
-type Violation = components["schemas"]["Violations"]["violations"][number];
-type ApiResult = { error?: unknown; response: Response };
-
-function text(data: FormData, key: string): string {
-  const value = data.get(key);
-  return typeof value === "string" ? value : "";
-}
-
 function orNull(value: string): string | null {
   return value.trim() === "" ? null : value;
 }
 
-/** Version rendue avec la page ; une valeur absente part telle quelle et l'API repond 422. */
-function version(data: FormData): number {
-  return Number.parseInt(text(data, "version"), 10);
-}
-
 function articlePath(id: string): string {
   return UUID.test(id) ? `${LIST_PATH}/${id}` : LIST_PATH;
-}
-
-function state<F extends string>(
-  overrides: Partial<ActionState<F>>,
-): ActionState<F> {
-  return {
-    message: null,
-    errors: {},
-    formError: null,
-    conflict: false,
-    ...overrides,
-  };
-}
-
-function violationsOf(error: unknown): Violation[] {
-  const list = (error as { violations?: unknown } | undefined)?.violations;
-  return Array.isArray(list) ? (list as Violation[]) : [];
-}
-
-/**
- * Traduit une reponse en echec : 401 renvoie au login, 403 et 409 ont leur
- * message exact, 422 range chaque violation sous son champ (ou dans l'alerte
- * du formulaire si le champ n'y figure pas ; s'il n'y a que des erreurs de
- * champ, l'alerte resume « Corrigez les champs signalés. »). Jamais de nouvel
- * essai.
- */
-async function failure<F extends string>(
-  result: ApiResult,
-  fields: readonly F[],
-  path: string | null,
-  context: string,
-  notFoundMessage: string = NOT_FOUND_MESSAGE,
-): Promise<ActionState<F>> {
-  const { status } = result.response;
-  if (status === 401) {
-    await clearSessionCookie();
-    redirect(loginUrl(path));
-  }
-  if (status === 403) {
-    return state({ formError: FORBIDDEN_MESSAGE });
-  }
-  if (status === 404) {
-    return state({ formError: notFoundMessage });
-  }
-  if (status === 409) {
-    return state({ formError: CONFLICT_MESSAGE, conflict: true });
-  }
-  if (status === 422) {
-    const errors: Partial<Record<F, string>> = {};
-    const others: string[] = [];
-    for (const violation of violationsOf(result.error)) {
-      const field = violation.field as F;
-      if ((fields as readonly string[]).includes(field)) {
-        errors[field] ??= violation.message;
-      } else if (!others.includes(violation.message)) {
-        others.push(violation.message);
-      }
-    }
-    const hasFieldErrors = Object.keys(errors).length > 0;
-    return state({
-      errors,
-      formError:
-        others.length > 0
-          ? others.join(" ")
-          : hasFieldErrors
-            ? FIX_FIELDS_MESSAGE
-            : GENERIC_ERROR,
-    });
-  }
-  console.error(`${context}: unexpected API response (${status})`);
-  return state({ formError: GENERIC_ERROR });
-}
-
-async function call<T extends ApiResult>(
-  request: () => Promise<T>,
-  context: string,
-): Promise<T | null> {
-  try {
-    return await request();
-  } catch {
-    console.error(`${context}: API unreachable`);
-    return null;
-  }
 }
 
 const OUTCOME_MESSAGES: Record<components["schemas"]["EditOutcome"], string> = {
@@ -181,40 +88,46 @@ export async function saveArticle(
     // Slug vide : l'API le deduit du titre.
     const { slug, ...rest } = content;
     const body = slug.trim() === "" ? rest : content;
-    const result = await call(
-      () =>
-        api.POST("/api/admin/articles", {
-          body: body as components["schemas"]["ArticleContentInput"],
-        }),
-      "saveArticle",
+    const result = await call("saveArticle", () =>
+      api.POST("/api/admin/articles", {
+        body: body as components["schemas"]["ArticleContentInput"],
+      }),
     );
     if (result === null) {
       return state({ formError: GENERIC_ERROR });
     }
     if (!result.response.ok || result.data === undefined) {
-      return failure(result, ARTICLE_FIELDS, path, "saveArticle");
+      return failureState(result, {
+        context: "saveArticle",
+        path,
+        notFound: NOT_FOUND_MESSAGE,
+        isField: fieldIn(ARTICLE_FIELDS),
+      });
     }
     revalidatePath(LIST_PATH);
     redirect(`${LIST_PATH}/${result.data.id}?cree=1`);
   }
 
-  const result = await call(
-    () =>
-      api.PUT("/api/admin/articles/{id}", {
-        params: { path: { id } },
-        body: {
-          version: version(data),
-          changes: content,
-          asRevision: data.get("asRevision") === "on",
-        },
-      }),
-    "saveArticle",
+  const result = await call("saveArticle", () =>
+    api.PUT("/api/admin/articles/{id}", {
+      params: { path: { id } },
+      body: {
+        version: version(data),
+        changes: content,
+        asRevision: data.get("asRevision") === "on",
+      },
+    }),
   );
   if (result === null) {
     return state({ formError: GENERIC_ERROR });
   }
   if (!result.response.ok || result.data === undefined) {
-    return failure(result, ARTICLE_FIELDS, path, "saveArticle");
+    return failureState(result, {
+      context: "saveArticle",
+      path,
+      notFound: NOT_FOUND_MESSAGE,
+      isField: fieldIn(ARTICLE_FIELDS),
+    });
   }
   revalidatePath(path);
   const saved = result.data.article;
@@ -434,21 +347,19 @@ export async function runLifecycle(
 
   const api = adminApi(session.token);
   const request = resource === "articles" ? articleRequest : caseStudyRequest;
-  const result = await call(
-    () => request(api, intent, id, { version: version(data), publishedAt }),
-    "runLifecycle",
+  const result = await call("runLifecycle", () =>
+    request(api, intent, id, { version: version(data), publishedAt }),
   );
   if (result === null) {
     return state({ formError: GENERIC_ERROR });
   }
   if (!result.response.ok) {
-    return failure(
-      result,
-      LIFECYCLE_FIELDS,
+    return failureState(result, {
+      context: "runLifecycle",
       path,
-      "runLifecycle",
-      config.notFound,
-    );
+      notFound: config.notFound,
+      isField: fieldIn(LIFECYCLE_FIELDS),
+    });
   }
 
   if (intent === "delete") {
@@ -488,13 +399,11 @@ export async function uploadCover(data: FormData): Promise<CoverUploadResult> {
 
   const body = new FormData();
   body.set("file", file);
-  const result = await call(
-    () =>
-      adminApi(session.token).POST("/api/admin/media", {
-        // openapi-fetch transmet un FormData tel quel (multipart, boundary).
-        body: body as unknown as { file: string },
-      }),
-    "uploadCover",
+  const result = await call("uploadCover", () =>
+    adminApi(session.token).POST("/api/admin/media", {
+      // openapi-fetch transmet un FormData tel quel (multipart, boundary).
+      body: body as unknown as { file: string },
+    }),
   );
   if (result === null) {
     return { error: GENERIC_ERROR };
@@ -502,12 +411,12 @@ export async function uploadCover(data: FormData): Promise<CoverUploadResult> {
   if (result.response.ok && result.data !== undefined) {
     return { media: { id: result.data.id, url: result.data.url } };
   }
-  const failed = await failure(
-    result,
-    [] as const,
-    await currentAdminPath(),
-    "uploadCover",
-  );
+  const failed = await failureState(result, {
+    context: "uploadCover",
+    path: await currentAdminPath(),
+    notFound: NOT_FOUND_MESSAGE,
+    isField: fieldIn([] as const),
+  });
   return { error: failed.formError ?? GENERIC_ERROR };
 }
 

@@ -132,13 +132,13 @@ export async function setSelection(
   }
 
   const api = adminApi(session.token);
-  const params = { path: { id } };
-  // La version rendue n'est pas envoyee : ces routes n'ont pas de corps. Le
-  // verrou optimiste porte sur les enregistrements.
+  // La version rendue part avec la demande : Jean affiche exactement l'avis
+  // qu'il a lu (409 si l'agent l'a modifie depuis).
+  const init = { params: { path: { id } }, body: { version: version(data) } };
   const result = await call("setSelection", () =>
     intent === "select"
-      ? api.POST("/api/admin/reviews/{id}/select", { params })
-      : api.POST("/api/admin/reviews/{id}/unselect", { params }),
+      ? api.POST("/api/admin/reviews/{id}/select", init)
+      : api.POST("/api/admin/reviews/{id}/unselect", init),
   );
   if (result === null) {
     return actionState({ formError: GENERIC_ERROR });
