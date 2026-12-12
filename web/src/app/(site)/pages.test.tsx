@@ -26,6 +26,7 @@ function page(over: Partial<PublicPage> = {}): PublicPage {
 }
 
 beforeEach(() => {
+  vi.stubEnv("SITE_URL", "https://jean-marius.fr");
   vi.mocked(getAvailability).mockResolvedValue(null);
 });
 afterEach(cleanup);
@@ -77,12 +78,16 @@ describe("home page", () => {
     await expect(homeMetadata()).resolves.toEqual({
       title: "Titre SEO",
       description: "Une description.",
+      alternates: { canonical: "https://jean-marius.fr/" },
     });
   });
 
   it("uses the page label when there is no SEO title, even with the API down", async () => {
     vi.mocked(getPage).mockResolvedValue(null);
-    await expect(homeMetadata()).resolves.toEqual({ title: "Accueil" });
+    await expect(homeMetadata()).resolves.toEqual({
+      title: "Accueil",
+      alternates: { canonical: "https://jean-marius.fr/" },
+    });
   });
 
   it("passes the availability label to a cta that asks for it", async () => {
@@ -140,7 +145,13 @@ describe("offre and à propos pages", () => {
 
   it("metadata fall back to the page labels", async () => {
     vi.mocked(getPage).mockResolvedValue(null);
-    await expect(offerMetadata()).resolves.toEqual({ title: "Offre" });
-    await expect(aboutMetadata()).resolves.toEqual({ title: "À propos" });
+    await expect(offerMetadata()).resolves.toEqual({
+      title: "Offre",
+      alternates: { canonical: "https://jean-marius.fr/offre" },
+    });
+    await expect(aboutMetadata()).resolves.toEqual({
+      title: "À propos",
+      alternates: { canonical: "https://jean-marius.fr/a-propos" },
+    });
   });
 });

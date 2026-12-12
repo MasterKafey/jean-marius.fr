@@ -11,7 +11,7 @@ import ArticlePage, {
 import CategoryPage, {
   generateMetadata as categoryMetadata,
 } from "./categorie/[slug]/page";
-import ArticlesPage, { metadata as listMetadata } from "./page";
+import ArticlesPage, { generateMetadata as listMetadata } from "./page";
 
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("next/navigation", () => ({
@@ -33,6 +33,7 @@ const summary = {
   category: { slug: "architecture", name: "Architecture" },
   cover: null,
   publishedAt: "2026-04-18T09:30:00+02:00",
+  updatedAt: "2026-04-19T10:00:00+02:00",
 };
 const pageOf = (items = [summary], over = {}) => ({
   items,
@@ -51,6 +52,7 @@ const article = {
 };
 
 beforeEach(() => {
+  vi.stubEnv("SITE_URL", "https://jean-marius.fr");
   vi.mocked(getCategories).mockResolvedValue(categories);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -59,8 +61,12 @@ afterEach(cleanup);
 const search = (page?: string | string[]) => Promise.resolve({ page });
 
 describe("articles list page", () => {
-  it("is titled Articles", () => {
-    expect(listMetadata.title).toBe("Articles");
+  it("is titled Articles and canonical on /articles", async () => {
+    const metadata = await listMetadata();
+    expect(metadata.title).toBe("Articles");
+    expect(metadata.alternates?.canonical).toBe(
+      "https://jean-marius.fr/articles",
+    );
   });
 
   it("renders the articles, the category filter and the pagination", async () => {
@@ -145,6 +151,9 @@ describe("category page", () => {
   it("is titled by its category name", async () => {
     await expect(categoryMetadata({ params })).resolves.toEqual({
       title: "Architecture",
+      alternates: {
+        canonical: "https://jean-marius.fr/articles/categorie/architecture",
+      },
     });
   });
 
@@ -244,12 +253,22 @@ describe("article page", () => {
     await expect(articleMetadata({ params: params("a") })).resolves.toEqual({
       title: "Titre SEO",
       description: "Une description.",
+      alternates: { canonical: "https://jean-marius.fr/articles/mon-article" },
     });
     vi.mocked(getArticle).mockResolvedValue(article);
     await expect(articleMetadata({ params: params("b") })).resolves.toEqual({
       title: "Mon article",
       description: "Une description.",
+      alternates: { canonical: "https://jean-marius.fr/articles/mon-article" },
     });
+  });
+
+  it("points the canonical at the current slug, not a former one", async () => {
+    vi.mocked(getArticle).mockResolvedValue(article);
+    const metadata = await articleMetadata({ params: params("ancien-slug") });
+    expect(metadata.alternates?.canonical).toBe(
+      "https://jean-marius.fr/articles/mon-article",
+    );
   });
 
   it("falls back to a generic title in metadata when the article is unavailable", async () => {

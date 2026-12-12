@@ -10,6 +10,7 @@ const summary = {
   category: { slug: "c", name: "C" },
   cover: null,
   publishedAt: "2026-12-10T09:30:00+01:00",
+  updatedAt: "2026-12-11T10:00:00+01:00",
 };
 const page = { items: [summary], page: 1, pageSize: 10, total: 1 };
 const article = { ...summary, seoTitle: null, body: "# Corps" };

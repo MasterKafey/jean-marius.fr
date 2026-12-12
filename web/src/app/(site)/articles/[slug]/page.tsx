@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cache } from "react";
 import { getArticle } from "@/features/blog/getArticle";
 import { Markdown } from "@/features/blog/Markdown";
+import { pageMetadata } from "@/features/seo/siteConfig";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
 import styles from "./page.module.css";
@@ -15,15 +16,17 @@ type Props = Readonly<{ params: Promise<{ slug: string }> }>;
 const loadArticle = cache(getArticle);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const article = await loadArticle(slug);
   if (article === null || article === "not_found") {
     return { title: "Articles" };
   }
-  return {
+  // Le slug courant, meme si la requete utilisait un ancien slug.
+  return pageMetadata(`/articles/${encodeURIComponent(article.slug)}`, {
     title: article.seoTitle ?? article.title,
     description: article.description,
-  };
+  });
 }
 
 export default async function ArticlePage({ params }: Props) {

@@ -12,7 +12,7 @@ use OpenApi\Attributes as OA;
  */
 #[OA\Schema(
     description: 'Article public : le résumé, le titre SEO et le corps.',
-    required: ['slug', 'title', 'description', 'category', 'cover', 'publishedAt', 'seoTitle', 'body'],
+    required: ['slug', 'title', 'description', 'category', 'cover', 'publishedAt', 'updatedAt', 'seoTitle', 'body'],
 )]
 final class PublicArticleViewSchema
 {
@@ -36,6 +36,9 @@ final class PublicArticleViewSchema
 
     #[OA\Property(format: 'date-time', example: '2026-12-10T09:30:00+01:00')]
     public string $publishedAt;
+
+    #[OA\Property(description: 'Dernière modification du contenu.', format: 'date-time', example: '2026-12-11T09:30:00+01:00')]
+    public string $updatedAt;
 
     #[OA\Property(description: 'Titre pour les moteurs de recherche, ou null.', type: ['string', 'null'], maxLength: 70)]
     public ?string $seoTitle = null;

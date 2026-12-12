@@ -6,6 +6,7 @@ import { BlockLink } from "@/features/pages/BlockLink";
 import { Figures } from "@/features/pages/Figures";
 import { formatLongDate } from "@/features/pages/formatFigure";
 import { Markdown } from "@/features/blog/Markdown";
+import { pageMetadata } from "@/features/seo/siteConfig";
 import { getCaseStudy } from "@/features/portfolio/getCaseStudy";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
 import styles from "./page.module.css";
@@ -16,15 +17,17 @@ type Props = Readonly<{ params: Promise<{ slug: string }> }>;
 const loadCaseStudy = cache(getCaseStudy);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   const caseStudy = await loadCaseStudy(slug);
   if (caseStudy === null || caseStudy === "not_found") {
     return { title: "Réalisations" };
   }
-  return {
+  // Le slug courant, meme si la requete utilisait un ancien slug.
+  return pageMetadata(`/realisations/${encodeURIComponent(caseStudy.slug)}`, {
     title: caseStudy.seoTitle ?? caseStudy.title,
     description: caseStudy.description,
-  };
+  });
 }
 
 export default async function CaseStudyPage({ params }: Props) {

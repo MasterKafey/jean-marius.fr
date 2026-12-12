@@ -45,6 +45,7 @@ final readonly class PublicArticleViews
             category: $summary->category,
             cover: $summary->cover,
             publishedAt: $summary->publishedAt,
+            updatedAt: $summary->updatedAt,
             seoTitle: $content->seoTitle,
             body: $content->body,
         );
@@ -68,6 +69,7 @@ final readonly class PublicArticleViews
             category: new PublicCategoryRef($category->slug()->value, $category->name()),
             cover: $this->cover($content->coverMediaId, $content->coverAlt),
             publishedAt: ParisDate::format($publishedAt),
+            updatedAt: ParisDate::format($article->updatedAt()),
         );
     }
 

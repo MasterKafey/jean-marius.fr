@@ -14,7 +14,7 @@ use OpenApi\Attributes as OA;
  */
 #[OA\Schema(
     description: 'Étude de cas publique : le résumé, le référencement, le corps, les chiffres et les liens.',
-    required: ['slug', 'title', 'summary', 'client', 'period', 'role', 'stack', 'cover', 'publishedAt', 'seoTitle', 'description', 'body', 'figures', 'links'],
+    required: ['slug', 'title', 'summary', 'client', 'period', 'role', 'stack', 'cover', 'publishedAt', 'updatedAt', 'seoTitle', 'description', 'body', 'figures', 'links'],
 )]
 final class PublicCaseStudyViewSchema
 {
@@ -48,6 +48,9 @@ final class PublicCaseStudyViewSchema
 
     #[OA\Property(format: 'date-time', example: '2026-12-10T09:30:00+01:00')]
     public string $publishedAt;
+
+    #[OA\Property(description: 'Dernière modification du contenu.', format: 'date-time', example: '2026-12-11T09:30:00+01:00')]
+    public string $updatedAt;
 
     #[OA\Property(description: 'Titre pour les moteurs de recherche, ou null.', type: ['string', 'null'], maxLength: 70)]
     public ?string $seoTitle = null;

@@ -24,5 +24,6 @@ final readonly class PublicCaseStudySummaryView
         public array $stack,
         public ?array $cover,
         public string $publishedAt,
+        public string $updatedAt,
     ) {}
 }

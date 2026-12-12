@@ -18,6 +18,7 @@ const article: ArticleSummary = {
     alt: "Un schema",
   },
   publishedAt: "2026-05-01T09:30:00+02:00",
+  updatedAt: "2026-05-02T10:00:00+02:00",
 };
 
 describe("ArticleCard", () => {

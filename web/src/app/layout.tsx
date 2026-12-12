@@ -1,15 +1,32 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { connection } from "next/server";
+import { isIndexable, siteUrl } from "@/features/seo/siteConfig";
 import { fontVariables } from "@/features/site/fonts";
 import "@/styles/tokens.css";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title:
-    "Jean Marius — Architecte et techlead, ingénierie assistée par agents IA",
-  description:
-    "Jean Marius, architecte et techlead : j'installe l'ingénierie assistée par agents dans les équipes produit, avec une qualité outillée et non promise.",
-};
+/**
+ * Metadonnees communes. `SITE_URL` et `SITE_INDEXABLE` sont lues a la requete :
+ * `connection()` empeche l'evaluation au build (l'image est construite une
+ * fois pour tous les environnements, et `siteUrl()` leve en production sans
+ * `SITE_URL`).
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  const metadata: Metadata = {
+    metadataBase: new URL(siteUrl()),
+    title:
+      "Jean Marius — Architecte et techlead, ingénierie assistée par agents IA",
+    description:
+      "Jean Marius, architecte et techlead : j'installe l'ingénierie assistée par agents dans les équipes produit, avec une qualité outillée et non promise.",
+    openGraph: { siteName: "Jean Marius", locale: "fr_FR", type: "website" },
+  };
+  if (!isIndexable()) {
+    metadata.robots = { index: false, follow: false };
+  }
+  return metadata;
+}
 
 export const viewport: Viewport = {
   width: "device-width",

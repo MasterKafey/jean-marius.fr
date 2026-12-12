@@ -16,6 +16,7 @@ final readonly class PublicArticleView
         public PublicCategoryRef $category,
         public ?PublicCover $cover,
         public string $publishedAt,
+        public string $updatedAt,
         public ?string $seoTitle,
         public string $body,
     ) {}
