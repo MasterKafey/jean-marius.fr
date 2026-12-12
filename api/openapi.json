@@ -1841,6 +1841,67 @@
                 ]
             }
         },
+        "/api/contact/challenge": {
+            "get": {
+                "tags": [
+                    "Contact"
+                ],
+                "summary": "Défi ALTCHA du formulaire de contact.",
+                "description": "Défi de preuve de travail pour le widget ALTCHA, à résoudre avant l'envoi ; sa solution va dans le champ altcha de POST /api/contact. Valable 20 minutes, une seule fois.",
+                "operationId": "getContactChallenge",
+                "parameters": [
+                    {
+                        "name": "X-Client-Ip",
+                        "in": "header",
+                        "description": "IP du visiteur, transmise par le front. Prise en compte pour la limite de débit seulement avec X-Contact-Proxy-Key valide.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Contact-Proxy-Key",
+                        "in": "header",
+                        "description": "Secret partagé (CONTACT_PROXY_SECRET) qui rend X-Client-Ip digne de confiance.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Défi émis.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactChallengeSchema"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Trop de demandes. Réessayez dans une heure.",
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Secondes avant une nouvelle demande.",
+                                "schema": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactChallengeRateLimitedSchema"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/contact/form-token": {
             "get": {
                 "tags": [
@@ -1869,7 +1930,7 @@
                     "Contact"
                 ],
                 "summary": "Envoie un message à Jean.",
-                "description": "Un envoi dont le champ piège est rempli ou dont le jeton est absent, invalide, trop récent ou expiré reçoit la même réponse 202 qu'un envoi reçu, sans rien enregistrer ni envoyer, et ne consomme pas le quota.",
+                "description": "Un envoi dont le champ piège est rempli ou dont le jeton est absent, invalide, trop récent ou expiré reçoit la même réponse 202 qu'un envoi reçu, sans rien enregistrer ni envoyer, et ne consomme pas le quota. Sans preuve ALTCHA valide (champ altcha), le message est enregistré comme indésirable, sans e-mail, avec la même réponse 202.",
                 "operationId": "submitContactMessage",
                 "parameters": [
                     {
@@ -8063,6 +8124,69 @@
                 },
                 "type": "object"
             },
+            "ContactChallengeSchema": {
+                "description": "Défi ALTCHA (protocole v1 du widget « altcha »), valable 20 minutes : trouver n entre 0 et maxnumber tel que sha256(salt . n) = challenge.",
+                "required": [
+                    "algorithm",
+                    "challenge",
+                    "maxnumber",
+                    "salt",
+                    "signature"
+                ],
+                "properties": {
+                    "algorithm": {
+                        "type": "string",
+                        "enum": [
+                            "SHA-256"
+                        ]
+                    },
+                    "challenge": {
+                        "description": "sha256(salt . n), en hexadécimal.",
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "maxnumber": {
+                        "description": "Borne supérieure de n (difficulté).",
+                        "type": "integer",
+                        "example": 50000,
+                        "minimum": 1
+                    },
+                    "salt": {
+                        "description": "Aléa suivi de « ?expires=<instant Unix>& ».",
+                        "type": "string",
+                        "example": "3f1c0e8a9b2d4c6e8f0a1b2c?expires=1797077400&"
+                    },
+                    "signature": {
+                        "description": "HMAC-SHA256 du défi, en hexadécimal.",
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$"
+                    }
+                },
+                "type": "object"
+            },
+            "ContactChallengeRateLimitedSchema": {
+                "description": "Trop de défis demandés depuis cette IP cliente dans l'heure.",
+                "required": [
+                    "error",
+                    "message"
+                ],
+                "properties": {
+                    "error": {
+                        "description": "Code d'erreur stable.",
+                        "type": "string",
+                        "example": "too_many_challenges",
+                        "enum": [
+                            "too_many_challenges"
+                        ]
+                    },
+                    "message": {
+                        "description": "Message à montrer tel quel au visiteur.",
+                        "type": "string",
+                        "example": "Trop de demandes. Réessayez dans une heure."
+                    }
+                },
+                "type": "object"
+            },
             "ContactFormTokenSchema": {
                 "description": "Jeton du formulaire de contact, valable de 3 secondes à 2 heures après son émission.",
                 "required": [
@@ -8117,6 +8241,14 @@
                         "description": "Jeton de GET /api/contact/form-token. Absent, invalide, de moins de 3 secondes ou de plus de 2 heures : l'envoi est ignoré sans le dire (202).",
                         "type": "string",
                         "example": "1797076800.UNhY4JhezH9gQYqvDMWrWH9CwlcKiECVqejMrND2VFw"
+                    },
+                    "altcha": {
+                        "description": "Solution du défi de GET /api/contact/challenge, telle que l'envoie le widget ALTCHA : base64 du JSON {algorithm, challenge, number, salt, signature}. Absente, invalide, expirée ou déjà utilisée : le message est enregistré comme indésirable, sans e-mail, avec la même réponse 202 (y compris au-delà de 1024 caractères).",
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "eyJhbGdvcml0aG0iOiJTSEEtMjU2IiwiY2hhbGxlbmdlIjoiLi4uIiwibnVtYmVyIjo0Miwic2FsdCI6Ii4uLiIsInNpZ25hdHVyZSI6Ii4uLiJ9"
                     }
                 },
                 "type": "object"

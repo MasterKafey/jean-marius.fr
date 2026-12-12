@@ -9,6 +9,7 @@ use App\Contact\Domain\ContactMessageContent;
 use App\Contact\Domain\ContactMessageRepository;
 use App\Contact\Domain\ContactMessageStatus;
 use App\Shared\Domain\UuidV7;
+use App\Tests\Support\AltchaSolver;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SwitchableMailerTransport;
 use Doctrine\ORM\EntityManagerInterface;
@@ -20,8 +21,9 @@ use Symfony\Component\Mime\Email;
 
 /**
  * Envoi public d'un message de contact : champ piège, jeton signé, limite de
- * débit par IP cliente, validation, quarantaine, enregistrement puis
- * notification par e-mail (transport null:// et assertions Mailer de Symfony).
+ * débit par IP cliente, validation, preuve de travail ALTCHA, quarantaine,
+ * enregistrement puis notification par e-mail (transport null:// et
+ * assertions Mailer de Symfony).
  */
 final class SubmitContactMessageTest extends WebTestCase
 {
@@ -36,6 +38,9 @@ final class SubmitContactMessageTest extends WebTestCase
 
     /** @var array<string, string|false> */
     private array $savedEnv = [];
+
+    /** @var array<string, string|false> */
+    private array $savedProcessEnv = [];
 
     protected function setUp(): void
     {
@@ -52,6 +57,9 @@ final class SubmitContactMessageTest extends WebTestCase
             } else {
                 $_ENV[$name] = $_SERVER[$name] = $value;
             }
+        }
+        foreach ($this->savedProcessEnv as $name => $value) {
+            putenv(false === $value ? $name : $name . '=' . $value);
         }
         parent::tearDown();
     }
@@ -74,6 +82,42 @@ final class SubmitContactMessageTest extends WebTestCase
     {
         $this->savedEnv[$name] ??= \is_string($_ENV[$name] ?? null) ? $_ENV[$name] : false;
         $_ENV[$name] = $_SERVER[$name] = $value;
+    }
+
+    /**
+     * Retire aussi la variable de l'environnement du processus : paratest
+     * transmet celles de .env.test aux workers, que Symfony lit via getenv().
+     */
+    private function withoutEnv(string $name): void
+    {
+        $this->savedEnv[$name] ??= \is_string($_ENV[$name] ?? null) ? $_ENV[$name] : false;
+        $this->savedProcessEnv[$name] ??= getenv($name);
+        unset($_ENV[$name], $_SERVER[$name]);
+        putenv($name);
+    }
+
+    /**
+     * Défi ALTCHA émis par l'API pour l'IP du test.
+     *
+     * @return array<mixed>
+     */
+    private function challenge(): array
+    {
+        $this->client->request('GET', '/api/contact/challenge', server: ['REMOTE_ADDR' => $this->ip]);
+        self::assertResponseStatusCodeSame(200);
+        $data = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+
+        return $data;
+    }
+
+    /**
+     * Solution d'un défi émis par l'API, résolue par force brute (petit
+     * maxnumber de .env.test), comme le ferait le widget.
+     */
+    private function altcha(): string
+    {
+        return AltchaSolver::solve($this->challenge());
     }
 
     private function clock(): MockClock
@@ -135,7 +179,7 @@ final class SubmitContactMessageTest extends WebTestCase
      */
     private function submitValid(array $overrides = [], array $server = []): void
     {
-        $this->submit([...$this->fields($overrides), 'token' => $this->formToken()], $server);
+        $this->submit([...$this->fields($overrides), 'altcha' => $this->altcha(), 'token' => $this->formToken()], $server);
     }
 
     /**
@@ -245,6 +289,190 @@ final class SubmitContactMessageTest extends WebTestCase
         self::assertSame('plain', $email->getBody()->getMediaSubtype());
         self::assertStringContainsString($message, (string) $email->getTextBody());
         self::assertSame($message, $this->stored()[0]->content()->message);
+    }
+
+    public function testChallengeIsAltchaJsonValidTwentyMinutes(): void
+    {
+        $challenge = $this->challenge();
+
+        self::assertSame(['algorithm', 'challenge', 'maxnumber', 'salt', 'signature'], array_keys($challenge));
+        self::assertSame('SHA-256', $challenge['algorithm']);
+        // CONTACT_ALTCHA_MAX_NUMBER de .env.test : petit, pour résoudre vite.
+        self::assertSame(1000, $challenge['maxnumber']);
+        self::assertIsString($challenge['salt']);
+        self::assertStringEndsWith('?expires=' . ($this->clock()->now()->getTimestamp() + 20 * 60) . '&', $challenge['salt']);
+        self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
+    }
+
+    public function testChallengeMaxNumberDefaultsTo50000(): void
+    {
+        $this->withoutEnv('CONTACT_ALTCHA_MAX_NUMBER');
+        $this->boot();
+
+        self::assertSame(50000, $this->challenge()['maxnumber']);
+    }
+
+    public function testChallengeMaxNumberIsSetByContactAltchaMaxNumber(): void
+    {
+        $this->withEnv('CONTACT_ALTCHA_MAX_NUMBER', '10');
+        $this->boot();
+
+        self::assertSame(10, $this->challenge()['maxnumber']);
+    }
+
+    public function testSixtyFirstChallengeInAnHourGives429(): void
+    {
+        for ($i = 0; $i < 60; ++$i) {
+            $this->client->request('GET', '/api/contact/challenge', server: ['REMOTE_ADDR' => $this->ip]);
+            self::assertResponseStatusCodeSame(200);
+        }
+
+        $this->client->request('GET', '/api/contact/challenge', server: ['REMOTE_ADDR' => $this->ip]);
+
+        self::assertResponseStatusCodeSame(429);
+        $data = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(['error' => 'too_many_challenges', 'message' => 'Trop de demandes. Réessayez dans une heure.'], $data);
+        $retryAfter = (int) $this->client->getResponse()->headers->get('Retry-After');
+        self::assertGreaterThanOrEqual(1, $retryAfter);
+        self::assertLessThanOrEqual(2 * 3600, $retryAfter);
+        self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
+
+        // Une autre IP garde son propre quota, et l'envoi d'un message n'est pas concerné.
+        $this->client->request('GET', '/api/contact/challenge', server: ['REMOTE_ADDR' => $this->randomIp()]);
+        self::assertResponseStatusCodeSame(200);
+        $this->submit([...$this->fields(), 'token' => $this->formToken()]);
+        $this->assertReceived();
+    }
+
+    public function testValidProofAndCleanMessageIsUnread(): void
+    {
+        $this->submit([...$this->fields(), 'altcha' => $this->altcha(), 'token' => $this->formToken()]);
+
+        $this->assertReceived();
+        $stored = $this->stored();
+        self::assertCount(1, $stored);
+        self::assertSame('non_lu', $stored[0]->status()->value);
+        self::assertSame([], $this->spam());
+        self::assertEmailCount(1);
+    }
+
+    public function testMissingProofIsQuarantinedWithoutEmail(): void
+    {
+        $this->submit([...$this->fields(), 'token' => $this->formToken()]);
+
+        $this->assertReceived();
+        self::assertSame([], $this->stored());
+        $spam = $this->spam();
+        self::assertCount(1, $spam);
+        self::assertSame('indesirable', $spam[0]->status()->value);
+        self::assertEmailCount(0);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function malformedProofs(): iterable
+    {
+        yield 'nombre' => [12345];
+        yield 'objet' => [['algorithm' => 'SHA-256']];
+        yield 'nul' => [null];
+        yield 'chaîne vide' => [''];
+        yield 'pas du base64' => ['%%%'];
+        yield 'base64 sans JSON' => [base64_encode('pas du JSON')];
+        yield 'mauvais algorithme' => [AltchaSolver::payload(['algorithm' => 'SHA-1', 'challenge' => 'a', 'number' => 1, 'salt' => 'b', 'signature' => 'c'])];
+        yield 'nombre négatif' => [AltchaSolver::payload(['algorithm' => 'SHA-256', 'challenge' => 'a', 'number' => -1, 'salt' => 'b', 'signature' => 'c'])];
+        yield 'trop long' => [str_repeat('A', 100_000)];
+    }
+
+    #[DataProvider('malformedProofs')]
+    public function testMalformedProofIsQuarantinedWithoutError(mixed $altcha): void
+    {
+        $this->submit([...$this->fields(), 'altcha' => $altcha, 'token' => $this->formToken()]);
+
+        $this->assertReceived();
+        self::assertSame([], $this->stored());
+        self::assertCount(1, $this->spam());
+        self::assertEmailCount(0);
+    }
+
+    public function testTamperedProofIsQuarantined(): void
+    {
+        $fields = AltchaSolver::decode($this->altcha());
+        $signature = $fields['signature'];
+        self::assertIsString($signature);
+        $fields['signature'] = strrev($signature);
+
+        $this->submit([...$this->fields(), 'altcha' => AltchaSolver::payload($fields), 'token' => $this->formToken()]);
+
+        $this->assertReceived();
+        self::assertSame([], $this->stored());
+        self::assertCount(1, $this->spam());
+        self::assertEmailCount(0);
+    }
+
+    public function testProofExpiredAfterTwentyOneMinutesIsQuarantined(): void
+    {
+        $altcha = $this->altcha();
+        $token = $this->formToken(21 * 60);
+
+        $this->submit([...$this->fields(), 'altcha' => $altcha, 'token' => $token]);
+
+        $this->assertReceived();
+        self::assertSame([], $this->stored());
+        self::assertCount(1, $this->spam());
+        self::assertEmailCount(0);
+    }
+
+    public function testSameProofTwiceIsQuarantinedTheSecondTime(): void
+    {
+        $altcha = $this->altcha();
+
+        $this->submit([...$this->fields(['message' => 'Premier message']), 'altcha' => $altcha, 'token' => $this->formToken()]);
+        $this->assertReceived();
+        self::assertEmailCount(1);
+        $this->submit([...$this->fields(['message' => 'Second message']), 'altcha' => $altcha, 'token' => $this->formToken()]);
+        $this->assertReceived();
+        self::assertEmailCount(0);
+
+        $kept = $this->stored();
+        self::assertCount(1, $kept);
+        self::assertSame('Premier message', $kept[0]->content()->message);
+        $spam = $this->spam();
+        self::assertCount(1, $spam);
+        self::assertSame('Second message', $spam[0]->content()->message);
+    }
+
+    public function testRefusedSubmissionDoesNotConsumeProof(): void
+    {
+        // Le visiteur corrige un champ et renvoie la même solution : elle reste valable.
+        $altcha = $this->altcha();
+
+        $this->submit([...$this->fields(['email' => 'pas-une-adresse']), 'altcha' => $altcha, 'token' => $this->formToken()]);
+        self::assertResponseStatusCodeSame(422);
+        $this->submit([...$this->fields(), 'altcha' => $altcha, 'token' => $this->formToken()]);
+
+        $this->assertReceived();
+        self::assertCount(1, $this->stored());
+        self::assertSame([], $this->spam());
+        self::assertEmailCount(1);
+    }
+
+    public function testThrottledSubmissionDoesNotConsumeProof(): void
+    {
+        $this->withEnv('CONTACT_RATE_LIMIT', '1');
+        $this->boot();
+        $this->submitValid(['message' => 'Premier message']);
+        $this->assertReceived();
+        $altcha = $this->altcha();
+
+        $this->submit([...$this->fields(), 'altcha' => $altcha, 'token' => $this->formToken()]);
+        $this->assertTooMany();
+        $this->ip = $this->randomIp();
+        $this->submit([...$this->fields(), 'altcha' => $altcha, 'token' => $this->formToken()]);
+
+        $this->assertReceived();
+        self::assertCount(2, $this->stored());
+        self::assertSame([], $this->spam());
     }
 
     public function testHoneypotFilledGives202AndStoresNothing(): void
