@@ -49,6 +49,18 @@ describe("ArticleCard", () => {
     render(<ArticleCard article={{ ...article, cover: null }} />);
     expect(screen.queryByRole("img")).toBeNull();
   });
+
+  it("renders no cover outside the site's media", () => {
+    render(
+      <ArticleCard
+        article={{
+          ...article,
+          cover: { url: "javascript:alert(1)", alt: "Piège" },
+        }}
+      />,
+    );
+    expect(screen.queryByRole("img")).toBeNull();
+  });
 });
 
 describe("Pagination", () => {

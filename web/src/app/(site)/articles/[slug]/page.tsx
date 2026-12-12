@@ -6,6 +6,7 @@ import { cache } from "react";
 import { getArticle } from "@/features/blog/getArticle";
 import { Markdown } from "@/features/blog/Markdown";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
+import { safeImageUrl } from "@/features/blog/markdownUrls";
 import styles from "./page.module.css";
 
 type Props = Readonly<{ params: Promise<{ slug: string }> }>;
@@ -45,6 +46,8 @@ export default async function ArticlePage({ params }: Props) {
   if (slug !== article.slug) {
     permanentRedirect(`/articles/${encodeURIComponent(article.slug)}`);
   }
+  // Seules les images du site sont rendues, quoi que la base contienne.
+  const cover = article.cover ? safeImageUrl(article.cover.url) : "";
 
   return (
     <main id="contenu" className={styles.main}>
@@ -63,12 +66,12 @@ export default async function ArticlePage({ params }: Props) {
           </p>
           <h1 className={styles.title}>{article.title}</h1>
           <p className={styles.description}>{article.description}</p>
-          {article.cover ? (
+          {cover ? (
             // eslint-disable-next-line @next/next/no-img-element -- relais /media deja optimise
             <img
               className={styles.cover}
-              src={article.cover.url}
-              alt={article.cover.alt}
+              src={cover}
+              alt={article.cover?.alt}
             />
           ) : null}
         </header>

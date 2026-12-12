@@ -199,6 +199,15 @@ describe("article page", () => {
     expect(screen.getByText("18 avril 2026").tagName).toBe("TIME");
   });
 
+  it("renders no cover outside the site's media", async () => {
+    vi.mocked(getArticle).mockResolvedValue({
+      ...article,
+      cover: { url: "https://example.com/x.png", alt: "Piège" },
+    });
+    render(await ArticlePage({ params: params("mon-article") }));
+    expect(screen.queryByRole("img", { name: "Piège" })).toBeNull();
+  });
+
   it("article page redirects permanently from a former slug", async () => {
     vi.mocked(getArticle).mockResolvedValue(article);
     await expect(

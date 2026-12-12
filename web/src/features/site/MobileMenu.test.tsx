@@ -90,4 +90,19 @@ describe("MobileMenu", () => {
     }
     expect(button).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("closes after any navigation, not only through its own links", () => {
+    const { rerender } = render(<MobileMenu />);
+    fireEvent.click(menuButton());
+    expect(menuButton()).toHaveAttribute("aria-expanded", "true");
+
+    // Le logo, un appel a l'action de la page ou le bouton Retour changent l'adresse.
+    vi.mocked(usePathname).mockReturnValue("/offre");
+    rerender(<MobileMenu />);
+
+    expect(menuButton()).toHaveAttribute("aria-expanded", "false");
+    expect(
+      screen.queryByRole("navigation", { name: "Navigation principale" }),
+    ).toBeNull();
+  });
 });
