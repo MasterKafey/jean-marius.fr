@@ -127,7 +127,9 @@ test("external image in a rich text block is refused with the French message", a
     .getByLabel("Texte (Markdown)")
     .fill("Un schéma :\n\n![Schéma](https://example.com/schema.png)");
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(added.getByText(IMAGE_REFUSED)).toBeVisible(AFTER_ACTION);
+  await expect(added.getByText(IMAGE_REFUSED, { exact: true })).toBeVisible(
+    AFTER_ACTION,
+  );
 
   // Rien n'a ete enregistre.
   await openPageEditor(page, "offre");

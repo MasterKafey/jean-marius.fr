@@ -32,8 +32,11 @@ services:
     volumes: !override
       - ./api:/app
       - api_vendor:/app/vendor
+    # Cache jetable aussi : sans mode debug, un cache test laissé par un passage
+    # précédent (même montage ./api) servirait l'ancien code sans le revalider.
     tmpfs:
       - /app/var/media
+      - /app/var/cache
     # Migre et seme la base jetable, puis sert l'API.
     command:
       - sh

@@ -38,6 +38,8 @@ docker compose build api && docker compose down && docker volume rm <projet>_api
 
 L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET` et `DATABASE_URL` **doivent** être injectés en variables d'environnement réelles ; s'ils manquent, l'application refuse de démarrer au lieu d'utiliser des valeurs de développement.
 
+`var/media` (images envoyées) et `var/locks` (verrou du réencodage des images) doivent être inscriptibles par l'utilisateur du serveur ; `var/media` doit en plus survivre aux déploiements.
+
 ## Quality gates
 
 Le workflow `.github/workflows/ci.yml` (déclenché sur chaque pull request et sur chaque push vers `main`) est composé de jobs indépendants. Chacun est une gate bloquante : ses noms sont ceux à déclarer comme _required status checks_ dans la protection de la branche `main`. Le workflow n'utilise aucun secret, les pull requests de forks tournent donc sans accès à des secrets.
