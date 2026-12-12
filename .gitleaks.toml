@@ -18,3 +18,15 @@ paths = [
 regexes = [
   '''e2e-password-0123456789''',
 ]
+
+# Jetons de formulaire factices des tests unitaires du contact : horodatage fixe
+# suivi d'un suffixe lisible (jamais une vraie signature). Chemin ET motif exigés.
+[[allowlists]]
+description = "Jetons de formulaire factices des tests du contact"
+condition = "AND"
+paths = [
+  '''^web/src/features/contact/[A-Za-z]+\.test\.tsx?$''',
+]
+regexes = [
+  '''1797\d{6}\.(fresh|old|sig)''',
+]
