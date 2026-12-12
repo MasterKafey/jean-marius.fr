@@ -13,7 +13,7 @@ use App\Reviews\Domain\Review;
 final readonly class ReviewView
 {
     /**
-     * @param array{text: string, author: string, authorRole: ?string, source: string, sourceUrl: ?string, rating: ?int, receivedOn: ?string} $content
+     * @param array{text: string, author: string, authorRole: ?string, source: string, sourceUrl: string, rating: ?int, receivedOn: ?string} $content
      */
     public function __construct(
         public string $id,

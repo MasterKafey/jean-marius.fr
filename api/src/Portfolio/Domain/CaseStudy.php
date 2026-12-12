@@ -155,7 +155,7 @@ final class CaseStudy
         $this->assertVersion($expectedVersion);
 
         $online = PublicationStatus::Published === $this->status;
-        $toRevision = RevisionRules::routesToRevision($online, $asRevision, $actor);
+        $toRevision = RevisionRules::routesToRevision($online, $asRevision, $actor, $this->pendingRevision);
         $base = RevisionRules::base($this->content, $this->pendingRevision, $toRevision);
 
         $new = $this->contentWith($base, $changes, $online, $at);

@@ -25,6 +25,7 @@ use App\Shared\Domain\Publication\PublicationStatus;
 use App\Shared\Infrastructure\Http\JsonBody;
 use App\Shared\Infrastructure\Http\JsonResponses;
 use App\Shared\Infrastructure\Http\Schema\ErrorSchema;
+use App\Shared\Infrastructure\Http\Schema\RevisionPendingErrorSchema;
 use App\Shared\Infrastructure\Http\Schema\ViolationsSchema;
 use App\Shared\Infrastructure\Security\CurrentActor;
 use Doctrine\ORM\EntityManagerInterface;
@@ -117,7 +118,7 @@ final readonly class CaseStudiesController
     #[OA\Response(response: 400, description: 'Corps JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 404, description: 'Étude de cas introuvable.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
-    #[OA\Response(response: 409, description: 'Version périmée : l\'étude de cas a été modifiée entre-temps.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 409, description: 'Version périmée : l\'étude de cas a été modifiée entre-temps, ou révision déjà en attente quand Jean en propose une (revision_pending, avec son message).', content: new OA\JsonContent(oneOf: [new OA\Schema(ref: new Model(type: ErrorSchema::class)), new OA\Schema(ref: new Model(type: RevisionPendingErrorSchema::class))]))]
     #[OA\Response(response: 422, description: 'Données invalides. Champs possibles : version, changes, asRevision, ' . self::FIELDS . '.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
     public function edit(string $id, Request $request, EditCaseStudyHandler $handler): JsonResponse
     {

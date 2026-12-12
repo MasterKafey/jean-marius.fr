@@ -245,7 +245,7 @@ final class PublicPagesTest extends WebTestCase
         $recent = $this->review('Récent', '2026-11-30', ['authorRole' => 'CTO', 'rating' => 5, 'source' => 'linkedin', 'sourceUrl' => 'https://www.linkedin.com/in/recent']);
         $middle = $this->review('Moyen', '2026-06-15');
         foreach ([$old, $recent, $middle] as $selected) {
-            $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($selected)));
+            $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($selected)), ['version' => $selected['version']]);
         }
 
         $this->publicGet('/api/pages/accueil');

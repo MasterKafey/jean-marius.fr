@@ -373,17 +373,25 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->blog($agent, 'PUT', '/api/admin/reviews/' . $id, '{');
         $this->assertMatchesContract('/api/admin/reviews/{id}', 'put', 400);
 
-        $this->blog($agent, 'POST', \sprintf('/api/admin/reviews/%s/select', $id));
+        $this->blog($agent, 'POST', \sprintf('/api/admin/reviews/%s/select', $id), ['version' => 2]);
         $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post', 403);
-        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $id));
+        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $id), ['version' => 1]);
+        $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post', 409);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $id), []);
+        $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post', 422);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $id), '{');
+        $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post', 400);
+        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $id), ['version' => 2]);
         $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post');
-        $this->blog($agent, 'POST', '/api/admin/reviews/0190aaaa-0000-7000-8000-000000000000/select');
+        $this->blog($agent, 'POST', '/api/admin/reviews/0190aaaa-0000-7000-8000-000000000000/select', ['version' => 1]);
         $this->assertMatchesContract('/api/admin/reviews/{id}/select', 'post', 404);
         $this->blog($agent, 'PUT', '/api/admin/reviews/' . $id, ['version' => 3, 'changes' => ['text' => 'Réécrit.']]);
         $this->assertMatchesContract('/api/admin/reviews/{id}', 'put', 403);
-        $this->blog($agent, 'POST', \sprintf('/api/admin/reviews/%s/unselect', $id));
+        $this->blog($agent, 'POST', \sprintf('/api/admin/reviews/%s/unselect', $id), ['version' => 2]);
+        $this->assertMatchesContract('/api/admin/reviews/{id}/unselect', 'post', 409);
+        $this->blog($agent, 'POST', \sprintf('/api/admin/reviews/%s/unselect', $id), ['version' => 3]);
         $this->assertMatchesContract('/api/admin/reviews/{id}/unselect', 'post');
-        $this->blog($agent, 'POST', '/api/admin/reviews/0190aaaa-0000-7000-8000-000000000000/unselect');
+        $this->blog($agent, 'POST', '/api/admin/reviews/0190aaaa-0000-7000-8000-000000000000/unselect', ['version' => 1]);
         $this->assertMatchesContract('/api/admin/reviews/{id}/unselect', 'post', 404);
 
         $this->blog($agent, 'DELETE', '/api/admin/reviews/' . $id);
@@ -426,6 +434,9 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->blog($agent, 'GET', '/api/admin/pages/contact');
         $this->assertMatchesContract('/api/admin/pages/{key}', 'get', 404);
         $this->blog($agent, 'PUT', '/api/admin/pages/accueil', ['version' => 1, 'changes' => ['description' => 'Périmée.']]);
+        $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 409);
+        $pending = $this->blog($owner, 'PUT', '/api/admin/pages/accueil', ['version' => 3, 'changes' => ['description' => 'Jean.'], 'asRevision' => true]);
+        self::assertSame('revision_pending', $pending['error'] ?? null);
         $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 409);
         $this->blog($agent, 'PUT', '/api/admin/pages/accueil', ['version' => 3, 'changes' => ['blocks' => [['type' => 4]]]]);
         $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 422);
@@ -542,7 +553,7 @@ final class OpenApiConformanceTest extends WebTestCase
         $draft = $this->blog($owner, 'POST', '/api/admin/case-studies', ['title' => 'Brouillon']);
         $review = $this->blog($owner, 'POST', '/api/admin/reviews', ['text' => 'Très bon travail.', 'author' => 'Claire', 'authorRole' => 'CTO', 'source' => 'malt', 'sourceUrl' => 'https://malt.fr/x', 'rating' => 5]);
         self::assertIsString($review['id']);
-        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $review['id']));
+        $this->blog($owner, 'POST', \sprintf('/api/admin/reviews/%s/select', $review['id']), ['version' => 1]);
         $this->blog($owner, 'POST', '/api/admin/reviews', ['text' => 'Minimal.', 'author' => 'Paul', 'source' => 'linkedin', 'sourceUrl' => 'https://www.linkedin.com/in/paul']);
         $link = ['label' => 'Voir', 'href' => '/offre'];
         $blocks = [

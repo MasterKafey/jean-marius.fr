@@ -29,7 +29,7 @@ final class AdminReviewsTest extends WebTestCase
     {
         $review = $this->newReview(['authorRole' => 'CTO']);
 
-        return $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+        return $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), ['version' => $review['version']]);
     }
 
     public function testCreateReturnsTheReviewView(): void
@@ -67,7 +67,7 @@ final class AdminReviewsTest extends WebTestCase
         $review = $this->newReview();
         $this->newAuditEntries();
 
-        $selected = $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+        $selected = $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), ['version' => 1]);
 
         self::assertTrue($selected['selected']);
         self::assertSame(2, $selected['version']);
@@ -76,12 +76,12 @@ final class AdminReviewsTest extends WebTestCase
         self::assertTrue($this->at($listed, 0, 'selected'));
 
         // Déjà affiché : sans effet, sans ligne d'audit.
-        $again = $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+        $again = $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), ['version' => 2]);
         self::assertSame(2, $again['version']);
         self::assertSame([], $this->newAuditEntries());
 
         // Retirer ne publie rien : l'agent le peut.
-        $unselected = $this->ok(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/unselect', $this->id($review)));
+        $unselected = $this->ok(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/unselect', $this->id($review)), ['version' => 2]);
         self::assertFalse($unselected['selected']);
         self::assertSame([['action' => 'review.unselected', 'role' => 'agent']], $this->newAuditEntries());
     }
@@ -91,7 +91,7 @@ final class AdminReviewsTest extends WebTestCase
         $review = $this->newReview();
         $this->newAuditEntries();
 
-        $refused = $this->call(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+        $refused = $this->call(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), ['version' => 1]);
 
         self::assertResponseStatusCodeSame(403);
         self::assertSame(['error' => 'forbidden'], $refused);
@@ -123,14 +123,23 @@ final class AdminReviewsTest extends WebTestCase
         self::assertSame('linkedin', $this->at($moved, 'content', 'source'));
     }
 
-    public function testAgentCannotEditTextOfSelectedReview(): void
+    public function testAgentCannotEditAnyFieldOfSelectedReview(): void
     {
         $review = $this->selectedReview();
         $this->newAuditEntries();
 
-        foreach (['text' => 'Autre texte.', 'author' => 'Paul', 'authorRole' => null] as $field => $value) {
-            $refused = $this->call(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => $review['version'], 'changes' => [$field => $value]]);
-            self::assertResponseStatusCodeSame(403);
+        $changeSets = [
+            ['text' => 'Autre texte.'],
+            ['author' => 'Paul'],
+            ['authorRole' => null],
+            ['source' => 'codeur', 'sourceUrl' => 'https://www.codeur.com/-claire'],
+            ['sourceUrl' => 'https://www.malt.fr/profile/autre'],
+            ['rating' => 4],
+            ['receivedOn' => '2026-11-03'],
+        ];
+        foreach ($changeSets as $changes) {
+            $refused = $this->call(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => $review['version'], 'changes' => $changes]);
+            self::assertResponseStatusCodeSame(403, implode(', ', array_keys($changes)));
             self::assertSame(['error' => 'forbidden'], $refused);
         }
 
@@ -138,21 +147,71 @@ final class AdminReviewsTest extends WebTestCase
         $listed = array_values(array_filter($this->ok(ActorRole::Owner, 'GET', '/reviews'), static fn(mixed $r): bool => \is_array($r) && $r['id'] === $review['id']));
         self::assertSame('Très bon travail.', $this->at($listed, 0, 'content', 'text'));
         self::assertSame('CTO', $this->at($listed, 0, 'content', 'authorRole'));
+        self::assertSame('malt', $this->at($listed, 0, 'content', 'source'));
+        self::assertSame('https://www.malt.fr/profile/claire', $this->at($listed, 0, 'content', 'sourceUrl'));
+        self::assertNull($this->at($listed, 0, 'content', 'rating'));
+        self::assertSame($review['version'], $this->at($listed, 0, 'version'));
     }
 
-    public function testAgentCanEditOtherFieldsOfSelectedReviewAndOwnerCanEditItsText(): void
+    public function testOwnerCanEditEveryFieldOfSelectedReview(): void
     {
         $review = $this->selectedReview();
         $this->newAuditEntries();
 
-        $edited = $this->ok(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => $review['version'], 'changes' => ['text' => 'Très bon travail.', 'source' => 'codeur', 'sourceUrl' => 'https://www.codeur.com/-claire', 'rating' => 4]]);
-        self::assertSame('codeur', $this->at($edited, 'content', 'source'));
-        self::assertSame(4, $this->at($edited, 'content', 'rating'));
-        self::assertTrue($edited['selected']);
-        self::assertSame([['action' => 'review.edited', 'role' => 'agent']], $this->newAuditEntries());
+        $owned = $this->ok(ActorRole::Owner, 'PUT', '/reviews/' . $this->id($review), ['version' => $review['version'], 'changes' => ['text' => 'Corrigé par Jean.', 'source' => 'codeur', 'sourceUrl' => 'https://www.codeur.com/-claire', 'rating' => 4]]);
 
-        $owned = $this->ok(ActorRole::Owner, 'PUT', '/reviews/' . $this->id($review), ['version' => $edited['version'], 'changes' => ['text' => 'Corrigé par Jean.']]);
         self::assertSame('Corrigé par Jean.', $this->at($owned, 'content', 'text'));
+        self::assertSame('codeur', $this->at($owned, 'content', 'source'));
+        self::assertTrue($owned['selected']);
+        self::assertSame([['action' => 'review.edited', 'role' => 'owner']], $this->newAuditEntries());
+    }
+
+    public function testCrlfResubmitOfASelectedReviewIsUnchangedForTheAgent(): void
+    {
+        $review = $this->newReview(['text' => "Très bon travail.\nClair et rapide.", 'authorRole' => 'CTO']);
+        $review = $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), ['version' => $review['version']]);
+        $this->newAuditEntries();
+
+        // Un formulaire renvoie la zone de texte avec des fins de ligne CRLF.
+        $same = $this->ok(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => $review['version'], 'changes' => [
+            'text' => "Très bon travail.\r\nClair et rapide.\r\n",
+            'author' => 'Claire',
+            'authorRole' => 'CTO',
+            'source' => 'malt',
+            'sourceUrl' => 'https://www.malt.fr/profile/claire',
+            'rating' => null,
+            'receivedOn' => null,
+        ]]);
+
+        self::assertSame($review['version'], $same['version']);
+        self::assertSame("Très bon travail.\nClair et rapide.", $this->at($same, 'content', 'text'));
+        self::assertSame([], $this->newAuditEntries());
+    }
+
+    public function testSelectAndUnselectCarryTheVersionJeanRead(): void
+    {
+        $review = $this->newReview();
+        $edited = $this->ok(ActorRole::Agent, 'PUT', '/reviews/' . $this->id($review), ['version' => 1, 'changes' => ['text' => 'Réécrit entre-temps.']]);
+        $this->newAuditEntries();
+
+        // Jean a lu la version 1 : l'agent l'a réécrite depuis.
+        $refused = $this->call(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), ['version' => 1]);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(['error' => 'conflict'], $refused);
+
+        foreach ([[], ['version' => '2']] as $body) {
+            $this->call(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), $body);
+            $this->assertViolations([['field' => 'version', 'message' => 'Valeur invalide.']]);
+        }
+        self::assertSame([], $this->newAuditEntries());
+
+        $selected = $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), ['version' => $edited['version']]);
+        self::assertTrue($selected['selected']);
+
+        $this->call(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/unselect', $this->id($review)), ['version' => $edited['version']]);
+        self::assertResponseStatusCodeSame(409);
+        $unselected = $this->ok(ActorRole::Agent, 'POST', \sprintf('/reviews/%s/unselect', $this->id($review)), ['version' => $selected['version']]);
+        self::assertFalse($unselected['selected']);
     }
 
     public function testAgentCanEditUnselectedReview(): void
@@ -197,7 +256,7 @@ final class AdminReviewsTest extends WebTestCase
         $recent = $this->newReview(['author' => 'Récent', 'receivedOn' => '2026-11-30']);
         $middle = $this->newReview(['author' => 'Moyen', 'receivedOn' => '2026-06-15']);
         foreach ([$old, $undated, $recent] as $review) {
-            $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)));
+            $this->ok(ActorRole::Owner, 'POST', \sprintf('/reviews/%s/select', $this->id($review)), ['version' => $review['version']]);
         }
 
         $list = $this->ok(ActorRole::Agent, 'GET', '/reviews');
@@ -291,7 +350,7 @@ final class AdminReviewsTest extends WebTestCase
     {
         $unknown = '0190aaaa-0000-7000-8000-000000000000';
 
-        foreach ([['PUT', '', ['version' => 1, 'changes' => []]], ['POST', '/select', null], ['POST', '/unselect', null], ['DELETE', '', null]] as [$method, $suffix, $body]) {
+        foreach ([['PUT', '', ['version' => 1, 'changes' => []]], ['POST', '/select', ['version' => 1]], ['POST', '/unselect', ['version' => 1]], ['DELETE', '', null]] as [$method, $suffix, $body]) {
             $refused = $this->call(ActorRole::Owner, $method, \sprintf('/reviews/%s%s', $unknown, $suffix), $body);
             self::assertResponseStatusCodeSame(404, $method . $suffix);
             self::assertSame(['error' => 'not_found'], $refused);

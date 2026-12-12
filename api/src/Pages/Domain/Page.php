@@ -50,7 +50,7 @@ final class Page
     {
         $this->assertVersion($expectedVersion);
 
-        $toRevision = RevisionRules::routesToRevision(true, $asRevision, $actor);
+        $toRevision = RevisionRules::routesToRevision(true, $asRevision, $actor, $this->pendingRevision);
         $new = RevisionRules::base($this->content, $this->pendingRevision, $toRevision)->withChanges($changes);
         $this->assertValid($new);
 

@@ -10,6 +10,7 @@ use App\Shared\Domain\Forbidden;
 use App\Shared\Domain\Revision\EditOutcome;
 use App\Shared\Domain\Revision\PendingRevision;
 use App\Shared\Domain\Revision\RevisableContent;
+use App\Shared\Domain\Revision\RevisionPending;
 use App\Shared\Domain\Revision\RevisionRules;
 use PHPUnit\Framework\TestCase;
 
@@ -32,21 +33,39 @@ final class RevisionRulesTest extends TestCase
 
     public function testAgentOnOnlineContentRoutesToRevision(): void
     {
-        self::assertTrue(RevisionRules::routesToRevision(true, false, $this->agent));
-        self::assertTrue(RevisionRules::routesToRevision(true, true, $this->agent));
+        self::assertTrue(RevisionRules::routesToRevision(true, false, $this->agent, null));
+        self::assertTrue(RevisionRules::routesToRevision(true, true, $this->agent, null));
     }
 
     public function testOwnerOnOnlineContentAppliesUnlessAsked(): void
     {
-        self::assertFalse(RevisionRules::routesToRevision(true, false, $this->owner));
-        self::assertTrue(RevisionRules::routesToRevision(true, true, $this->owner));
+        self::assertFalse(RevisionRules::routesToRevision(true, false, $this->owner, null));
+        self::assertTrue(RevisionRules::routesToRevision(true, true, $this->owner, null));
+    }
+
+    public function testOwnerCannotProposeARevisionOverAPendingOne(): void
+    {
+        $pending = $this->pending(new FakeContent('a2', 'b'));
+
+        // L'agent remplace sa révision ; Jean modifie en direct : les deux restent permis.
+        self::assertTrue(RevisionRules::routesToRevision(true, false, $this->agent, $pending));
+        self::assertFalse(RevisionRules::routesToRevision(true, false, $this->owner, $pending));
+        self::assertFalse(RevisionRules::routesToRevision(false, true, $this->owner, $pending));
+
+        try {
+            RevisionRules::routesToRevision(true, true, $this->owner, $pending);
+            self::fail('RevisionPending attendu.');
+        } catch (RevisionPending $e) {
+            self::assertSame('Une révision est déjà en attente : approuvez-la ou refusez-la d\'abord.', $e->getMessage());
+            self::assertSame('revision_pending', $e->errorCode());
+        }
     }
 
     public function testOfflineContentNeverRoutesToRevision(): void
     {
-        self::assertFalse(RevisionRules::routesToRevision(false, false, $this->agent));
-        self::assertFalse(RevisionRules::routesToRevision(false, true, $this->agent));
-        self::assertFalse(RevisionRules::routesToRevision(false, true, $this->owner));
+        self::assertFalse(RevisionRules::routesToRevision(false, false, $this->agent, null));
+        self::assertFalse(RevisionRules::routesToRevision(false, true, $this->agent, null));
+        self::assertFalse(RevisionRules::routesToRevision(false, true, $this->owner, null));
     }
 
     public function testBaseIsThePendingRevisionOnlyForARevision(): void

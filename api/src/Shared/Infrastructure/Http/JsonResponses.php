@@ -46,8 +46,10 @@ final class JsonResponses
     /**
      * @param array<mixed> $headers
      */
-    public static function error(string $code, int $status, array $headers = []): JsonResponse
+    public static function error(string $code, int $status, array $headers = [], ?string $message = null): JsonResponse
     {
-        return self::noStore(new JsonResponse(['error' => $code], $status, $headers));
+        $body = null === $message ? ['error' => $code] : ['error' => $code, 'message' => $message];
+
+        return self::noStore(new JsonResponse($body, $status, $headers));
     }
 }

@@ -71,15 +71,15 @@ final readonly class CaseStudyContent implements RevisableContent
         ?string $coverAlt = null,
         public array $links = [],
     ) {
-        $this->title = trim($title);
+        $this->title = Fields::clean($title);
         $this->seoTitle = $this->nullIfEmpty($seoTitle);
-        $this->description = trim($description);
+        $this->description = Fields::clean($description);
         $this->client = $this->nullIfEmpty($client);
         $this->period = $this->nullIfEmpty($period);
         $this->role = $this->nullIfEmpty($role);
-        $this->summary = trim($summary);
-        $this->body = trim($body);
-        $this->stack = array_map(trim(...), $stack);
+        $this->summary = Fields::clean($summary);
+        $this->body = Fields::clean($body);
+        $this->stack = array_map(Fields::clean(...), $stack);
         $this->coverMediaId = $this->nullIfEmpty($coverMediaId);
         $this->coverAlt = $this->nullIfEmpty($coverAlt);
     }
@@ -385,7 +385,7 @@ final readonly class CaseStudyContent implements RevisableContent
 
     private function nullIfEmpty(?string $value): ?string
     {
-        $trimmed = trim($value ?? '');
+        $trimmed = Fields::clean($value ?? '');
 
         return '' === $trimmed ? null : $trimmed;
     }

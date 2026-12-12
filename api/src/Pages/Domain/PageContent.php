@@ -29,9 +29,9 @@ final readonly class PageContent implements RevisableContent
 
     public function __construct(?string $seoTitle = null, string $description = '', ?Blocks $blocks = null)
     {
-        $seoTitle = trim($seoTitle ?? '');
+        $seoTitle = Fields::clean($seoTitle ?? '');
         $this->seoTitle = '' === $seoTitle ? null : $seoTitle;
-        $this->description = trim($description);
+        $this->description = Fields::clean($description);
         $this->blocks = $blocks ?? Blocks::empty();
     }
 
