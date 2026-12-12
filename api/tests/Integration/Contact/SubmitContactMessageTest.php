@@ -1,0 +1,356 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration\Contact;
+
+use App\Contact\Domain\ContactMessage;
+use App\Contact\Domain\ContactMessageRepository;
+use App\Contact\Domain\ContactMessageStatus;
+use App\Tests\Support\RecordingLogger;
+use App\Tests\Support\SwitchableMailerTransport;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Mime\Email;
+
+/**
+ * Envoi public d'un message de contact : champ piège, jeton signé, limite de
+ * débit par IP cliente, validation, enregistrement puis notification par
+ * e-mail (transport null:// et assertions Mailer de Symfony).
+ */
+final class SubmitContactMessageTest extends WebTestCase
+{
+    private const string PROXY_KEY = 'dev-only-secret';
+    private const string RECEIVED = '{"status":"received"}';
+    private const string TOO_MANY = 'Trop de messages envoyés. Réessayez dans une heure.';
+
+    private KernelBrowser $client;
+
+    /** IP propre au test : le quota (cache partagé) ne fuit pas d'un test ou d'un worker à l'autre. */
+    private string $ip;
+
+    /** @var array<string, string|false> */
+    private array $savedEnv = [];
+
+    protected function setUp(): void
+    {
+        $this->boot();
+        RecordingLogger::$records = [];
+    }
+
+    protected function tearDown(): void
+    {
+        SwitchableMailerTransport::$failing = false;
+        foreach ($this->savedEnv as $name => $value) {
+            if (false === $value) {
+                unset($_ENV[$name], $_SERVER[$name]);
+            } else {
+                $_ENV[$name] = $_SERVER[$name] = $value;
+            }
+        }
+        parent::tearDown();
+    }
+
+    private function boot(): void
+    {
+        self::ensureKernelShutdown();
+        $this->client = self::createClient();
+        // Un seul noyau par test : l'horloge réglée et les e-mails journalisés restent.
+        $this->client->disableReboot();
+        $this->ip = $this->randomIp();
+    }
+
+    private function randomIp(): string
+    {
+        return \sprintf('10.%d.%d.%d', random_int(0, 255), random_int(0, 255), random_int(1, 254));
+    }
+
+    private function withEnv(string $name, string $value): void
+    {
+        $this->savedEnv[$name] ??= \is_string($_ENV[$name] ?? null) ? $_ENV[$name] : false;
+        $_ENV[$name] = $_SERVER[$name] = $value;
+    }
+
+    private function clock(): MockClock
+    {
+        $clock = self::getContainer()->get(MockClock::class);
+        self::assertInstanceOf(MockClock::class, $clock);
+
+        return $clock;
+    }
+
+    /**
+     * Jeton émis par l'API, puis l'horloge avance de $age secondes.
+     */
+    private function formToken(int $age = 10): string
+    {
+        $this->client->request('GET', '/api/contact/form-token');
+        self::assertResponseStatusCodeSame(200);
+        $data = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($data);
+        self::assertIsString($data['token']);
+        $this->clock()->sleep($age);
+
+        return $data['token'];
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     *
+     * @return array<string, string>
+     */
+    private function fields(array $overrides = []): array
+    {
+        return array_merge([
+            'name' => 'Claire Martin',
+            'email' => 'claire@example.com',
+            'subject' => 'Un projet de refonte',
+            'message' => "Bonjour,\nj'ai un projet.",
+            'website' => '',
+        ], $overrides);
+    }
+
+    /**
+     * @param array<string, mixed>  $body
+     * @param array<string, string> $server en-têtes et paramètres serveur en plus
+     */
+    private function submit(array $body, array $server = []): void
+    {
+        $this->client->request(
+            'POST',
+            '/api/contact',
+            server: array_merge(['REMOTE_ADDR' => $this->ip, 'CONTENT_TYPE' => 'application/json'], $server),
+            content: json_encode($body, \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /**
+     * @param array<string, string> $overrides
+     * @param array<string, string> $server
+     */
+    private function submitValid(array $overrides = [], array $server = []): void
+    {
+        $this->submit([...$this->fields($overrides), 'token' => $this->formToken()], $server);
+    }
+
+    /**
+     * @return list<ContactMessage>
+     */
+    private function stored(): array
+    {
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        return self::getContainer()->get(ContactMessageRepository::class)->list();
+    }
+
+    private function onlyEmail(): Email
+    {
+        self::assertEmailCount(1);
+        $email = self::getMailerMessage();
+        self::assertInstanceOf(Email::class, $email);
+
+        return $email;
+    }
+
+    private function assertReceived(): void
+    {
+        self::assertResponseStatusCodeSame(202);
+        self::assertSame(self::RECEIVED, $this->client->getResponse()->getContent());
+        self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
+    }
+
+    private function assertTooMany(): void
+    {
+        self::assertResponseStatusCodeSame(429);
+        $data = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(['error' => 'too_many_messages', 'message' => self::TOO_MANY], $data);
+        self::assertGreaterThanOrEqual(1, (int) $this->client->getResponse()->headers->get('Retry-After'));
+    }
+
+    public function testFormTokenIsTimestampAndSignature(): void
+    {
+        $token = $this->formToken(0);
+
+        self::assertMatchesRegularExpression('/^\d+\.[A-Za-z0-9_-]{43}$/', $token);
+        self::assertSame((string) $this->clock()->now()->getTimestamp(), explode('.', $token)[0]);
+        self::assertTrue($this->client->getResponse()->headers->hasCacheControlDirective('no-store'));
+    }
+
+    public function testValidSubmissionStoresUnreadMessageAndSendsOneEmail(): void
+    {
+        $this->submitValid();
+
+        $this->assertReceived();
+        $stored = $this->stored();
+        self::assertCount(1, $stored);
+        self::assertSame(ContactMessageStatus::Unread, $stored[0]->status());
+        self::assertSame('Claire Martin', $stored[0]->content()->name);
+        self::assertSame($this->clock()->now()->getTimestamp(), $stored[0]->receivedAt()->getTimestamp());
+
+        $email = $this->onlyEmail();
+        self::assertSame(['jean@example.com'], array_map(static fn(\Symfony\Component\Mime\Address $a): string => $a->getAddress(), $email->getTo()));
+        self::assertSame(['site@example.com'], array_map(static fn(\Symfony\Component\Mime\Address $a): string => $a->getAddress(), $email->getFrom()));
+        self::assertSame(['claire@example.com'], array_map(static fn(\Symfony\Component\Mime\Address $a): string => $a->getAddress(), $email->getReplyTo()));
+        self::assertSame('[jean-marius.fr] Un projet de refonte', $email->getSubject());
+        $body = (string) $email->getTextBody();
+        self::assertStringContainsString('http://localhost:3000/admin/messages/' . $stored[0]->id(), $body);
+        self::assertStringContainsString('Claire Martin', $body);
+        self::assertStringContainsString('claire@example.com', $body);
+        self::assertStringContainsString('Un projet de refonte', $body);
+        self::assertStringContainsString("Bonjour,\nj'ai un projet.", $body);
+    }
+
+    public function testNotificationBodyIsPlainTextAndKeepsLineBreaks(): void
+    {
+        $message = "Bonjour,\n<script>alert('x')</script>\n\n<b>gras</b> & émojis 🎉";
+
+        $this->submitValid(['message' => $message]);
+
+        $this->assertReceived();
+        $email = $this->onlyEmail();
+        self::assertNull($email->getHtmlBody());
+        self::assertSame('text', $email->getBody()->getMediaType());
+        self::assertSame('plain', $email->getBody()->getMediaSubtype());
+        self::assertStringContainsString($message, (string) $email->getTextBody());
+        self::assertSame($message, $this->stored()[0]->content()->message);
+    }
+
+    public function testHoneypotFilledGives202AndStoresNothing(): void
+    {
+        // Les envois piégés ne consomment pas le quota : le 7e, légitime, passe.
+        for ($i = 0; $i < 6; ++$i) {
+            $this->submitValid(['website' => 'https://spam.example.com']);
+            $this->assertReceived();
+        }
+        self::assertSame([], $this->stored());
+        self::assertEmailCount(0);
+
+        $this->submitValid();
+
+        $this->assertReceived();
+        self::assertCount(1, $this->stored());
+    }
+
+    public function testMissingTooFreshOrExpiredTokenGives202AndStoresNothing(): void
+    {
+        $fields = $this->fields();
+        $valid = $this->formToken();
+        [$issuedAt, $signature] = explode('.', $valid);
+        $bodies = [
+            'absent' => $fields,
+            'pas une chaîne' => [...$fields, 'token' => 12345],
+            'mal formé' => [...$fields, 'token' => 'abc'],
+            'signature falsifiée' => [...$fields, 'token' => ((int) $issuedAt - 60) . '.' . $signature],
+            'trop frais (1 s)' => [...$fields, 'token' => $this->formToken(1)],
+            'expiré (2 h 1 min)' => [...$fields, 'token' => $this->formToken(2 * 3600 + 60)],
+        ];
+
+        // Plus de soumissions que le quota : aucune ne le consomme.
+        foreach ($bodies as $case => $body) {
+            $this->submit($body);
+            self::assertSame(202, $this->client->getResponse()->getStatusCode(), $case);
+            self::assertSame(self::RECEIVED, $this->client->getResponse()->getContent(), $case);
+        }
+
+        self::assertSame([], $this->stored());
+        self::assertEmailCount(0);
+    }
+
+    public function testInvalidFieldsGive422WithFrenchMessages(): void
+    {
+        $this->submitValid([
+            'name' => '   ',
+            'email' => 'pas-une-adresse',
+            'subject' => str_repeat('a', 151),
+            'message' => '',
+        ]);
+
+        self::assertResponseStatusCodeSame(422);
+        $data = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertSame(['violations' => [
+            ['field' => 'name', 'message' => 'Ce champ est obligatoire.'],
+            ['field' => 'email', 'message' => 'Adresse e-mail invalide.'],
+            ['field' => 'subject', 'message' => '150 caractères maximum.'],
+            ['field' => 'message', 'message' => 'Ce champ est obligatoire.'],
+        ]], $data);
+        self::assertSame([], $this->stored());
+        self::assertEmailCount(0);
+    }
+
+    public function testSixthSubmissionInAnHourGives429(): void
+    {
+        // Un envoi refusé (422) consomme aussi le quota.
+        $this->submitValid(['email' => 'invalide']);
+        self::assertResponseStatusCodeSame(422);
+        for ($i = 0; $i < 4; ++$i) {
+            $this->submitValid();
+            $this->assertReceived();
+        }
+
+        $this->submitValid();
+
+        $this->assertTooMany();
+        self::assertCount(4, $this->stored());
+    }
+
+    public function testRateLimitIsSetByContactRateLimit(): void
+    {
+        $this->withEnv('CONTACT_RATE_LIMIT', '2');
+        $this->boot();
+
+        $this->submitValid();
+        $this->assertReceived();
+        $this->submitValid();
+        $this->assertReceived();
+        $this->submitValid();
+
+        $this->assertTooMany();
+    }
+
+    public function testClientIpHeaderIgnoredWithoutValidProxyKey(): void
+    {
+        // Sans clé, ou avec une mauvaise : l'IP de la requête, donc un seul quota.
+        for ($i = 0; $i < 5; ++$i) {
+            $this->submitValid(server: ['HTTP_X_CLIENT_IP' => $this->randomIp(), 'HTTP_X_CONTACT_PROXY_KEY' => 0 === $i % 2 ? 'mauvaise-cle' : '']);
+            $this->assertReceived();
+        }
+        $this->submitValid(server: ['HTTP_X_CLIENT_IP' => $this->randomIp()]);
+        $this->assertTooMany();
+
+        // Avec la clé : chaque IP cliente a son propre quota.
+        $first = $this->randomIp();
+        for ($i = 0; $i < 5; ++$i) {
+            $this->submitValid(server: ['HTTP_X_CLIENT_IP' => $first, 'HTTP_X_CONTACT_PROXY_KEY' => self::PROXY_KEY]);
+            $this->assertReceived();
+        }
+        $this->submitValid(server: ['HTTP_X_CLIENT_IP' => $first, 'HTTP_X_CONTACT_PROXY_KEY' => self::PROXY_KEY]);
+        $this->assertTooMany();
+
+        $this->submitValid(server: ['HTTP_X_CLIENT_IP' => $this->randomIp(), 'HTTP_X_CONTACT_PROXY_KEY' => self::PROXY_KEY]);
+        $this->assertReceived();
+    }
+
+    public function testMailerFailureStillGives202AndKeepsMessage(): void
+    {
+        SwitchableMailerTransport::$failing = true;
+
+        $this->submitValid();
+
+        $this->assertReceived();
+        $stored = $this->stored();
+        self::assertCount(1, $stored);
+        $errors = array_values(array_filter(RecordingLogger::$records, static fn(array $r): bool => 'error' === $r['level']));
+        self::assertCount(1, $errors);
+        self::assertStringContainsString($stored[0]->id(), $errors[0]['message']);
+        // Hors traces de débogage : la trace SQL de Doctrine (niveau debug) n'existe qu'en mode debug.
+        $journal = array_filter(RecordingLogger::$records, static fn(array $r): bool => 'debug' !== $r['level']);
+        self::assertNotSame([], $journal);
+        foreach ($journal as $record) {
+            foreach (['Claire', 'Martin', 'claire@example.com', 'Un projet de refonte', 'Bonjour', 'jean@example.com'] as $personal) {
+                self::assertStringNotContainsString($personal, $record['message'] . $record['context']);
+            }
+        }
+    }
+}

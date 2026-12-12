@@ -1,0 +1,7 @@
+framework:
+    mailer:
+        # Développement et e2e : Mailpit (compose.yaml). Tests PHP : null://null (.env.test).
+        dsn: '%env(MAILER_DSN)%'
+        # Envoi synchrone, sans passer par le bus d'événements : l'échec d'un envoi
+        # remonte en TransportExceptionInterface, que MailerContactNotifier traduit.
+        message_bus: false

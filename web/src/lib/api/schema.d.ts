@@ -369,6 +369,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contact/form-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Jeton du formulaire de contact.
+         * @description À demander à l'affichage du formulaire et à renvoyer avec l'envoi.
+         */
+        get: operations["getContactFormToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envoie un message à Jean.
+         * @description Un envoi dont le champ piège est rempli ou dont le jeton est absent, invalide, trop récent ou expiré reçoit la même réponse 202 qu'un envoi reçu, sans rien enregistrer ni envoyer, et ne consomme pas le quota.
+         */
+        post: operations["submitContactMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -2239,6 +2279,54 @@ export interface components {
              */
             articleCount: number;
         };
+        /** @description Jeton du formulaire de contact, valable de 3 secondes à 2 heures après son émission. */
+        ContactFormTokenSchema: {
+            /** @description « <émission>.<signature> » : instant Unix signé en HMAC-SHA256, en base64url. */
+            token: string;
+        };
+        /** @description Message d'un visiteur. Les champs sont validés après le champ piège, le jeton et la limite de débit. */
+        ContactSubmissionSchema: {
+            /** @example Claire Martin */
+            name: string;
+            /** @example claire@example.com */
+            email: string;
+            /** @example Un projet de refonte */
+            subject: string;
+            /**
+             * @example Bonjour,
+             *     j'ai un projet.
+             */
+            message: string;
+            /**
+             * @description Champ piège, caché aux humains : rempli, l'envoi est ignoré sans le dire (202).
+             * @example
+             */
+            website: string;
+            /**
+             * @description Jeton de GET /api/contact/form-token. Absent, invalide, de moins de 3 secondes ou de plus de 2 heures : l'envoi est ignoré sans le dire (202).
+             * @example 1797076800.UNhY4JhezH9gQYqvDMWrWH9CwlcKiECVqejMrND2VFw
+             */
+            token: string;
+        };
+        /** @description Envoi reçu. Même réponse pour un envoi écarté par le champ piège ou le jeton. */
+        ContactReceivedSchema: {
+            /** @enum {string} */
+            status: "received";
+        };
+        /** @description Trop d'envois depuis cette IP cliente dans l'heure. */
+        ContactRateLimitedSchema: {
+            /**
+             * @description Code d'erreur stable.
+             * @example too_many_messages
+             * @enum {string}
+             */
+            error: "too_many_messages";
+            /**
+             * @description Message à montrer tel quel au visiteur.
+             * @example Trop de messages envoyés. Réessayez dans une heure.
+             */
+            message: string;
+        };
         /** @description Version de l'avis que le client a lue : l'affichage porte exactement sur cet état. */
         ReviewVersionRequestSchema: {
             /**
@@ -3610,6 +3698,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    getContactFormToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jeton émis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactFormTokenSchema"];
+                };
+            };
+        };
+    };
+    submitContactMessage: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description IP du visiteur, transmise par la Server Action du front. Prise en compte pour la limite de débit seulement avec X-Contact-Proxy-Key valide. */
+                "X-Client-Ip"?: string;
+                /** @description Secret partagé (CONTACT_PROXY_SECRET) qui rend X-Client-Ip digne de confiance. */
+                "X-Contact-Proxy-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactSubmissionSchema"];
+            };
+        };
+        responses: {
+            /** @description Envoi reçu (ou écarté sans le dire). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactReceivedSchema"];
+                };
+            };
+            /** @description Corps JSON illisible. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Champs invalides. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
+                };
+            };
+            /** @description Trop de messages envoyés. Réessayez dans une heure. */
+            429: {
+                headers: {
+                    /** @description Secondes avant un nouvel envoi. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRateLimitedSchema"];
                 };
             };
         };

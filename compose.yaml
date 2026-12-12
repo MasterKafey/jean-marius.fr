@@ -24,6 +24,8 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@db:5432/${POSTGRES_DB:-app}?serverVersion=17&charset=utf8
       # Images téléversées : sur le volume api_media (l'API tourne en root dans l'image, donc peut y écrire).
       MEDIA_DIR: /app/var/media
+      # MAILER_DSN vient de api/.env (Mailpit) : pas d'override ici, sans quoi les
+      # tests PHP lancés dans ce conteneur perdraient le null:// de .env.test.
     ports:
       - "8080:8080"
     volumes:
@@ -33,6 +35,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  # Boîte de réception de développement : SMTP 1025 interne au réseau compose,
+  # interface web sur http://localhost:8025 (MAILPIT_PORT si 8025 est occupé).
+  mailpit:
+    image: axllent/mailpit:v1.28.0
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
 
   web:
     build:

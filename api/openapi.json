@@ -1813,6 +1813,119 @@
                 ]
             }
         },
+        "/api/contact/form-token": {
+            "get": {
+                "tags": [
+                    "Contact"
+                ],
+                "summary": "Jeton du formulaire de contact.",
+                "description": "À demander à l'affichage du formulaire et à renvoyer avec l'envoi.",
+                "operationId": "getContactFormToken",
+                "responses": {
+                    "200": {
+                        "description": "Jeton émis.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactFormTokenSchema"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/contact": {
+            "post": {
+                "tags": [
+                    "Contact"
+                ],
+                "summary": "Envoie un message à Jean.",
+                "description": "Un envoi dont le champ piège est rempli ou dont le jeton est absent, invalide, trop récent ou expiré reçoit la même réponse 202 qu'un envoi reçu, sans rien enregistrer ni envoyer, et ne consomme pas le quota.",
+                "operationId": "submitContactMessage",
+                "parameters": [
+                    {
+                        "name": "X-Client-Ip",
+                        "in": "header",
+                        "description": "IP du visiteur, transmise par la Server Action du front. Prise en compte pour la limite de débit seulement avec X-Contact-Proxy-Key valide.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Contact-Proxy-Key",
+                        "in": "header",
+                        "description": "Secret partagé (CONTACT_PROXY_SECRET) qui rend X-Client-Ip digne de confiance.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ContactSubmissionSchema"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "Envoi reçu (ou écarté sans le dire).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactReceivedSchema"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON illisible.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Champs invalides.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Trop de messages envoyés. Réessayez dans une heure.",
+                        "headers": {
+                            "Retry-After": {
+                                "description": "Secondes avant un nouvel envoi.",
+                                "schema": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                }
+                            }
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactRateLimitedSchema"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/auth/login": {
             "post": {
                 "tags": [
@@ -7878,6 +7991,101 @@
                 },
                 "type": "object"
             },
+            "ContactFormTokenSchema": {
+                "description": "Jeton du formulaire de contact, valable de 3 secondes à 2 heures après son émission.",
+                "required": [
+                    "token"
+                ],
+                "properties": {
+                    "token": {
+                        "description": "« <émission>.<signature> » : instant Unix signé en HMAC-SHA256, en base64url.",
+                        "type": "string",
+                        "pattern": "^\\d+\\.[A-Za-z0-9_-]{43}$"
+                    }
+                },
+                "type": "object"
+            },
+            "ContactSubmissionSchema": {
+                "description": "Message d'un visiteur. Les champs sont validés après le champ piège, le jeton et la limite de débit.",
+                "required": [
+                    "name",
+                    "email",
+                    "subject",
+                    "message",
+                    "website",
+                    "token"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "example": "Claire Martin",
+                        "maxLength": 100
+                    },
+                    "email": {
+                        "type": "string",
+                        "example": "claire@example.com"
+                    },
+                    "subject": {
+                        "type": "string",
+                        "example": "Un projet de refonte",
+                        "maxLength": 150
+                    },
+                    "message": {
+                        "type": "string",
+                        "example": "Bonjour,\nj'ai un projet.",
+                        "maxLength": 5000
+                    },
+                    "website": {
+                        "description": "Champ piège, caché aux humains : rempli, l'envoi est ignoré sans le dire (202).",
+                        "type": "string",
+                        "example": ""
+                    },
+                    "token": {
+                        "description": "Jeton de GET /api/contact/form-token. Absent, invalide, de moins de 3 secondes ou de plus de 2 heures : l'envoi est ignoré sans le dire (202).",
+                        "type": "string",
+                        "example": "1797076800.UNhY4JhezH9gQYqvDMWrWH9CwlcKiECVqejMrND2VFw"
+                    }
+                },
+                "type": "object"
+            },
+            "ContactReceivedSchema": {
+                "description": "Envoi reçu. Même réponse pour un envoi écarté par le champ piège ou le jeton.",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "received"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "ContactRateLimitedSchema": {
+                "description": "Trop d'envois depuis cette IP cliente dans l'heure.",
+                "required": [
+                    "error",
+                    "message"
+                ],
+                "properties": {
+                    "error": {
+                        "description": "Code d'erreur stable.",
+                        "type": "string",
+                        "example": "too_many_messages",
+                        "enum": [
+                            "too_many_messages"
+                        ]
+                    },
+                    "message": {
+                        "description": "Message à montrer tel quel au visiteur.",
+                        "type": "string",
+                        "example": "Trop de messages envoyés. Réessayez dans une heure."
+                    }
+                },
+                "type": "object"
+            },
             "ReviewVersionRequestSchema": {
                 "description": "Version de l'avis que le client a lue : l'affichage porte exactement sur cet état.",
                 "required": [
@@ -7917,6 +8125,10 @@
         {
             "name": "Blog public",
             "description": "Blog public"
+        },
+        {
+            "name": "Contact",
+            "description": "Contact"
         },
         {
             "name": "Authentification",

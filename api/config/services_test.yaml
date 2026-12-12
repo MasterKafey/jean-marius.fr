@@ -14,6 +14,11 @@ services:
         autowire: true
         decorates: App\Media\Domain\MediaRepository
 
+    # Simule un serveur SMTP en panne (voir SubmitContactMessageTest).
+    App\Tests\Support\SwitchableMailerTransport:
+        autowire: true
+        decorates: mailer.transports
+
     # Journal en mémoire : pas d'écriture sur stderr pendant les tests.
     App\Tests\Support\RecordingLogger: ~
     # Y compris le « logger » du noyau (ErrorListener journalise les exceptions non gérées).

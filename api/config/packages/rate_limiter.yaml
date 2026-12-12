@@ -7,3 +7,9 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '1 minute'
+        # Envois du formulaire de contact : CONTACT_RATE_LIMIT par heure et par IP
+        # cliente (App\Contact\Infrastructure\Http\PublicApi\ContactThrottle).
+        contact:
+            policy: sliding_window
+            limit: '%env(int:CONTACT_RATE_LIMIT)%'
+            interval: '1 hour'

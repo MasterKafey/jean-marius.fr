@@ -12,6 +12,7 @@ use App\Tests\Support\OpenApiContract;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -611,6 +612,34 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/case-studies/{slug}', 'get');
         $this->client->request('GET', '/api/case-studies/absente');
         $this->assertMatchesContract('/api/case-studies/{slug}', 'get', 404);
+    }
+
+    public function testContactRoutesMatchContract(): void
+    {
+        $this->client->disableReboot();
+        $this->client->request('GET', '/api/contact/form-token');
+        $this->assertMatchesContract('/api/contact/form-token', 'get');
+        $issued = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($issued);
+        $token = $issued['token'];
+        $clock = self::getContainer()->get(MockClock::class);
+        self::assertInstanceOf(MockClock::class, $clock);
+        $clock->sleep(10);
+        // IP propre au test : le quota (cache partagé) ne fuit pas d'un worker à l'autre.
+        $server = ['REMOTE_ADDR' => \sprintf('10.%d.%d.%d', random_int(0, 255), random_int(0, 255), random_int(1, 254))];
+        $fields = ['name' => 'Claire Martin', 'email' => 'claire@example.com', 'subject' => 'Un projet', 'message' => 'Bonjour', 'website' => '', 'token' => $token];
+
+        $this->client->request('POST', '/api/contact', server: $server, content: json_encode($fields, \JSON_THROW_ON_ERROR));
+        $this->assertMatchesContract('/api/contact', 'post', 202);
+        $this->client->request('POST', '/api/contact', server: $server, content: json_encode(['email' => 'x'] + $fields, \JSON_THROW_ON_ERROR));
+        $this->assertMatchesContract('/api/contact', 'post', 422);
+        for ($i = 0; $i < 3; ++$i) {
+            $this->client->request('POST', '/api/contact', server: $server, content: json_encode($fields, \JSON_THROW_ON_ERROR));
+        }
+        $this->client->request('POST', '/api/contact', server: $server, content: json_encode($fields, \JSON_THROW_ON_ERROR));
+        $this->assertMatchesContract('/api/contact', 'post', 429);
+        $this->client->request('POST', '/api/contact', server: $server, content: '{');
+        $this->assertMatchesContract('/api/contact', 'post', 400);
     }
 
     /** Une image enregistrée (portrait, couverture). */
