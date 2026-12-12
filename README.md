@@ -172,6 +172,8 @@ La réponse d'un `PUT` indique son effet dans `outcome` : `applied` (appliquée)
 
 Chaque écriture sur un article (modification, envoi en relecture, publication…) porte la `version` lue juste avant. Si l'article a changé entre-temps (autre onglet, autre compte), l'API répond **409** (`{"error": "conflict"}`) et n'écrit rien. Il faut alors relire l'article (`GET`), reporter sa modification sur ce nouvel état, et renvoyer avec la nouvelle version ; jamais de nouvel essai à l'aveugle avec une version devinée. Dans l'administration, le même cas affiche « Le contenu a été modifié entre-temps. Rechargez la page. ».
 
+Le compte de Jean ne propose pas de révision (`asRevision: true`) par-dessus une révision déjà en attente : l'API répond **409** `{"error": "revision_pending", "message": "Une révision est déjà en attente : approuvez-la ou refusez-la d'abord."}`. Il l'approuve ou la refuse d'abord. Les textes sont comparés fins de ligne ramenées à LF : renvoyer un texte inchangé en CRLF donne `unchanged`.
+
 Les catégories (renommage, suppression) et les réglages ne portent pas de version : la dernière écriture l'emporte. Ces actions sont réservées au propriétaire, en pratique seul à écrire.
 
 ### Dans le navigateur
@@ -355,7 +357,7 @@ Elles suivent les règles des articles : l'agent crée des brouillons et les env
 
 Seulement des **sources vérifiables** : Malt, Codeur ou LinkedIn, avec le lien vers l'avis d'origine (`sourceUrl`, obligatoire, en `https://`, sur un domaine de la plateforme choisie). Les liens courts `lnkd.in` sont refusés (« Le lien doit mener à l'avis sur LinkedIn. ») : donner l'adresse complète de la recommandation LinkedIn.
 
-L'agent **prépare** les avis (`POST /api/admin/reviews`, `PUT /api/admin/reviews/{id}`) et peut **retirer** un avis du site (`POST /api/admin/reviews/{id}/unselect`) ; **seul Jean les affiche** (`POST /api/admin/reviews/{id}/select`, 403 pour l'agent). L'affichage et le retrait sont immédiats, sans révision. Sur un avis affiché, l'agent ne peut plus changer le texte, l'auteur ni son rôle.
+L'agent **prépare** les avis (`POST /api/admin/reviews`, `PUT /api/admin/reviews/{id}`) et peut **retirer** un avis du site (`POST /api/admin/reviews/{id}/unselect`) ; **seul Jean les affiche** (`POST /api/admin/reviews/{id}/select`, 403 pour l'agent). L'affichage et le retrait sont immédiats, sans révision, et portent la version lue (`{"version": 2}`, 409 si l'avis a changé depuis). Sur un avis affiché, l'agent ne peut changer aucun champ (403) : il le retire du site, le modifie, et Jean seul le réaffiche.
 
 ```json
 {

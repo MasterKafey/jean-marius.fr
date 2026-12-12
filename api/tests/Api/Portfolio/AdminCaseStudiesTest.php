@@ -221,6 +221,38 @@ final class AdminCaseStudiesTest extends WebTestCase
         self::assertSame('Un résumé.', $this->at($rejected, 'content', 'summary'));
     }
 
+    public function testOwnerCannotProposeARevisionOverAPendingOne(): void
+    {
+        $caseStudy = $this->publishedCaseStudy();
+        $id = $this->id($caseStudy);
+        $saved = $this->ok(ActorRole::Agent, 'PUT', '/case-studies/' . $id, ['version' => $caseStudy['version'], 'changes' => ['summary' => 'Résumé de l\'agent.']]);
+        $version = $this->at($saved, 'caseStudy', 'version');
+
+        $refused = $this->call(ActorRole::Owner, 'PUT', '/case-studies/' . $id, ['version' => $version, 'changes' => ['title' => 'Titre de Jean'], 'asRevision' => true]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(['error' => 'revision_pending', 'message' => 'Une révision est déjà en attente : approuvez-la ou refusez-la d\'abord.'], $refused);
+        $current = $this->ok(ActorRole::Owner, 'GET', '/case-studies/' . $id);
+        self::assertSame('Résumé de l\'agent.', $this->at($current, 'pendingRevision', 'content', 'summary'));
+        self::assertSame('Plateforme ArchiLAN', $this->at($current, 'pendingRevision', 'content', 'title'));
+        self::assertSame($version, $current['version']);
+    }
+
+    public function testCrlfResubmitOfAPublishedCaseStudyIsUnchanged(): void
+    {
+        $caseStudy = $this->publishedCaseStudy(['summary' => "Un résumé\nsur deux lignes."]);
+
+        $result = $this->ok(ActorRole::Agent, 'PUT', '/case-studies/' . $this->id($caseStudy), ['version' => $caseStudy['version'], 'changes' => [
+            'summary' => "Un résumé\r\nsur deux lignes.",
+            'body' => "## Contexte\r\n\r\nDu texte.\r\n",
+            'description' => "Une plateforme associative industrialisée.\r\n",
+        ]]);
+
+        self::assertSame('unchanged', $result['outcome']);
+        self::assertNull($this->at($result, 'caseStudy', 'pendingRevision'));
+        self::assertSame($caseStudy['version'], $this->at($result, 'caseStudy', 'version'));
+    }
+
     public function testStaleVersionGets409(): void
     {
         $caseStudy = $this->newCaseStudy();

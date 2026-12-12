@@ -5,13 +5,22 @@ declare(strict_types=1);
 namespace App\Shared\Domain\Validation;
 
 /**
- * Lecture tolérante d'une saisie JSON décodée : chaque texte est rogné, et
- * une valeur absente ou d'un autre type est lue comme vide. La validation
+ * Lecture tolérante d'une saisie JSON décodée : chaque texte est rogné, ses
+ * fins de ligne ramenées à LF (clean()), et une valeur absente ou d'un autre type est lue comme vide. La validation
  * (Violations) signale ensuite ce qui manque, avec le chemin du champ.
  */
 final class Fields
 {
     private function __construct() {}
+
+    /**
+     * Fins de ligne ramenées à LF (un formulaire envoie CRLF), puis rognage :
+     * un même texte reste égal quel que soit le client qui l'envoie.
+     */
+    public static function clean(string $value): string
+    {
+        return trim(str_replace(["\r\n", "\r"], "\n", $value));
+    }
 
     /**
      * @param array<mixed> $data
@@ -20,7 +29,7 @@ final class Fields
     {
         $value = $data[$key] ?? null;
 
-        return \is_string($value) ? trim($value) : '';
+        return \is_string($value) ? self::clean($value) : '';
     }
 
     /**
@@ -86,7 +95,7 @@ final class Fields
      */
     public static function texts(array $data, string $key): array
     {
-        return array_map(static fn(mixed $item): string => \is_string($item) ? trim($item) : '', self::list($data, $key));
+        return array_map(static fn(mixed $item): string => \is_string($item) ? self::clean($item) : '', self::list($data, $key));
     }
 
     /**

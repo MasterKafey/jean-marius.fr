@@ -203,6 +203,71 @@ final class AdminPagesTest extends WebTestCase
         self::assertSame('', $this->at($result, 'page', 'content', 'description'));
     }
 
+    public function testOwnerCannotProposeARevisionOverAPendingOne(): void
+    {
+        $saved = $this->edit(ActorRole::Agent, ['description' => 'Proposée par l\'agent.']);
+        $version = $this->at($saved, 'page', 'version');
+        self::assertIsInt($version);
+        $before = $this->auditCount();
+
+        $refused = $this->call(ActorRole::Owner, 'PUT', '/pages/accueil', ['version' => $version, 'changes' => ['description' => 'Proposée par Jean.'], 'asRevision' => true]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(['error' => 'revision_pending', 'message' => 'Une révision est déjà en attente : approuvez-la ou refusez-la d\'abord.'], $refused);
+        self::assertSame($before, $this->auditCount());
+        $page = $this->ok(ActorRole::Owner, 'GET', '/pages/accueil');
+        self::assertSame('Proposée par l\'agent.', $this->at($page, 'pendingRevision', 'content', 'description'));
+        self::assertSame($version, $page['version']);
+
+        // Une modification directe reste possible : elle ne touche pas la révision.
+        $direct = $this->edit(ActorRole::Owner, ['seoTitle' => 'Accueil'], $version);
+        self::assertSame('applied', $direct['outcome']);
+    }
+
+    public function testCrlfResubmitOfUnchangedContentIsUnchanged(): void
+    {
+        $live = $this->edit(ActorRole::Owner, ['description' => 'Une description.', 'blocks' => [self::hero(), $this->richText(2, "Ligne un.\nLigne deux.")]]);
+        $version = $this->at($live, 'page', 'version');
+        self::assertIsInt($version);
+        $before = $this->auditCount();
+
+        $result = $this->edit(ActorRole::Agent, ['description' => "Une description.\r\n", 'blocks' => [self::hero(), $this->richText(2, "Ligne un.\r\nLigne deux.\r")]], $version);
+
+        self::assertSame('unchanged', $result['outcome']);
+        self::assertNull($this->at($result, 'page', 'pendingRevision'));
+        self::assertSame($before, $this->auditCount());
+    }
+
+    public function testForeignImagesInHighlightIntroAndCtaTextGet422(): void
+    {
+        $caseStudyId = $this->caseStudyId();
+        $blocks = [
+            ['id' => self::blockId(1), 'type' => 'case_study_highlight', 'caseStudyId' => $caseStudyId, 'intro' => '![x](https://example.com/a.png)'],
+            ['id' => self::blockId(2), 'type' => 'cta', 'title' => 'Parlons-en', 'text' => '![y](https://example.com/b.png)', 'button' => ['label' => 'Écrire', 'href' => '/offre']],
+        ];
+
+        $this->call(ActorRole::Owner, 'PUT', '/pages/realisations', ['version' => 1, 'changes' => ['blocks' => $blocks]]);
+
+        $this->assertViolations([
+            ['field' => 'blocks[0].intro', 'message' => self::FOREIGN_IMAGE],
+            ['field' => 'blocks[1].text', 'message' => self::FOREIGN_IMAGE],
+        ]);
+    }
+
+    public function testRejectWithAStaleVersionGets409(): void
+    {
+        $saved = $this->edit(ActorRole::Agent, ['description' => 'Proposée.']);
+        $version = $this->at($saved, 'page', 'version');
+        self::assertIsInt($version);
+        $this->edit(ActorRole::Agent, ['description' => 'Proposée encore.'], $version);
+
+        $result = $this->call(ActorRole::Owner, 'POST', '/pages/accueil/revision/reject', ['version' => $version]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(['error' => 'conflict'], $result);
+        self::assertSame('Proposée encore.', $this->at($this->ok(ActorRole::Owner, 'GET', '/pages/accueil'), 'pendingRevision', 'content', 'description'));
+    }
+
     public function testOwnerApprovesPageRevision(): void
     {
         $saved = $this->edit(ActorRole::Agent, ['description' => 'Proposée.', 'blocks' => [self::hero()]]);

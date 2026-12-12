@@ -7,6 +7,7 @@ namespace App\Blog\Domain;
 use App\Shared\Domain\InvalidSlug;
 use App\Shared\Domain\Revision\RevisableContent;
 use App\Shared\Domain\Slug;
+use App\Shared\Domain\Validation\Fields;
 
 /**
  * Contenu éditable d'un article. La validité se lit avec violations() : elle
@@ -40,10 +41,10 @@ final readonly class ArticleContent implements RevisableContent
         ?string $coverMediaId = null,
         ?string $coverAlt = null,
     ) {
-        $this->title = trim($title);
+        $this->title = Fields::clean($title);
         $this->seoTitle = $this->nullIfEmpty($seoTitle);
-        $this->description = trim($description);
-        $this->body = trim($body);
+        $this->description = Fields::clean($description);
+        $this->body = Fields::clean($body);
         $this->categoryId = $this->nullIfEmpty($categoryId);
         $this->coverMediaId = $this->nullIfEmpty($coverMediaId);
         $this->coverAlt = $this->nullIfEmpty($coverAlt);
@@ -204,7 +205,7 @@ final readonly class ArticleContent implements RevisableContent
 
     private function nullIfEmpty(?string $value): ?string
     {
-        $trimmed = trim($value ?? '');
+        $trimmed = Fields::clean($value ?? '');
 
         return '' === $trimmed ? null : $trimmed;
     }

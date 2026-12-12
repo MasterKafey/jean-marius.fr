@@ -152,7 +152,7 @@ final class SeedPagesE2eCommand extends Command
 
         $review = ($this->createReview)(new CreateReview($fields, $owner));
         if ($displayed) {
-            ($this->changeReviewSelection)(new ChangeReviewSelection($review->id, true, $owner));
+            ($this->changeReviewSelection)(new ChangeReviewSelection($review->id, true, $review->version, $owner));
         }
     }
 

@@ -49,6 +49,33 @@ final class AdminRevisionsTest extends WebTestCase
         self::assertSame('Titre en ligne', $this->at($applied, 'article', 'content', 'title'));
     }
 
+    public function testOwnerCannotProposeARevisionOverAPendingOne(): void
+    {
+        $article = $this->publishedArticle();
+        $id = $this->id($article);
+        $saved = $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $id, ['version' => $article['version'], 'changes' => ['body' => 'Corps de l\'agent']]);
+        $version = $this->at($saved, 'article', 'version');
+
+        $refused = $this->call(ActorRole::Owner, 'PUT', '/articles/' . $id, ['version' => $version, 'changes' => ['title' => 'Titre de Jean'], 'asRevision' => true]);
+
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(['error' => 'revision_pending', 'message' => 'Une révision est déjà en attente : approuvez-la ou refusez-la d\'abord.'], $refused);
+        $current = $this->ok(ActorRole::Owner, 'GET', '/articles/' . $id);
+        self::assertSame('Corps de l\'agent', $this->at($current, 'pendingRevision', 'content', 'body'));
+        self::assertSame($version, $current['version']);
+    }
+
+    public function testCrlfResubmitOfAPublishedArticleIsUnchanged(): void
+    {
+        $article = $this->publishedArticle();
+
+        $result = $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => $article['version'], 'changes' => ['body' => "# Titre\r\n\r\nDu texte.\r\n"]]);
+
+        self::assertSame('unchanged', $result['outcome']);
+        self::assertNull($this->at($result, 'article', 'pendingRevision'));
+        self::assertSame($article['version'], $this->at($result, 'article', 'version'));
+    }
+
     public function testInvalidAsRevisionGets422(): void
     {
         $article = $this->publishedArticle();

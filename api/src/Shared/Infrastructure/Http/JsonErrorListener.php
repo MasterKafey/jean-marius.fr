@@ -21,7 +21,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - 403 forbidden : Forbidden du domaine ;
  * - 404 not_found : route inconnue ou NotFound du domaine ;
  * - 405 method_not_allowed ;
- * - 409 conflict : Conflict du domaine (version périmée) ;
+ * - 409 conflict : Conflict du domaine (version périmée), ou un code plus
+ *   précis avec son message (revision_pending : une révision attend déjà) ;
  * - 422 {"violations": [...]} : ValidationFailed du domaine.
  *
  * Les bases du domaine vivent dans Shared : aucun module n'est connu ici.
@@ -43,7 +44,7 @@ final class JsonErrorListener
             $throwable instanceof Forbidden => JsonResponses::error('forbidden', Response::HTTP_FORBIDDEN),
             $throwable instanceof NotFound, $throwable instanceof NotFoundHttpException => JsonResponses::error('not_found', Response::HTTP_NOT_FOUND),
             $throwable instanceof MethodNotAllowedHttpException => JsonResponses::error('method_not_allowed', Response::HTTP_METHOD_NOT_ALLOWED, $throwable->getHeaders()),
-            $throwable instanceof Conflict => JsonResponses::error('conflict', Response::HTTP_CONFLICT),
+            $throwable instanceof Conflict => $this->conflict($throwable),
             $throwable instanceof ValidationFailed => JsonResponses::violations($throwable->violations),
             default => null,
         };
@@ -51,5 +52,19 @@ final class JsonErrorListener
         if ($response instanceof JsonResponse) {
             $event->setResponse($response);
         }
+    }
+
+    /**
+     * Le conflit générique garde son corps historique ; un conflit précis
+     * porte aussi son message, lisible tel quel par l'agent.
+     */
+    private function conflict(Conflict $conflict): JsonResponse
+    {
+        $code = $conflict->errorCode();
+        if ('conflict' === $code) {
+            return JsonResponses::error($code, Response::HTTP_CONFLICT);
+        }
+
+        return JsonResponses::error($code, Response::HTTP_CONFLICT, message: $conflict->getMessage());
     }
 }

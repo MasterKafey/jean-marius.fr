@@ -47,8 +47,8 @@ final readonly class Figure
         ?string $sourceUrl = null,
     ) {
         $this->value = $this->normalized($value);
-        $this->label = trim($label);
-        $this->asOf = trim($asOf);
+        $this->label = Fields::clean($label);
+        $this->asOf = Fields::clean($asOf);
         $this->unit = $this->nullIfEmpty($unit);
         $this->sourceUrl = $this->nullIfEmpty($sourceUrl);
     }
@@ -162,7 +162,7 @@ final readonly class Figure
 
     private function nullIfEmpty(?string $value): ?string
     {
-        $trimmed = trim($value ?? '');
+        $trimmed = Fields::clean($value ?? '');
 
         return '' === $trimmed ? null : $trimmed;
     }

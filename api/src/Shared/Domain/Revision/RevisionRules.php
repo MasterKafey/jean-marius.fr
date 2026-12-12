@@ -19,9 +19,25 @@ final class RevisionRules
 {
     private function __construct() {}
 
-    public static function routesToRevision(bool $online, bool $asRevision, Actor $actor): bool
+    /**
+     * Jean ne propose pas de révision par-dessus une révision en attente : son
+     * formulaire part du contenu en ligne, et l'enregistrer effacerait la
+     * révision sans qu'il l'ait relue. Vérifié avant la validation du contenu.
+     *
+     * @template C of RevisableContent
+     *
+     * @param PendingRevision<C>|null $pending
+     *
+     * @throws RevisionPending
+     */
+    public static function routesToRevision(bool $online, bool $asRevision, Actor $actor, ?PendingRevision $pending): bool
     {
-        return $online && ($asRevision || ActorRole::Agent === $actor->role);
+        $toRevision = $online && ($asRevision || ActorRole::Agent === $actor->role);
+        if ($toRevision && ActorRole::Owner === $actor->role && $pending instanceof PendingRevision) {
+            throw RevisionPending::create();
+        }
+
+        return $toRevision;
     }
 
     /**

@@ -80,7 +80,7 @@ final class ReviewRepositoryTest extends KernelTestCase
             'sourceUrl' => 'https://linkedin.com/in/claire',
             'rating' => 5,
         ]);
-        $review->select($this->owner(), $this->at('2026-12-02 10:00:00'));
+        $review->select(1, $this->owner(), $this->at('2026-12-02 10:00:00'));
         $this->reviews()->save($review);
         $this->entityManager()->clear();
 
@@ -136,7 +136,7 @@ final class ReviewRepositoryTest extends KernelTestCase
         foreach (['Ancien' => '2025-01-01', 'Non retenu' => '2026-11-01', 'Récent' => '2026-10-01', 'Moyen' => '2026-03-01', 'Sans date' => null] as $author => $receivedOn) {
             $review = $this->newReview($author, $receivedOn);
             if ('Non retenu' !== $author) {
-                $review->select($this->owner(), $this->at('2026-12-02 09:00:00'));
+                $review->select(1, $this->owner(), $this->at('2026-12-02 09:00:00'));
                 $this->reviews()->save($review);
             }
         }
@@ -183,7 +183,7 @@ final class ReviewRepositoryTest extends KernelTestCase
     public function testPagesPortReturnsSelectedReviewsAsPublicReviews(): void
     {
         $review = $this->newReview('Claire', '2026-11-02', data: ['authorRole' => 'CTO', 'sourceUrl' => 'https://malt.fr/x', 'rating' => 4]);
-        $review->select($this->owner(), $this->at('2026-12-02 09:00:00'));
+        $review->select(1, $this->owner(), $this->at('2026-12-02 09:00:00'));
         $this->reviews()->save($review);
         $this->newReview('Non retenu', '2026-11-03');
 

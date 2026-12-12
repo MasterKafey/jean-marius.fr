@@ -16,6 +16,7 @@ use App\Reviews\Application\ListReviews;
 use App\Reviews\Application\ReviewView;
 use App\Reviews\Infrastructure\Http\Admin\Schema\EditReviewRequestSchema;
 use App\Reviews\Infrastructure\Http\Admin\Schema\ReviewContentInputSchema;
+use App\Reviews\Infrastructure\Http\Admin\Schema\ReviewVersionRequestSchema;
 use App\Reviews\Infrastructure\Http\Admin\Schema\ReviewViewSchema;
 use App\Shared\Application\RequestShape;
 use App\Shared\Infrastructure\Http\JsonBody;
@@ -81,7 +82,7 @@ final readonly class ReviewsController
     #[Route('/api/admin/reviews/{id}', name: 'api_admin_reviews_edit', methods: ['PUT'])]
     #[OA\Put(
         operationId: 'editReview',
-        description: 'Seuls les champs présents changent. Sur un avis affiché, l\'agent ne peut pas changer le texte, l\'auteur ni son rôle (403) ; les autres champs restent ouverts. Changer la plateforme seule revérifie le lien conservé (422 sur sourceUrl). Sans changement réel, rien n\'est écrit et la version ne bouge pas.',
+        description: 'Seuls les champs présents changent. Sur un avis affiché, l\'agent ne peut changer aucun champ (403) : il le retire du site, le modifie, et Jean seul le réaffiche. Changer la plateforme seule revérifie le lien conservé (422 sur sourceUrl). Sans changement réel, rien n\'est écrit et la version ne bouge pas.',
         summary: 'Modifie un avis.',
         security: [['bearer' => []]],
         tags: ['Avis'],
@@ -90,7 +91,7 @@ final readonly class ReviewsController
     #[OA\Response(response: 200, description: 'Avis modifié, ou inchangé.', content: new OA\JsonContent(ref: new Model(type: ReviewViewSchema::class)))]
     #[OA\Response(response: 400, description: 'Corps JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
-    #[OA\Response(response: 403, description: 'Action réservée au compte de Jean : l\'agent change les mots d\'un avis affiché.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 403, description: 'Action réservée au compte de Jean : l\'agent change un champ d\'un avis affiché.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 404, description: 'Avis introuvable.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 409, description: 'Version périmée : l\'avis a été modifié entre-temps.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 422, description: 'Données invalides. Champs possibles : version, changes, text, author, authorRole, source, sourceUrl, rating, receivedOn.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
@@ -111,26 +112,32 @@ final readonly class ReviewsController
     }
 
     #[Route('/api/admin/reviews/{id}/select', name: 'api_admin_reviews_select', methods: ['POST'])]
-    #[OA\Post(operationId: 'selectReview', description: 'Immédiat, sans révision. Réservé à Jean : l\'agent prépare les avis, Jean seul les publie. Sans effet si l\'avis est déjà affiché.', summary: 'Affiche un avis sur le site (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Avis'])]
+    #[OA\Post(operationId: 'selectReview', description: 'Immédiat, sans révision. Réservé à Jean : l\'agent prépare les avis, Jean seul les publie. Porte la version lue : Jean affiche exactement l\'avis qu\'il a relu. Sans effet si l\'avis est déjà affiché.', summary: 'Affiche un avis sur le site (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Avis'])]
+    #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: ReviewVersionRequestSchema::class)))]
     #[OA\Response(response: 200, description: 'Avis affiché sur le site.', content: new OA\JsonContent(ref: new Model(type: ReviewViewSchema::class)))]
+    #[OA\Response(response: 400, description: 'Corps JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 403, description: 'Action réservée au compte de Jean.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 404, description: 'Avis introuvable.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
-    #[OA\Response(response: 409, description: 'L\'avis a été modifié pendant l\'opération.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
-    public function select(string $id, ChangeReviewSelectionHandler $handler): JsonResponse
+    #[OA\Response(response: 409, description: 'Version périmée : l\'avis a été modifié depuis que Jean l\'a lu.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 422, description: 'Version absente ou mal typée. Champ possible : version.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
+    public function select(string $id, Request $request, ChangeReviewSelectionHandler $handler): JsonResponse
     {
-        return $this->changeSelection($id, true, $handler);
+        return $this->changeSelection($id, true, $request, $handler);
     }
 
     #[Route('/api/admin/reviews/{id}/unselect', name: 'api_admin_reviews_unselect', methods: ['POST'])]
-    #[OA\Post(operationId: 'unselectReview', description: 'Immédiat pour Jean comme pour l\'agent : retirer ne publie rien. Sans effet si l\'avis n\'est pas affiché.', summary: 'Retire un avis du site.', security: [['bearer' => []]], tags: ['Avis'])]
+    #[OA\Post(operationId: 'unselectReview', description: 'Immédiat pour Jean comme pour l\'agent : retirer ne publie rien. Porte la version lue. Sans effet si l\'avis n\'est pas affiché.', summary: 'Retire un avis du site.', security: [['bearer' => []]], tags: ['Avis'])]
+    #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: ReviewVersionRequestSchema::class)))]
     #[OA\Response(response: 200, description: 'Avis retiré du site.', content: new OA\JsonContent(ref: new Model(type: ReviewViewSchema::class)))]
+    #[OA\Response(response: 400, description: 'Corps JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 404, description: 'Avis introuvable.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
-    #[OA\Response(response: 409, description: 'L\'avis a été modifié pendant l\'opération.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
-    public function unselect(string $id, ChangeReviewSelectionHandler $handler): JsonResponse
+    #[OA\Response(response: 409, description: 'Version périmée : l\'avis a été modifié entre-temps.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
+    #[OA\Response(response: 422, description: 'Version absente ou mal typée. Champ possible : version.', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
+    public function unselect(string $id, Request $request, ChangeReviewSelectionHandler $handler): JsonResponse
     {
-        return $this->changeSelection($id, false, $handler);
+        return $this->changeSelection($id, false, $request, $handler);
     }
 
     #[Route('/api/admin/reviews/{id}', name: 'api_admin_reviews_delete', methods: ['DELETE'])]
@@ -149,9 +156,18 @@ final readonly class ReviewsController
         return JsonResponses::noContent();
     }
 
-    private function changeSelection(string $id, bool $selected, ChangeReviewSelectionHandler $handler): JsonResponse
+    /**
+     * Lit {"version": int}, puis change la sélection et son audit dans une transaction.
+     */
+    private function changeSelection(string $id, bool $selected, Request $request, ChangeReviewSelectionHandler $handler): JsonResponse
     {
-        $command = new ChangeReviewSelection($id, $selected, $this->currentActor->get());
+        $violations = [];
+        $version = ReviewInput::version(JsonBody::decode($request), $violations);
+        if ([] !== $violations) {
+            return JsonResponses::violations($violations);
+        }
+
+        $command = new ChangeReviewSelection($id, $selected, $version, $this->currentActor->get());
 
         return JsonResponses::ok($this->entityManager->wrapInTransaction(static fn(): ReviewView => $handler($command)));
     }

@@ -58,7 +58,7 @@ final class ReviewTest extends TestCase
     private function selectedReview(): Review
     {
         $review = $this->review();
-        $review->select(self::owner(), $this->createdAt);
+        $review->select(1, self::owner(), $this->createdAt);
         $review->pullEvents();
 
         return $review;
@@ -111,7 +111,7 @@ final class ReviewTest extends TestCase
         $review = $this->review();
         $review->pullEvents();
 
-        $review->select(self::owner(), $this->later);
+        $review->select(1, self::owner(), $this->later);
 
         self::assertTrue($review->isSelected());
         self::assertSame($this->later, $review->updatedAt());
@@ -124,7 +124,7 @@ final class ReviewTest extends TestCase
         $review->pullEvents();
 
         try {
-            $review->select(self::agent(), $this->later);
+            $review->select(1, self::agent(), $this->later);
             self::fail('Forbidden attendu.');
         } catch (Forbidden $e) {
             self::assertSame('Action réservée au compte de Jean.', $e->getMessage());
@@ -135,10 +135,10 @@ final class ReviewTest extends TestCase
         self::assertSame([], $review->pullEvents());
 
         // Même sur un avis déjà affiché : le droit est vérifié avant l'état.
-        $review->select(self::owner(), $this->later);
+        $review->select(1, self::owner(), $this->later);
         $review->pullEvents();
         $this->expectException(Forbidden::class);
-        $review->select(self::agent(), $this->later);
+        $review->select(1, self::agent(), $this->later);
     }
 
     #[DataProvider('bothRoles')]
@@ -146,7 +146,7 @@ final class ReviewTest extends TestCase
     {
         $review = $this->selectedReview();
 
-        $review->unselect($actor, $this->later);
+        $review->unselect(1, $actor, $this->later);
 
         self::assertFalse($review->isSelected());
         self::assertSame($this->later, $review->updatedAt());
@@ -158,14 +158,14 @@ final class ReviewTest extends TestCase
         $review = $this->review();
         $review->pullEvents();
 
-        $review->unselect(self::agent(), $this->later);
+        $review->unselect(1, self::agent(), $this->later);
         self::assertFalse($review->isSelected());
         self::assertSame([], $review->pullEvents());
         self::assertSame($this->createdAt, $review->updatedAt());
 
-        $review->select(self::owner(), $this->later);
+        $review->select(1, self::owner(), $this->later);
         $review->pullEvents();
-        $review->select(self::owner(), $this->later->modify('+1 hour'));
+        $review->select(1, self::owner(), $this->later->modify('+1 hour'));
         self::assertTrue($review->isSelected());
         self::assertSame([], $review->pullEvents());
         self::assertSame($this->later, $review->updatedAt());
@@ -216,7 +216,7 @@ final class ReviewTest extends TestCase
      * @param array<string, mixed> $changes
      */
     #[DataProvider('protectedChanges')]
-    public function testAgentCannotChangeTheWordsOfASelectedReview(array $changes): void
+    public function testAgentCannotChangeAnyFieldOfASelectedReview(array $changes): void
     {
         $review = $this->selectedReview();
 
@@ -229,7 +229,9 @@ final class ReviewTest extends TestCase
 
         self::assertSame('Très bon travail.', $review->content()->text);
         self::assertSame('CTO', $review->content()->authorRole);
+        self::assertSame('https://www.malt.fr/profile/claire', $review->content()->sourceUrl);
         self::assertSame(5, $review->content()->rating);
+        self::assertSame('2026-11-02', $review->content()->receivedOn?->format('Y-m-d'));
         self::assertSame([], $review->pullEvents());
     }
 
@@ -238,32 +240,51 @@ final class ReviewTest extends TestCase
         $review = $this->selectedReview();
 
         // Retirer puis réécrire reste permis ; remettre l'avis en ligne, non.
-        $review->unselect(self::agent(), $this->later);
+        $review->unselect(1, self::agent(), $this->later);
         $review->edit(['text' => 'Réécrit par l\'agent.'], 1, self::agent(), $this->later);
 
         try {
-            $review->select(self::agent(), $this->later);
+            $review->select(1, self::agent(), $this->later);
             self::fail('Forbidden attendu.');
         } catch (Forbidden) {
             self::assertFalse($review->isSelected());
         }
     }
 
-    public function testAgentCanEditOtherFieldsOfASelectedReviewAndResendTheSameWords(): void
+    public function testAgentCanResendTheSameContentOfASelectedReview(): void
     {
         $review = $this->selectedReview();
 
         $review->edit(
-            ['text' => 'Très bon travail.', 'author' => ' Claire ', 'authorRole' => 'CTO', 'source' => 'codeur', 'sourceUrl' => 'https://www.codeur.com/-claire', 'rating' => 4, 'receivedOn' => '2026-11-03'],
+            ['text' => 'Très bon travail.', 'author' => ' Claire ', 'authorRole' => 'CTO', 'source' => 'malt', 'sourceUrl' => 'https://www.malt.fr/profile/claire', 'rating' => 5, 'receivedOn' => '2026-11-02'],
             1,
             self::agent(),
             $this->later,
         );
 
-        self::assertSame('codeur', $review->content()->source->value);
         self::assertTrue($review->isSelected());
-        $audit = $this->audit($review->pullEvents());
-        self::assertSame(['rating', 'receivedOn', 'source', 'sourceUrl'], $audit[0]['payload']['fields']);
+        self::assertSame([], $review->pullEvents());
+    }
+
+    public function testCrlfLineEndingsAreTheSameContent(): void
+    {
+        $content = ReviewContent::fromArray([
+            'text' => "Très bon travail.\nClair et rapide.",
+            'author' => 'Claire',
+            'source' => 'malt',
+            'sourceUrl' => 'https://www.malt.fr/profile/claire',
+        ], $this->createdAt);
+        $review = Review::create(self::ID, $content, self::agent(), $this->createdAt);
+        $review->select(1, self::owner(), $this->createdAt);
+        $review->pullEvents();
+
+        // Un formulaire envoie les fins de ligne d'une zone de texte en CRLF.
+        $review->edit(['text' => "Très bon travail.\r\nClair et rapide.\r\n"], 1, self::agent(), $this->later);
+        self::assertSame([], $review->pullEvents());
+
+        $review->edit(['text' => "Très bon travail.\rClair et rapide."], 1, self::agent(), $this->later);
+        self::assertSame([], $review->pullEvents());
+        self::assertSame("Très bon travail.\nClair et rapide.", $review->content()->text);
     }
 
     public function testOwnerCanChangeTheWordsOfASelectedReview(): void
@@ -275,6 +296,36 @@ final class ReviewTest extends TestCase
         self::assertSame('Corrigé.', $review->content()->text);
         self::assertNull($review->content()->authorRole);
         self::assertTrue($review->isSelected());
+    }
+
+    public function testSelectAndUnselectCheckTheVersion(): void
+    {
+        $review = $this->review();
+        $review->pullEvents();
+
+        try {
+            $review->select(2, self::owner(), $this->later);
+            self::fail('StaleVersion attendu.');
+        } catch (StaleVersion) {
+            self::assertFalse($review->isSelected());
+        }
+
+        // Le droit passe avant la version : l'agent reçoit toujours 403.
+        try {
+            $review->select(2, self::agent(), $this->later);
+            self::fail('Forbidden attendu.');
+        } catch (Forbidden) {
+            self::assertFalse($review->isSelected());
+        }
+
+        $review->select(1, self::owner(), $this->later);
+        try {
+            $review->unselect(2, self::agent(), $this->later);
+            self::fail('StaleVersion attendu.');
+        } catch (StaleVersion) {
+            self::assertTrue($review->isSelected());
+        }
+        self::assertCount(1, $review->pullEvents());
     }
 
     public function testStaleVersionIsCheckedFirst(): void
