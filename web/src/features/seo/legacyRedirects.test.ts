@@ -10,7 +10,8 @@ function resolve(path: string, query: Record<string, string> = {}) {
     const hasOk = (rule.has ?? []).every((h) => h.key in query);
     if (!hasOk) continue;
     const m = match(rule.source, {
-      sensitive: true,
+      sensitive: false,
+      delimiter: "/",
       strict: true,
       decode: decodeURIComponent,
     })(path);
@@ -44,7 +45,6 @@ const TABLE: [string, string][] = [
   ["/category/snippets", "/articles"],
   ["/category/non-classe", "/articles"],
   ["/category/evenement", "/articles/archilan"],
-  ["/contact", "/contact"],
   ["/2023/05", "/articles"],
   ["/2023", "/articles"],
   ["/page/2", "/articles"],
@@ -93,12 +93,33 @@ describe("legacyRedirects", () => {
     expect(resolve("/media/fichier/")).toBeNull();
   });
 
-  it.each(["/wp-login.php", "/wp-admin/", "/xmlrpc.php", "/offre", "/"])(
-    "ne redirige pas %s",
-    (path) => {
-      expect(resolve(path)).toBeNull();
-    },
-  );
+  it.each([
+    "/wp-login.php",
+    "/wp-admin/",
+    "/xmlrpc.php",
+    "/offre",
+    "/contact",
+    "/",
+    "/_next/static/x/",
+    "/media/fichier/",
+  ])("ne redirige pas %s", (path) => {
+    expect(resolve(path)).toBeNull();
+    expect(resolve(path.toUpperCase())).toBeNull();
+  });
+
+  it("redirige /contact/ vers /contact", () => {
+    expect(resolve("/contact/")).toEqual({
+      destination: "/contact",
+      statusCode: 301,
+    });
+  });
+
+  it("est insensible a la casse comme Next", () => {
+    expect(resolve("/2026/04/18/ODIN/")).toEqual({
+      destination: "/realisations/odin",
+      statusCode: 301,
+    });
+  });
 
   it("utilise statusCode 301 et jamais permanent", () => {
     for (const rule of legacyRedirects()) {
