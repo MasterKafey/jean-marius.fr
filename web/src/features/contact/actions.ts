@@ -48,12 +48,18 @@ async function proxyHeaders(): Promise<{
   return { "X-Client-Ip": ip, "X-Contact-Proxy-Key": secret };
 }
 
+/**
+ * Echec : saisie rendue, et le jeton a reutiliser. Celui de l'envoi est
+ * toujours renvoye, sinon le formulaire reprendrait le jeton du rendu, peut-etre
+ * expire et deja remplace (boucle « page restee ouverte longtemps »).
+ */
 function failed(
   values: ContactValues,
+  token: string,
   formError: string,
   errors: ContactState["errors"] = {},
 ): ContactState {
-  return { status: "failed", values, errors, formError };
+  return { status: "failed", values, errors, formError, token };
 }
 
 /** Violations d'un 422 rangees sous leur champ (chemins nus de l'API). */
@@ -114,10 +120,7 @@ export async function submitContact(
         token: null,
       };
     }
-    return {
-      ...failed(values, CONTACT_STALE_TOKEN_MESSAGE),
-      token: fresh,
-    };
+    return failed(values, fresh, CONTACT_STALE_TOKEN_MESSAGE);
   }
 
   let result;
@@ -134,7 +137,7 @@ export async function submitContact(
     });
   } catch {
     console.error("submitContact: API unreachable");
-    return failed(values, CONTACT_UNAVAILABLE_MESSAGE);
+    return failed(values, token, CONTACT_UNAVAILABLE_MESSAGE);
   }
 
   const { status } = result.response;
@@ -144,12 +147,12 @@ export async function submitContact(
   if (status === 422) {
     const errors = fieldErrors(result.error);
     if (Object.keys(errors).length > 0) {
-      return failed(values, CONTACT_FIX_FIELDS_MESSAGE, errors);
+      return failed(values, token, CONTACT_FIX_FIELDS_MESSAGE, errors);
     }
   }
   if (status === 429) {
-    return failed(values, rateLimitMessage(result.error));
+    return failed(values, token, rateLimitMessage(result.error));
   }
   console.error(`submitContact: unexpected API response (${status})`);
-  return failed(values, CONTACT_UNAVAILABLE_MESSAGE);
+  return failed(values, token, CONTACT_UNAVAILABLE_MESSAGE);
 }
