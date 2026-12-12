@@ -21,8 +21,26 @@ docker compose up
 - API : http://localhost:8080 (santé : `curl localhost:8080/api/health` renvoie `{"status":"ok"}`)
 - Front : http://localhost:3000
 - PostgreSQL 17 : `localhost:5432`
+- Mailpit (e-mails de développement, dont les notifications de contact) : `http://localhost:${MAILPIT_PORT:-8025}`
 
-Si le port 5432 est déjà pris sur votre machine : `DB_PORT=5433 docker compose up`.
+Si le port 5432 est déjà pris sur votre machine : `DB_PORT=5433 docker compose up`. Si 8025 l'est aussi (une autre boîte Mailpit) : `MAILPIT_PORT=8026`.
+
+### Page contact
+
+Le formulaire de `/contact` enregistre chaque message, puis prévient Jean par e-mail. Aucune vraie adresse ni aucun vrai secret n'est versionné : en développement et en e2e, toutes les valeurs sont factices.
+
+| Variable | Côté | Rôle | Développement (`api/.env`, `compose.yaml`) | E2e (`compose.e2e.yaml`) |
+| --- | --- | --- | --- | --- |
+| `MAILER_DSN` | API | transport des e-mails | `smtp://mailpit:1025` | `smtp://mailpit:1025` |
+| `SITE_URL` | API | base du lien `<SITE_URL>/admin/messages/<id>` de la notification | `http://localhost:3000` | `http://localhost:3000` |
+| `CONTACT_NOTIFY_TO` | API | destinataire de la notification | `jean@example.com` | `jean@example.com` |
+| `CONTACT_NOTIFY_FROM` | API | expéditeur, l'adresse du site (jamais celle du visiteur, qui est en `Reply-To`) | `site@example.com` | `site@example.com` |
+| `CONTACT_PROXY_SECRET` | API **et** web | secret partagé qui rend fiable l'IP du visiteur transmise par le front (`X-Client-Ip`) | `dev-only-secret` | `e2e-only-not-a-secret` |
+| `CONTACT_RATE_LIMIT` | API | envois acceptés par heure et par IP de visiteur | `5` | `3` |
+
+`CONTACT_PROXY_SECRET` doit avoir **la même valeur** dans l'API et dans le front. Sans lui (absent d'un côté, ou différent), l'API ignore l'IP transmise et compte celle de la requête, c'est-à-dire celle du front : **tous les visiteurs partagent alors un seul quota**, et quelques envois suffisent à bloquer le formulaire pour tout le monde. En production, c'est une vraie valeur aléatoire, injectée dans les deux services. Le front prend l'entrée la plus à droite de `X-Forwarded-For`, celle posée par l'unique proxy de confiance placé devant lui.
+
+Au-delà de la limite, l'API répond 429 et le visiteur lit « Trop de messages envoyés. Réessayez dans une heure. ». Un envoi dont le champ piège est rempli, ou envoyé moins de 3 secondes après l'affichage du formulaire, reçoit la même confirmation qu'un envoi réel, sans rien enregistrer ni envoyer.
 
 ### Dépendances PHP
 
@@ -39,6 +57,12 @@ docker compose build api && docker compose down && docker volume rm <projet>_api
 L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET` et `DATABASE_URL` **doivent** être injectés en variables d'environnement réelles ; s'ils manquent, l'application refuse de démarrer au lieu d'utiliser des valeurs de développement.
 
 `var/media` (images envoyées) et `var/locks` (verrou du réencodage des images) doivent être inscriptibles par l'utilisateur du serveur ; `var/media` doit en plus survivre aux déploiements.
+
+Les messages de contact ne sont pas gardés plus de 12 mois : un cron quotidien les purge, par exemple à 3 h 15 :
+
+```cron
+15 3 * * * cd /app && php bin/console app:contact:purge
+```
 
 ## Quality gates
 
@@ -86,12 +110,17 @@ Si le port 3000 est occupé : `WEB_PORT=3100` au démarrage de la stack, puis `E
 pnpm lhci --collect.url=http://localhost:3100/ \
   --collect.url=http://localhost:3100/offre \
   --collect.url=http://localhost:3100/articles \
-  --collect.url=http://localhost:3100/articles/article-de-demonstration
+  --collect.url=http://localhost:3100/articles/article-de-demonstration \
+  --collect.url=http://localhost:3100/contact
 ```
+
+Si le port 5499 de la base e2e est occupé : `DB_PORT=5433` au démarrage. La boîte Mailpit de la stack e2e écoute sur le port hôte 8026 (8025 est souvent pris par une autre boîte de développement) ; les scénarios du contact y lisent les notifications (`GET /api/v1/messages`). Autre port : `MAILPIT_PORT=<port>` au démarrage de la stack **et** pour `pnpm e2e` (ou `E2E_MAILPIT_URL=http://localhost:<port>`).
 
 La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y lancer `composer qa`, qui partage ses données de test avec elle.
 
-Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`), le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie et un article publié dont le slug a changé), puis celui des pages (`app:e2e:seed-pages` : l'accueil de la maquette validée, avec l'étude de cas publiée « archilan.fr » mise en avant, un contenu court pour Offre, À propos et Réalisations, et deux avis de démonstration dont un affiché), que Lighthouse audite aussi. Les trois commandes refusent de tourner hors `APP_ENV=test` et, relancées, ne recréent rien. Les scénarios Playwright préparent chacun leurs propres articles, études de cas et avis par l'API (port 8080, ou `E2E_API_URL`) ou l'administration, avec des slugs et des textes uniques, et les suppriment à la fin (réussite ou échec) ; une page qu'ils modifient est remise dans l'état lu avant le test. Ils ne dépendent ni de leur ordre ni d'une exécution précédente, et une stack réutilisée retrouve le contenu semé.
+Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`), le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie et un article publié dont le slug a changé), celui des pages (`app:e2e:seed-pages` : l'accueil de la maquette validée, avec l'étude de cas publiée « archilan.fr » mise en avant, un contenu court pour Offre, À propos et Réalisations, et deux avis de démonstration dont un affiché), que Lighthouse audite aussi, puis deux messages de contact fictifs, l'un lu, l'autre non lu (`app:e2e:seed-contact`, adresses en `@e2e.test`). Les quatre commandes refusent de tourner hors `APP_ENV=test` et, relancées, ne recréent rien. Les scénarios Playwright préparent chacun leurs propres articles, études de cas et avis par l'API (port 8080, ou `E2E_API_URL`) ou l'administration, avec des slugs et des textes uniques, et les suppriment à la fin (réussite ou échec) ; une page qu'ils modifient est remise dans l'état lu avant le test, et les messages de contact qu'ils envoient (objet unique) sont supprimés. Ils ne dépendent ni de leur ordre ni d'une exécution précédente, et une stack réutilisée retrouve le contenu semé.
+
+La stack e2e limite le formulaire de contact à 3 envois par heure et par IP (`CONTACT_RATE_LIMIT=3`) pour tester le refus du quatrième. Chaque scénario du contact se présente avec sa propre IP (en-tête `X-Forwarded-For`, différent par projet et par test) : il n'épuise pas le quota des autres, et les projets `mobile` et `desktop` ne se gênent pas. Comme un vrai visiteur, chaque scénario attend que le jeton du formulaire ait plus de 3 secondes avant d'envoyer.
 
 ## Piloter le site avec un agent
 
@@ -131,6 +160,8 @@ Toute action d'un agent est enregistrée dans le journal d'audit, avec l'acteur 
 ### Ce que seul le propriétaire peut faire
 
 Dépublier ou supprimer un article, valider ou rejeter une révision, changer les réglages, renommer ou supprimer une catégorie. L'API refuse ces actions au compte agent (403, « Action réservée au compte de Jean. ») et l'administration ne les lui propose pas.
+
+**L'agent n'a aucun accès aux messages de contact.** Ils contiennent les données personnelles des visiteurs : liste, détail, compteur des non lus, changement de statut et suppression (`/api/admin/contact-messages*`) lui répondent 403 (`{"error": "forbidden"}`, « Action réservée au compte de Jean. »), et l'administration ne lui montre ni le lien « Messages » ni le badge. Seul Jean lit les messages dans `/admin/messages`, les marque « Lu » ou « Traité » et les supprime.
 
 ### Par l'API
 
@@ -184,7 +215,10 @@ L'administration n'ouvre **aucune boîte de dialogue** (`alert`, `confirm`, `pro
 
 ## Piloter les pages avec un agent
 
-Les pages fixes du site sont `accueil` (`/`), `offre` (`/offre`), `a-propos` (`/a-propos`) et `realisations` (`/realisations`). Chacune est une liste ordonnée de **blocs typés**, toujours en ligne : il n'y a rien à publier.
+Les pages fixes du site sont `accueil` (`/`), `offre` (`/offre`), `a-propos` (`/a-propos`), `realisations` (`/realisations`), `contact` (`/contact`) et `mentions-legales` (`/mentions-legales`). Chacune est une liste ordonnée de **blocs typés**, toujours en ligne : il n'y a rien à publier.
+
+- **`contact`** : les blocs (par exemple une accroche et un texte d'introduction) s'affichent en tête. Le formulaire, la phrase sur les données, la disponibilité et les liens Malt et LinkedIn viennent toujours ensuite : ce ne sont pas des blocs, ils ne se modifient pas par l'API. Vide, la page montre le titre « Contact », puis le formulaire.
+- **`mentions-legales`** : liée dans le pied de page. Les textes légaux sont **saisis par Jean** dans l'admin et ne sont **jamais versionnés** dans ce dépôt (ni seed, ni fixture, ni exemple) ; un agent peut proposer une mise en forme en révision, jamais inventer ces mentions. Vide, la page indique que les mentions sont en cours de rédaction.
 
 | Méthode et route | Rôle |
 | --- | --- |
