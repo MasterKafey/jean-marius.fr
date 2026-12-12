@@ -6,9 +6,13 @@ import { formatReceivedAt, statusLabel } from "./labels";
 /** Messages dans l'ordre de l'API ; le statut est toujours en texte. */
 export function MessageList({
   messages,
-}: Readonly<{ messages: components["schemas"]["ContactMessageView"][] }>) {
+  emptyText = "Aucun message.",
+}: Readonly<{
+  messages: components["schemas"]["ContactMessageView"][];
+  emptyText?: string;
+}>) {
   if (messages.length === 0) {
-    return <p>Aucun message.</p>;
+    return <p>{emptyText}</p>;
   }
   return (
     <table className={styles.table}>

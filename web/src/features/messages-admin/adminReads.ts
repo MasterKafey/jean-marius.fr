@@ -8,9 +8,13 @@ type MessageView = components["schemas"]["ContactMessageView"];
 /** Messages de Jean, non lus d'abord ; `"forbidden"` pour l'agent, `null` si la lecture echoue. */
 export async function listContactMessages(
   token: string,
+  statut?: "indesirable",
 ): Promise<MessageView[] | "forbidden" | null> {
   const result = await read("listContactMessages", (init) =>
-    adminApi(token).GET("/api/admin/contact-messages", init),
+    adminApi(token).GET("/api/admin/contact-messages", {
+      ...init,
+      params: { query: statut === undefined ? {} : { statut } },
+    }),
   );
   if (result === null) {
     return null;

@@ -104,6 +104,74 @@ describe("messages list page", () => {
   });
 });
 
+describe("messages tabs", () => {
+  function tab(name: string) {
+    return screen.getByRole("link", { name });
+  }
+
+  it("shows two real links, Messages current by default", async () => {
+    vi.mocked(listContactMessages).mockResolvedValue([]);
+    render(await MessagesPage({ searchParams: noParams }));
+    expect(tab("Messages")).toHaveAttribute("href", "/admin/messages");
+    expect(tab("Messages")).toHaveAttribute("aria-current", "page");
+    expect(tab("Indésirables")).toHaveAttribute(
+      "href",
+      "/admin/messages?statut=indesirable",
+    );
+    expect(tab("Indésirables")).not.toHaveAttribute("aria-current");
+    expect(listContactMessages).toHaveBeenLastCalledWith("tok", undefined);
+  });
+
+  it("lists only spam on the Indésirables tab", async () => {
+    vi.mocked(listContactMessages).mockResolvedValue([
+      messageView({ status: "indesirable" }),
+    ]);
+    render(
+      await MessagesPage({
+        searchParams: Promise.resolve({ statut: "indesirable" }),
+      }),
+    );
+    expect(listContactMessages).toHaveBeenLastCalledWith("tok", "indesirable");
+    expect(tab("Indésirables")).toHaveAttribute("aria-current", "page");
+    expect(tab("Messages")).not.toHaveAttribute("aria-current");
+    expect(screen.getByText("Indésirable")).toBeInTheDocument();
+  });
+
+  it("falls back to Messages on an unknown statut, never forwarded", async () => {
+    vi.mocked(listContactMessages).mockResolvedValue([]);
+    render(
+      await MessagesPage({
+        searchParams: Promise.resolve({ statut: "lu" }),
+      }),
+    );
+    expect(listContactMessages).toHaveBeenLastCalledWith("tok", undefined);
+    expect(tab("Messages")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("says when there is no spam", async () => {
+    vi.mocked(listContactMessages).mockResolvedValue([]);
+    render(
+      await MessagesPage({
+        searchParams: Promise.resolve({ statut: "indesirable" }),
+      }),
+    );
+    expect(screen.getByText("Aucun message indésirable.")).toBeInTheDocument();
+  });
+
+  it("keeps the owner-only message for the agent on the spam tab", async () => {
+    session("agent");
+    vi.mocked(listContactMessages).mockResolvedValue("forbidden");
+    render(
+      await MessagesPage({
+        searchParams: Promise.resolve({ statut: "indesirable" }),
+      }),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Action réservée au compte de Jean.",
+    );
+  });
+});
+
 describe("message page", () => {
   const params = Promise.resolve({ id: ID });
 
