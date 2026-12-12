@@ -360,6 +360,16 @@ final class SubmitContactMessageTest extends WebTestCase
         self::assertEmailCount(0);
     }
 
+    public function testAddressInAngleBracketsIsAcceptedAndNotified(): void
+    {
+        $this->submitValid(['subject' => 'Contact <contact@societe.example>', 'message' => "Bonjour,\nJean <jean@example.com>"]);
+
+        $this->assertReceived();
+        self::assertCount(1, $this->stored());
+        self::assertSame([], $this->spam());
+        self::assertEmailCount(1);
+    }
+
     public function testSameTextResentIsQuarantined(): void
     {
         $this->submitValid(['message' => 'Bonjour Jean, un projet de site.']);
