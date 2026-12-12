@@ -8,7 +8,8 @@
 # WEB_PORT (defaut 3000) : port hote du front, a changer si 3000 est occupe
 # (alors E2E_BASE_URL=http://localhost:<port> pour Playwright).
 # DB_PORT (defaut 5499 ici) : port hote de la base ; 5432 est souvent occupe.
-# MAILPIT_PORT (defaut 8025) : port hote de l'interface Mailpit, si 8025 est occupe.
+# MAILPIT_PORT (defaut 8026 ici) : port hote de Mailpit ; 8025 est souvent pris par la
+# boite d'un autre projet (alors MAILPIT_PORT ou E2E_MAILPIT_URL pour Playwright aussi).
 services:
   db:
     ports: !override
@@ -31,6 +32,10 @@ services:
       TEST_CLOCK_NOW: now
       # Notifications de contact capturées par Mailpit (et non null://, valeur de .env.test).
       MAILER_DSN: smtp://mailpit:1025
+      # Limite basse pour tester le refus (4e envoi) ; chaque spec pose sa propre IP.
+      CONTACT_RATE_LIMIT: "3"
+      # Valeur factice, identique cote web : X-Client-Ip est pris en compte.
+      CONTACT_PROXY_SECRET: e2e-only-not-a-secret
     depends_on:
       mailpit:
         condition: service_started
@@ -53,6 +58,7 @@ services:
         php bin/console app:e2e:seed --no-interaction &&
         php bin/console app:e2e:seed-blog --no-interaction &&
         php bin/console app:e2e:seed-pages --no-interaction &&
+        php bin/console app:e2e:seed-contact --no-interaction &&
         exec frankenphp run --config /etc/caddy/Caddyfile --adapter caddyfile
     healthcheck:
       test: ["CMD", "php", "-r", "exit(false === @file_get_contents('http://localhost:8080/api/health') ? 1 : 0);"]
@@ -62,9 +68,11 @@ services:
       start_period: 20s
 
   # Boîte de réception jetable (messages en mémoire) : l'API de Mailpit est sur
-  # http://localhost:${MAILPIT_PORT:-8025}/api/v1 pour vérifier les notifications.
+  # http://localhost:${MAILPIT_PORT:-8026}/api/v1 pour vérifier les notifications.
   mailpit:
     image: axllent/mailpit:v1.28.0
+    ports: !override
+      - "${MAILPIT_PORT:-8026}:8025"
 
   web:
     build:
@@ -74,6 +82,8 @@ services:
       - "${WEB_PORT:-3000}:3000"
     environment:
       API_INTERNAL_URL: http://api:8080
+      # Même valeur factice que l'API : la Server Action transmet l'IP du visiteur.
+      CONTACT_PROXY_SECRET: e2e-only-not-a-secret
     volumes: !reset []
     depends_on: !override
       api:
