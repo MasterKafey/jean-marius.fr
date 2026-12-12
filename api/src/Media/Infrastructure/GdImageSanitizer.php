@@ -32,15 +32,31 @@ final readonly class GdImageSanitizer implements ImageSanitizer
     {
         $lock = $this->acquireLock();
         $previousLimit = ini_get('memory_limit');
-        ini_set('memory_limit', $this->memoryLimit);
+        $raised = $this->needsRaise($previousLimit);
+        if ($raised) {
+            ini_set('memory_limit', $this->memoryLimit);
+        }
 
         try {
             return $this->reencode($path, $mimeType);
         } finally {
-            ini_set('memory_limit', $previousLimit);
+            if ($raised) {
+                ini_set('memory_limit', $previousLimit);
+            }
             flock($lock, \LOCK_UN);
             fclose($lock);
         }
+    }
+
+    /**
+     * Relever seulement : une limite déjà plus haute, ou absente (-1, en CLI et dans les workers),
+     * n'est jamais abaissée.
+     */
+    private function needsRaise(string $current): bool
+    {
+        $currentBytes = ini_parse_quantity($current);
+
+        return -1 !== $currentBytes && $currentBytes < ini_parse_quantity($this->memoryLimit);
     }
 
     /** @return resource */
@@ -51,7 +67,12 @@ final readonly class GdImageSanitizer implements ImageSanitizer
             throw new \RuntimeException('Dossier de verrou impossible à créer.');
         }
         $lock = fopen($this->lockFile, 'c');
-        if (false === $lock || !flock($lock, \LOCK_EX)) {
+        if (false === $lock) {
+            throw new \RuntimeException('Verrou de réencodage impossible à prendre.');
+        }
+        if (!flock($lock, \LOCK_EX)) {
+            fclose($lock);
+
             throw new \RuntimeException('Verrou de réencodage impossible à prendre.');
         }
 

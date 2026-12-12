@@ -15,14 +15,26 @@ final class ImageFixtures
 {
     private function __construct() {}
 
-    /** PNG RVB valide de $width x $height pixels noirs. */
+    /**
+     * PNG RVB valide de $width x $height pixels noirs. Les lignes sont compressées une à une : même
+     * une image de 24 mégapixels ne tient jamais plus d'une ligne en mémoire (Infection tourne à 256M).
+     */
     public static function png(int $width = 2, int $height = 3): string
     {
-        $rows = str_repeat("\x00" . str_repeat("\x00", $width * 3), $height);
+        $row = "\x00" . str_repeat("\x00", $width * 3);
+        $deflate = deflate_init(\ZLIB_ENCODING_DEFLATE);
+        if (false === $deflate) {
+            throw new \RuntimeException('Compression zlib indisponible.');
+        }
+        $data = '';
+        for ($y = 0; $y < $height; ++$y) {
+            $data .= (string) deflate_add($deflate, $row, \ZLIB_NO_FLUSH);
+        }
+        $data .= (string) deflate_add($deflate, '', \ZLIB_FINISH);
 
         return "\x89PNG\r\n\x1a\n"
             . self::chunk('IHDR', pack('NNCCCCC', $width, $height, 8, 2, 0, 0, 0))
-            . self::chunk('IDAT', (string) gzcompress($rows))
+            . self::chunk('IDAT', $data)
             . self::chunk('IEND', '');
     }
 

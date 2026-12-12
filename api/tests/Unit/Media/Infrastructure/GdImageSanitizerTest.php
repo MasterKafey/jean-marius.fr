@@ -16,12 +16,56 @@ final class GdImageSanitizerTest extends TestCase
     /** @var list<string> */
     private array $tempFiles = [];
 
+    /** Un verrou par test : sous paratest, un autre processus ne peut ni le tenir ni l'effacer. */
+    private string $lockFile = '';
+
+    protected function setUp(): void
+    {
+        $lockFile = tempnam(sys_get_temp_dir(), 'media-lock-');
+        self::assertIsString($lockFile);
+        $this->lockFile = $lockFile;
+    }
+
     protected function tearDown(): void
     {
         array_map(unlink(...), array_filter($this->tempFiles, is_file(...)));
-        if (is_file($this->lockFile())) {
-            unlink($this->lockFile());
+        if (is_file($this->lockFile)) {
+            unlink($this->lockFile);
         }
+        if (\in_array(MemoryLimitProbe::SCHEME, stream_get_wrappers(), true)) {
+            stream_wrapper_unregister(MemoryLimitProbe::SCHEME);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function memoryLimits(): iterable
+    {
+        yield 'limite basse : relevée' => ['256M', '512M'];
+        yield 'sans limite : jamais abaissée' => ['-1', '-1'];
+        yield 'limite plus haute : gardée' => ['2G', '2G'];
+        yield 'limite égale : gardée' => ['512M', '512M'];
+    }
+
+    #[DataProvider('memoryLimits')]
+    public function testMemoryLimitDuringReencodeIsOnlyEverRaised(string $current, string $during): void
+    {
+        $before = ini_get('memory_limit');
+        $source = $this->tempFiles[] = ImageFixtures::tempFile(ImageFixtures::png());
+        stream_wrapper_register(MemoryLimitProbe::SCHEME, MemoryLimitProbe::class);
+        MemoryLimitProbe::$observed = null;
+        ini_set('memory_limit', $current);
+
+        try {
+            // GD lit l'image par la sonde : elle note la limite en vigueur pendant le décodage.
+            new GdImageSanitizer($this->lockFile, '512M')->sanitize(MemoryLimitProbe::SCHEME . '://' . $source, 'image/png');
+            self::assertSame($current, ini_get('memory_limit'), 'Limite rétablie après le réencodage.');
+        } finally {
+            ini_set('memory_limit', $before);
+        }
+
+        self::assertSame($during, MemoryLimitProbe::$observed);
     }
 
     public function testMemoryLimitIsRestoredAfterSanitize(): void
@@ -35,7 +79,7 @@ final class GdImageSanitizerTest extends TestCase
 
     public function testMemoryLimitIsRaisedOnlyWhileSanitizing(): void
     {
-        $sanitizer = new GdImageSanitizer($this->lockFile(), '1G');
+        $sanitizer = new GdImageSanitizer($this->lockFile, '1G');
         $before = ini_get('memory_limit');
         $sanitizer->sanitize($this->tempFiles[] = ImageFixtures::tempFile(ImageFixtures::png()), 'image/png');
 
@@ -58,7 +102,7 @@ final class GdImageSanitizerTest extends TestCase
     public function testLockIsReleased(): void
     {
         $this->sanitize(ImageFixtures::png(), 'image/png');
-        $handle = fopen($this->lockFile(), 'c');
+        $handle = fopen($this->lockFile, 'c');
         self::assertIsResource($handle);
 
         try {
@@ -74,7 +118,7 @@ final class GdImageSanitizerTest extends TestCase
             $this->sanitize('pas une image', 'image/jpeg');
         } catch (InvalidUpload) {
         }
-        $handle = fopen($this->lockFile(), 'c');
+        $handle = fopen($this->lockFile, 'c');
         self::assertIsResource($handle);
 
         try {
@@ -97,11 +141,6 @@ final class GdImageSanitizerTest extends TestCase
             @rmdir($dir . '/locks');
             @rmdir($dir);
         }
-    }
-
-    private function lockFile(): string
-    {
-        return sys_get_temp_dir() . '/media-sanitize-test.lock';
     }
 
     public function testJpegLosesItsExifAndGpsBlock(): void
@@ -250,7 +289,7 @@ final class GdImageSanitizerTest extends TestCase
 
     private function sanitize(string $bytes, string $mimeType): SanitizedImage
     {
-        return new GdImageSanitizer($this->lockFile())->sanitize($this->tempFiles[] = ImageFixtures::tempFile($bytes), $mimeType);
+        return new GdImageSanitizer($this->lockFile)->sanitize($this->tempFiles[] = ImageFixtures::tempFile($bytes), $mimeType);
     }
 
     private function decode(string $bytes): \GdImage
