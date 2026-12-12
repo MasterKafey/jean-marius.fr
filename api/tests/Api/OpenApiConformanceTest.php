@@ -8,6 +8,7 @@ use App\Identity\Application\CreateAccount;
 use App\Identity\Application\Login;
 use App\Identity\Infrastructure\Http\LoginThrottle;
 use App\Shared\Domain\ActorRole;
+use App\Tests\Support\AltchaSolver;
 use App\Tests\Support\OpenApiContract;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -627,7 +628,11 @@ final class OpenApiConformanceTest extends WebTestCase
         $clock->sleep(10);
         // IP propre au test : le quota (cache partagé) ne fuit pas d'un worker à l'autre.
         $server = ['REMOTE_ADDR' => \sprintf('10.%d.%d.%d', random_int(0, 255), random_int(0, 255), random_int(1, 254))];
-        $fields = ['name' => 'Claire Martin', 'email' => 'claire@example.com', 'subject' => 'Un projet', 'message' => 'Bonjour', 'website' => '', 'token' => $token];
+        $this->client->request('GET', '/api/contact/challenge', server: $server);
+        $this->assertMatchesContract('/api/contact/challenge', 'get');
+        $challenge = json_decode((string) $this->client->getResponse()->getContent(), true, flags: \JSON_THROW_ON_ERROR);
+        self::assertIsArray($challenge);
+        $fields = ['name' => 'Claire Martin', 'email' => 'claire@example.com', 'subject' => 'Un projet', 'message' => 'Bonjour', 'website' => '', 'token' => $token, 'altcha' => AltchaSolver::solve($challenge)];
 
         $this->client->request('POST', '/api/contact', server: $server, content: json_encode($fields, \JSON_THROW_ON_ERROR));
         $this->assertMatchesContract('/api/contact', 'post', 202);
@@ -640,6 +645,12 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/contact', 'post', 429);
         $this->client->request('POST', '/api/contact', server: $server, content: '{');
         $this->assertMatchesContract('/api/contact', 'post', 400);
+
+        for ($i = 0; $i < 59; ++$i) {
+            $this->client->request('GET', '/api/contact/challenge', server: $server);
+        }
+        $this->client->request('GET', '/api/contact/challenge', server: $server);
+        $this->assertMatchesContract('/api/contact/challenge', 'get', 429);
     }
 
     public function testAdminContactListMatchesContract(): void

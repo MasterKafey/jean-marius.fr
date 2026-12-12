@@ -13,6 +13,9 @@ parameters:
     # quarantaine. Seule valeur par défaut (le handler n'en a pas), surchargée
     # par CONTACT_DAILY_LIMIT.
     env(CONTACT_DAILY_LIMIT): '20'
+    # Contact : difficulté du défi ALTCHA (n tiré entre 0 et cette borne).
+    # Seule valeur par défaut, surchargée par CONTACT_ALTCHA_MAX_NUMBER.
+    env(CONTACT_ALTCHA_MAX_NUMBER): '50000'
 
 services:
     # default configuration for services in *this* file
@@ -42,6 +45,10 @@ services:
     App\Contact\Application\SubmitContactMessageHandler:
         arguments:
             $dailyLimit: '%env(int:CONTACT_DAILY_LIMIT)%'
+
+    App\Contact\Infrastructure\Http\PublicApi\ProofOfWork:
+        arguments:
+            $maxNumber: '%env(int:CONTACT_ALTCHA_MAX_NUMBER)%'
 
     App\AuditLog\Application\RecordAuditEntry:
         tags:

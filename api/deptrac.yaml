@@ -45,7 +45,7 @@ deptrac:
     - { name: Contact.Domain, collectors: [{ type: directory, value: 'src/Contact/Domain/.*' }] }
     - { name: Contact.Application, collectors: [{ type: directory, value: 'src/Contact/Application/.*' }] }
     - { name: Contact.Infrastructure, collectors: [{ type: directory, value: 'src/Contact/Infrastructure/.*' }] }
-    - { name: Vendor, collectors: [{ type: classLike, value: '^(Symfony|Doctrine)\\' }] }
+    - { name: Vendor, collectors: [{ type: classLike, value: '^(Symfony|Doctrine|AltchaOrg)\\' }] }
   ruleset:
     Shared.Domain: []
     Shared.Application: [Shared.Domain]

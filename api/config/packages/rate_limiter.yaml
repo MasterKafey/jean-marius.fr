@@ -13,3 +13,9 @@ framework:
             policy: sliding_window
             limit: '%env(int:CONTACT_RATE_LIMIT)%'
             interval: '1 hour'
+        # Défis ALTCHA du formulaire de contact : 60 par heure et par IP cliente
+        # (ContactThrottle::consumeChallenge), une limite légère.
+        contact_challenge:
+            policy: sliding_window
+            limit: 60
+            interval: '1 hour'

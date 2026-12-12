@@ -372,6 +372,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/contact/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Défi ALTCHA du formulaire de contact.
+         * @description Défi de preuve de travail pour le widget ALTCHA, à résoudre avant l'envoi ; sa solution va dans le champ altcha de POST /api/contact. Valable 20 minutes, une seule fois.
+         */
+        get: operations["getContactChallenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/contact/form-token": {
         parameters: {
             query?: never;
@@ -403,7 +423,7 @@ export interface paths {
         put?: never;
         /**
          * Envoie un message à Jean.
-         * @description Un envoi dont le champ piège est rempli ou dont le jeton est absent, invalide, trop récent ou expiré reçoit la même réponse 202 qu'un envoi reçu, sans rien enregistrer ni envoyer, et ne consomme pas le quota.
+         * @description Un envoi dont le champ piège est rempli ou dont le jeton est absent, invalide, trop récent ou expiré reçoit la même réponse 202 qu'un envoi reçu, sans rien enregistrer ni envoyer, et ne consomme pas le quota. Sans preuve ALTCHA valide (champ altcha), le message est enregistré comme indésirable, sans e-mail, avec la même réponse 202.
          */
         post: operations["submitContactMessage"];
         delete?: never;
@@ -2306,6 +2326,39 @@ export interface components {
              */
             articleCount: number;
         };
+        /** @description Défi ALTCHA (protocole v1 du widget « altcha »), valable 20 minutes : trouver n entre 0 et maxnumber tel que sha256(salt . n) = challenge. */
+        ContactChallengeSchema: {
+            /** @enum {string} */
+            algorithm: "SHA-256";
+            /** @description sha256(salt . n), en hexadécimal. */
+            challenge: string;
+            /**
+             * @description Borne supérieure de n (difficulté).
+             * @example 50000
+             */
+            maxnumber: number;
+            /**
+             * @description Aléa suivi de « ?expires=<instant Unix>& ».
+             * @example 3f1c0e8a9b2d4c6e8f0a1b2c?expires=1797077400&
+             */
+            salt: string;
+            /** @description HMAC-SHA256 du défi, en hexadécimal. */
+            signature: string;
+        };
+        /** @description Trop de défis demandés depuis cette IP cliente dans l'heure. */
+        ContactChallengeRateLimitedSchema: {
+            /**
+             * @description Code d'erreur stable.
+             * @example too_many_challenges
+             * @enum {string}
+             */
+            error: "too_many_challenges";
+            /**
+             * @description Message à montrer tel quel au visiteur.
+             * @example Trop de demandes. Réessayez dans une heure.
+             */
+            message: string;
+        };
         /** @description Jeton du formulaire de contact, valable de 3 secondes à 2 heures après son émission. */
         ContactFormTokenSchema: {
             /** @description « <émission>.<signature> » : instant Unix signé en HMAC-SHA256, en base64url. */
@@ -2334,6 +2387,11 @@ export interface components {
              * @example 1797076800.UNhY4JhezH9gQYqvDMWrWH9CwlcKiECVqejMrND2VFw
              */
             token: string;
+            /**
+             * @description Solution du défi de GET /api/contact/challenge, telle que l'envoie le widget ALTCHA : base64 du JSON {algorithm, challenge, number, salt, signature}. Absente, invalide, expirée ou déjà utilisée : le message est enregistré comme indésirable, sans e-mail, avec la même réponse 202 (y compris au-delà de 1024 caractères).
+             * @example eyJhbGdvcml0aG0iOiJTSEEtMjU2IiwiY2hhbGxlbmdlIjoiLi4uIiwibnVtYmVyIjo0Miwic2FsdCI6Ii4uLiIsInNpZ25hdHVyZSI6Ii4uLiJ9
+             */
+            altcha?: string | null;
         };
         /** @description Envoi reçu. Même réponse pour un envoi écarté par le champ piège ou le jeton. */
         ContactReceivedSchema: {
@@ -3737,6 +3795,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Violations"];
+                };
+            };
+        };
+    };
+    getContactChallenge: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description IP du visiteur, transmise par le front. Prise en compte pour la limite de débit seulement avec X-Contact-Proxy-Key valide. */
+                "X-Client-Ip"?: string;
+                /** @description Secret partagé (CONTACT_PROXY_SECRET) qui rend X-Client-Ip digne de confiance. */
+                "X-Contact-Proxy-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Défi émis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactChallengeSchema"];
+                };
+            };
+            /** @description Trop de demandes. Réessayez dans une heure. */
+            429: {
+                headers: {
+                    /** @description Secondes avant une nouvelle demande. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactChallengeRateLimitedSchema"];
                 };
             };
         };
