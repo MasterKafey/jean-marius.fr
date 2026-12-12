@@ -39,7 +39,7 @@ export function formatReceivedAt(iso: string): string {
 
 /** Lien de reponse ; adresse et objet viennent d'un visiteur : toujours encodes. */
 export function replyHref(email: string, subject: string): string {
-  return `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Re: ${subject}`)}`;
+  return `mailto:${encodeURIComponent(email).replace(/%40/g, "@")}?subject=${encodeURIComponent(`Re: ${subject}`)}`;
 }
 
 export function unreadLabel(count: number): string {

@@ -124,7 +124,7 @@ describe("message page", () => {
     expect(screen.getByText("Objet <i>y</i>")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Répondre" })).toHaveAttribute(
       "href",
-      "mailto:claire%40example.com?subject=Re%3A%20Objet%20%3Ci%3Ey%3C%2Fi%3E",
+      "mailto:claire@example.com?subject=Re%3A%20Objet%20%3Ci%3Ey%3C%2Fi%3E",
     );
     expect(screen.getByText("12/12/2026 à 14:05")).toBeInTheDocument();
     expect(screen.getByText("statut non_lu")).toBeInTheDocument();
