@@ -1,15 +1,23 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArticleList, parsePage } from "@/features/blog/ArticleList";
+import {
+  ArticleList,
+  paginatedPath,
+  parsePage,
+} from "@/features/blog/ArticleList";
 import { getArticles } from "@/features/blog/getArticles";
 import { getCategories } from "@/features/blog/getCategories";
 import { pageMetadata } from "@/features/seo/siteConfig";
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: Readonly<{
+  searchParams: Promise<{ page?: string | string[] }>;
+}>): Promise<Metadata> {
   // `SITE_URL` est lue a la requete : jamais d'evaluation au build.
   await connection();
-  return pageMetadata("/articles", {
+  return pageMetadata(paginatedPath("/articles", (await searchParams).page), {
     title: "Articles",
     description:
       "Les articles de Jean Marius sur l'ingénierie assistée par agents.",

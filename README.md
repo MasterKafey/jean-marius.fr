@@ -77,7 +77,7 @@ Deux variables du front pilotent le référencement. Elles sont lues par le serv
 | `SITE_URL` | Origine publique du site. Elle sert aux URL canoniques, au sitemap, à `robots.txt`, au JSON-LD et aux images de partage. | `http://localhost:3000` | `https://jean-marius.fr`, **obligatoire** |
 | `SITE_INDEXABLE` | Invite les moteurs à indexer le site, seulement si elle vaut exactement `true`. | absente | `true` |
 
-En production, une `SITE_URL` absente ou invalide lève une erreur, et les pages ne s'affichent pas. C'est voulu : de mauvaises URL canoniques coûtent plus cher qu'une erreur visible.
+En production, une `SITE_URL` absente ou invalide lève une erreur, et le front refuse de démarrer. C'est voulu : de mauvaises URL canoniques coûtent plus cher qu'une erreur visible.
 
 `SITE_INDEXABLE=true` ne se met **qu'en production**. Partout ailleurs, la variable reste absente. Chaque page porte alors `<meta name="robots" content="noindex, nofollow">`, et `robots.txt` contient `Disallow: /`. Une préproduction ne peut donc pas être indexée par erreur. L'administration porte toujours `noindex`.
 
