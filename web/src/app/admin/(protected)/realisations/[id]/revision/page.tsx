@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LiveChangedWarning } from "@/features/articles/LiveChangedWarning";
+import { LiveChangedWarning } from "@/features/admin/LiveChangedWarning";
 import { renderPreview } from "@/features/articles/actions";
 import { fromIso } from "@/features/articles/parisDateTime";
 import { RevisionDecision } from "@/features/articles/RevisionDecision";
