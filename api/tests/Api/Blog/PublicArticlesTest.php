@@ -73,21 +73,21 @@ final class PublicArticlesTest extends WebTestCase
         $category = $this->category('Architecture');
         $article = $this->publish($category, 'en-ligne', '2026-12-01T10:00:00+01:00');
         $this->publicGet('/api/articles/en-ligne', '2026-12-10 12:00:00');
-        $detailBefore = $this->withoutUpdatedAt();
+        $detailBefore = (string) $this->client->getResponse()->getContent();
         $this->publicGet('/api/articles');
-        $listBefore = $this->withoutUpdatedAt();
+        $listBefore = (string) $this->client->getResponse()->getContent();
         $this->publicGet('/api/categories');
-        $categoriesBefore = $this->withoutUpdatedAt();
+        $categoriesBefore = (string) $this->client->getResponse()->getContent();
 
         $result = $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => $article['version'], 'changes' => ['title' => 'Titre secret', 'slug' => 'slug-secret', 'body' => 'Contenu secret']]);
         self::assertSame('revision_saved', $result['outcome']);
 
         $this->publicGet('/api/articles/en-ligne', '2026-12-10 12:00:00');
-        self::assertSame($detailBefore, $this->withoutUpdatedAt());
+        self::assertSame($detailBefore, (string) $this->client->getResponse()->getContent());
         $this->publicGet('/api/articles');
-        self::assertSame($listBefore, $this->withoutUpdatedAt());
+        self::assertSame($listBefore, (string) $this->client->getResponse()->getContent());
         $this->publicGet('/api/categories');
-        self::assertSame($categoriesBefore, $this->withoutUpdatedAt());
+        self::assertSame($categoriesBefore, (string) $this->client->getResponse()->getContent());
         $this->publicGet('/api/articles/slug-secret');
         self::assertResponseStatusCodeSame(404);
         self::assertStringNotContainsString('secret', $detailBefore . $listBefore);
@@ -252,6 +252,21 @@ final class PublicArticlesTest extends WebTestCase
         self::assertArrayNotHasKey('version', $view);
     }
 
+    public function testProposingARevisionKeepsPublicUpdatedAtAndApprovingMovesIt(): void
+    {
+        $article = $this->publish($this->category('Architecture'), 'en-ligne', '2026-12-01T10:00:00+01:00');
+        $this->publicGet('/api/articles/en-ligne', '2026-12-10 12:00:00');
+        $before = $this->json()['updatedAt'];
+
+        $saved = $this->ok(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => $article['version'], 'changes' => ['title' => 'Titre révisé']]);
+        $this->publicGet('/api/articles/en-ligne', '2026-12-10 14:00:00');
+        self::assertSame($before, $this->json()['updatedAt']);
+
+        $this->ok(ActorRole::Owner, 'POST', \sprintf('/articles/%s/revision/approve', $this->id($article)), ['version' => $this->at($saved, 'article', 'version')]);
+        $this->publicGet('/api/articles/en-ligne');
+        self::assertSame('2026-12-10T14:00:00+01:00', $this->json()['updatedAt']);
+    }
+
     public function testCategoryWithOnlyScheduledArticlesAppearsOnlyAtPublicationTime(): void
     {
         $this->publish($this->category('Visible'), 'visible', '2026-12-01T10:00:00+01:00');
@@ -295,15 +310,6 @@ final class PublicArticlesTest extends WebTestCase
         }
         self::getContainer()->get(EntityManagerInterface::class)->clear();
         $this->client->request('GET', $path);
-    }
-
-    /**
-     * Corps de la dernière réponse sans `updatedAt` : une révision en attente
-     * date l'agrégat, mais ne change jamais le contenu public.
-     */
-    private function withoutUpdatedAt(): string
-    {
-        return (string) preg_replace('/,"updatedAt":"[^"]*"/', '', (string) $this->client->getResponse()->getContent());
     }
 
     /**

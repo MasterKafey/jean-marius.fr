@@ -195,17 +195,17 @@ final class PublicCaseStudiesTest extends WebTestCase
     {
         $caseStudy = $this->published('2026-12-01T10:00:00+01:00', ['slug' => 'en-ligne']);
         $this->publicGet('/api/case-studies/en-ligne', self::NOW);
-        $detailBefore = $this->rawContentWithoutUpdatedAt();
+        $detailBefore = $this->rawContent();
         $this->publicGet('/api/case-studies');
-        $listBefore = $this->rawContentWithoutUpdatedAt();
+        $listBefore = $this->rawContent();
 
         $result = $this->ok(ActorRole::Agent, 'PUT', '/case-studies/' . $this->id($caseStudy), ['version' => $caseStudy['version'], 'changes' => ['title' => 'Titre secret', 'slug' => 'slug-secret', 'body' => 'Corps secret', 'figures' => []]]);
         self::assertSame('revision_saved', $result['outcome']);
 
         $this->publicGet('/api/case-studies/en-ligne');
-        self::assertSame($detailBefore, $this->rawContentWithoutUpdatedAt());
+        self::assertSame($detailBefore, $this->rawContent());
         $this->publicGet('/api/case-studies');
-        self::assertSame($listBefore, $this->rawContentWithoutUpdatedAt());
+        self::assertSame($listBefore, $this->rawContent());
         $this->publicGet('/api/case-studies/slug-secret');
         self::assertResponseStatusCodeSame(404);
         self::assertStringNotContainsString('secret', $detailBefore . $listBefore);

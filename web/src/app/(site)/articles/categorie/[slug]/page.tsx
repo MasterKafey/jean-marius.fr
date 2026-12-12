@@ -22,6 +22,7 @@ export async function generateMetadata({
   const { slug } = await params;
   const categories = await loadCategories();
   const name = categories?.find((c) => c.slug === slug)?.name;
+  // La canonique ignore volontairement `?page=` : toutes les pages pointent sur la categorie.
   return pageMetadata(`/articles/categorie/${encodeURIComponent(slug)}`, {
     title: name ?? "Articles",
   });

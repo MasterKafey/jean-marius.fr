@@ -40,11 +40,6 @@ trait PublicRequests
         return $data;
     }
 
-    private function rawContentWithoutUpdatedAt(): string
-    {
-        return (string) preg_replace('/,"updatedAt":"[^"]*"/', '', $this->rawContent());
-    }
-
     private function rawContent(): string
     {
         return (string) $this->client->getResponse()->getContent();
