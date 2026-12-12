@@ -225,3 +225,44 @@ export async function publishFromAdmin(page: Page): Promise<void> {
     AFTER_ACTION,
   );
 }
+
+// --- Messages de contact ------------------------------------------------------
+
+export type ContactMessageView = {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  status: "non_lu" | "lu" | "traite";
+};
+
+/** Messages de contact (compte de Jean), non lus d'abord. */
+export function listContactMessages(
+  request: APIRequestContext,
+  token: string,
+): Promise<ContactMessageView[]> {
+  return api<ContactMessageView[]>(
+    request,
+    token,
+    "GET",
+    "/api/admin/contact-messages",
+  );
+}
+
+/** Supprime les messages de cet objet (compte de Jean). Aucun : rien a faire. */
+export async function deleteContactMessages(
+  request: APIRequestContext,
+  token: string,
+  subject: string,
+): Promise<void> {
+  for (const message of await listContactMessages(request, token)) {
+    if (message.subject !== subject) {
+      continue;
+    }
+    const path = `/api/admin/contact-messages/${message.id}`;
+    const response = await request.delete(`${API_URL}${path}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect([204, 404], `DELETE ${path}`).toContain(response.status());
+  }
+}
