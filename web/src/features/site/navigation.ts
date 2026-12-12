@@ -16,8 +16,9 @@ export const LEGAL_NOTICE: NavItem = {
 
 export const SOURCE_CODE_URL = "https://github.com/MasterKafey/jean-marius.fr";
 export const MALT_URL = "https://www.malt.fr/profile/jeanmarius";
-/** Profil LinkedIn, que Jean renseignera : `null`, aucun lien n'est affiche. */
-export const LINKEDIN_URL: string | null = null;
+/** Profil LinkedIn : `null` masque le lien (pied de page et page Contact). */
+export const LINKEDIN_URL: string | null =
+  "https://www.linkedin.com/in/jean-marius";
 
 /**
  * Section courante : le chemin vaut la section ou l'une de ses sous-pages

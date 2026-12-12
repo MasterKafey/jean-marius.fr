@@ -75,7 +75,10 @@ describe("contact page", () => {
       "href",
       "https://www.malt.fr/profile/jeanmarius",
     );
-    expect(screen.queryByRole("link", { name: "LinkedIn" })).toBeNull();
+    expect(screen.getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+      "href",
+      "https://www.linkedin.com/in/jean-marius",
+    );
     expect(
       document.querySelector('input[name="token"]') as HTMLInputElement,
     ).toHaveValue("1797076800.sig");

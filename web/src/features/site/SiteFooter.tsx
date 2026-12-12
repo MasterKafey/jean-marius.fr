@@ -2,6 +2,7 @@ import { NavLink } from "./NavLink";
 import {
   CONTACT,
   LEGAL_NOTICE,
+  LINKEDIN_URL,
   MALT_URL,
   PRIMARY_NAV,
   SOURCE_CODE_URL,
@@ -24,6 +25,11 @@ export function SiteFooter() {
           <a href={MALT_URL} className={styles.link}>
             Malt
           </a>
+          {LINKEDIN_URL === null ? null : (
+            <a href={LINKEDIN_URL} className={styles.link}>
+              LinkedIn
+            </a>
+          )}
           <NavLink href={LEGAL_NOTICE.href} className={styles.link}>
             {LEGAL_NOTICE.label}
           </NavLink>
