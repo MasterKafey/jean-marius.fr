@@ -11,7 +11,9 @@ use App\Pages\Application\GetPage;
 use App\Pages\Application\PageAdminView;
 use App\Pages\Infrastructure\Console\SeedPagesE2eCommand;
 use App\Portfolio\Application\CaseStudyAdminSummary;
+use App\Portfolio\Application\CaseStudyContentView;
 use App\Portfolio\Application\CreateCaseStudyHandler;
+use App\Portfolio\Application\GetCaseStudy;
 use App\Portfolio\Application\ListCaseStudies;
 use App\Portfolio\Application\PublishCaseStudyHandler;
 use App\Reviews\Application\ChangeReviewSelectionHandler;
@@ -152,9 +154,13 @@ final class SeedPagesE2eCommandTest extends KernelTestCase
 
         $this->tester()->execute([]);
 
+        $caseStudies = $this->caseStudies();
+        self::assertNotEmpty($caseStudies);
+        $getCaseStudy = self::getContainer()->get(GetCaseStudy::class);
         $seeded = json_encode([
             array_map(fn(string $key): array => (array) $this->page($key)->content, self::PAGES),
             array_map(static fn(ReviewView $review): array => $review->content, $this->reviews()),
+            array_map(static fn(CaseStudyAdminSummary $study): CaseStudyContentView => $getCaseStudy($study->id)->content, $caseStudies),
         ], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
         foreach (['symfony', 'développeur php', 'full stack', 'fullstack', "ans d'expérience", '€', 'tarif', 'tjm'] as $forbidden) {
             self::assertStringNotContainsString($forbidden, mb_strtolower($seeded), $forbidden);

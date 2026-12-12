@@ -138,7 +138,7 @@ final readonly class DoctrineCaseStudyRepository implements CaseStudyRepository
                     UNION ALL
                     SELECT id, 1 AS priority FROM case_studies WHERE former_slugs @> jsonb_build_array(CAST(:slug AS text))
                 ) found
-                ORDER BY priority
+                ORDER BY priority, id
                 LIMIT 1
                 SQL,
             ['slug' => $slug],

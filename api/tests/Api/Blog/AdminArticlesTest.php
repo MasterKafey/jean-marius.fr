@@ -260,6 +260,17 @@ final class AdminArticlesTest extends WebTestCase
         $this->assertViolations([['field' => 'body', 'message' => "100\u{00A0}000 caractères maximum."]]);
     }
 
+    public function testOversizedBodyOnEditGetsOnlyTheLengthViolation(): void
+    {
+        $article = $this->create(['title' => 'Brouillon']);
+
+        $this->call(ActorRole::Agent, 'PUT', '/articles/' . $this->id($article), ['version' => 1, 'changes' => [
+            'body' => str_pad('![x](https://example.com/a.png)', 100_001, '!['),
+        ]]);
+
+        $this->assertViolations([['field' => 'body', 'message' => "100\u{00A0}000 caractères maximum."]]);
+    }
+
     public function testEditBodyWithForeignImageGets422(): void
     {
         $article = $this->create(['title' => 'Brouillon']);
