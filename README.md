@@ -40,7 +40,7 @@ Le formulaire de `/contact` enregistre chaque message, puis prévient Jean par e
 | `CONTACT_DAILY_LIMIT` | API | messages non indésirables acceptés sur 24 h glissantes, tous visiteurs confondus ; au-delà, quarantaine (`indesirable`, sans e-mail) | `20` | `1000` |
 | `CONTACT_ALTCHA_MAX_NUMBER` | API | difficulté du défi ALTCHA (`GET /api/contact/challenge`) : borne du nombre à trouver ; une solution absente, invalide, expirée (20 min) ou déjà utilisée met le message en quarantaine | `50000` | `50000` |
 
-`CONTACT_PROXY_SECRET` doit avoir **la même valeur** dans l'API et dans le front. Sans lui (absent d'un côté, ou différent), l'API ignore l'IP transmise et compte celle de la requête, c'est-à-dire celle du front : **tous les visiteurs partagent alors un seul quota**, et quelques envois suffisent à bloquer le formulaire pour tout le monde. En production, c'est une vraie valeur aléatoire, injectée dans les deux services. Le front prend l'entrée la plus à droite de `X-Forwarded-For`, celle posée par l'unique proxy de confiance placé devant lui.
+`CONTACT_PROXY_SECRET` doit avoir **la même valeur** dans l'API et dans le front. Sans lui (absent d'un côté, ou différent), l'API ignore l'IP transmise et compte celle de la requête, c'est-à-dire celle du front : **tous les visiteurs partagent alors un seul quota**, et quelques envois suffisent à bloquer le formulaire pour tout le monde. Le quota des défis de preuve de travail (60 par heure) est alors lui aussi partagé par tous les visiteurs : une fois épuisé, chaque message part sans preuve, donc en quarantaine. `CONTACT_PROXY_SECRET` est donc obligatoire en production, dans le service `api` comme dans le service `web`, avec une vraie valeur aléatoire. Le front prend l'entrée la plus à droite de `X-Forwarded-For`, celle posée par l'unique proxy de confiance placé devant lui.
 
 Cela suppose que le front n'est joignable qu'à travers exactement un reverse proxy, qui ajoute l'adresse de son interlocuteur à la fin de `X-Forwarded-For` (par exemple avec nginx : `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`). Next.js ne doit jamais être exposé directement : sinon un visiteur peut falsifier son IP et contourner la limite. Derrière un CDN, l'entrée la plus à droite est celle du CDN, donc tous les visiteurs partagent un seul quota : il faut alors utiliser l'en-tête d'IP cliente que fournit le CDN. Sans `X-Forwarded-For`, ou sans `CONTACT_PROXY_SECRET`, l'API utilise l'IP de la requête, c'est-à-dire celle du conteneur web : un seul quota pour tous.
 
@@ -52,19 +52,21 @@ Un message suspect n'est pas refusé. Il est enregistré en quarantaine, au stat
 
 Un message part en quarantaine dès qu'une de ces cinq règles s'applique :
 
-1. **Balise** : l'objet ou le message contient une balise HTML (`<` suivi d'une lettre ou de `/`) ou du BBCode (`[url`, `[link`, sans tenir compte de la casse).
+1. **Balise** : l'objet ou le message contient une balise HTML (`<` suivi d'une lettre ou de `/`) ou du BBCode (`[url`, `[link`, sans tenir compte de la casse). Une adresse ou une URL entre chevrons, comme `<contact@societe.example>` ou `<https://example.com>`, n'est pas une balise.
 2. **Liens** : le message contient au moins 2 URL (`http://`, `https://` ou `www.`). Une seule passe.
 3. **Doublon** : le même message est déjà arrivé dans les 30 derniers jours. La comparaison ignore la casse, les espaces répétés et les espaces en bord de texte.
 4. **Preuve de travail** : la preuve est absente, invalide, expirée ou déjà utilisée.
-5. **Volume** : plus de 20 messages non indésirables sont déjà arrivés sur les 24 dernières heures (`CONTACT_DAILY_LIMIT`).
+5. **Volume** : 20 messages non indésirables sont déjà arrivés sur les 24 dernières heures (`CONTACT_DAILY_LIMIT`). Le 21e et les suivants partent en quarantaine.
 
-La preuve de travail est auto-hébergée. L'API fournit le défi (`GET /api/contact/challenge`, protocole ALTCHA) et vérifie la solution. Le widget `altcha` est un paquet npm servi par le site. Aucun service tiers, aucun CDN. Le widget est invisible : il calcule la preuve dès l'ouverture de la page, sans case à cocher. Un défi vaut 20 minutes et ne sert qu'une fois. Après chaque envoi, le formulaire en résout un nouveau.
+La preuve de travail est auto-hébergée. L'API fournit le défi (`GET /api/contact/challenge`, protocole ALTCHA) et vérifie la solution. Le widget `altcha` est un paquet npm servi par le site. Aucun service tiers, aucun CDN. Le widget est invisible : il calcule la preuve dès l'ouverture de la page, sans case à cocher. Il est rendu hors du formulaire et ne bloque jamais l'envoi : si la preuve n'est pas prête (calcul en cours, défi indisponible, navigateur sans `crypto.subtle`), le message part sans elle, en quarantaine. Un défi vaut 20 minutes et ne sert qu'une fois. Après chaque envoi, le formulaire en résout un nouveau.
 
 Sans JavaScript, le formulaire fonctionne toujours. Mais le widget ne tourne pas, donc le message part sans preuve, en quarantaine. Jean le retrouve dans l'onglet « Indésirables ».
 
 Pour récupérer un faux positif : dans l'admin, ouvrir l'onglet « Indésirables » (`/admin/messages?statut=indesirable`), ouvrir le message, puis cliquer « Ce n'est pas du spam ». Le message repasse « Non lu » dans l'onglet « Messages ». Le bouton « Marquer comme indésirable » fait l'inverse. Aucun e-mail n'est envoyé après coup.
 
 Les indésirables sont purgés au bout de 30 jours, les autres messages au bout de 12 mois (voir « Production »).
+
+Les 30 jours se comptent depuis la réception du message, pas depuis le changement de statut : un message marqué « indésirable » à la main, reçu il y a plus de 30 jours, est supprimé à la purge de la nuit suivante, sans retour possible.
 
 Deux réglages, côté API :
 
