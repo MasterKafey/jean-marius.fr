@@ -1,0 +1,172 @@
+import { headers } from "next/headers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { submitContact } from "./actions";
+import { INITIAL_CONTACT_STATE } from "./messages";
+
+vi.mock("next/headers", () => ({ headers: vi.fn() }));
+
+function json(status: number, body?: unknown, extra: HeadersInit = {}) {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...extra },
+  });
+}
+
+const typed = {
+  name: "Claire Martin",
+  email: "claire@example.com",
+  subject: "Un projet de refonte",
+  message: "Bonjour,\nj'ai un projet <script>alert(1)</script> 🙂",
+};
+
+function form(fields: Record<string, string> = {}): FormData {
+  const data = new FormData();
+  const all = { ...typed, website: "", token: "1797076800.sig", ...fields };
+  for (const [key, value] of Object.entries(all)) data.set(key, value);
+  return data;
+}
+
+let fetchMock: ReturnType<
+  typeof vi.fn<(request: Request) => Promise<Response>>
+>;
+let respond: () => Response | Promise<Response>;
+
+function sent(): Request {
+  const request = fetchMock.mock.calls[0]?.[0];
+  if (!request) throw new Error("no API call");
+  return request;
+}
+
+beforeEach(() => {
+  vi.stubEnv("API_INTERNAL_URL", "http://api.test:8080");
+  vi.stubEnv("CONTACT_PROXY_SECRET", "test-proxy-secret");
+  vi.mocked(headers).mockResolvedValue(
+    new Headers({ "x-forwarded-for": "10.0.0.1, 203.0.113.7" }) as never,
+  );
+  respond = () => json(202, { status: "received" });
+  fetchMock = vi.fn(async () => respond());
+  vi.stubGlobal("fetch", fetchMock);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("submitContact", () => {
+  it("posts the form with the client IP and the proxy key", async () => {
+    await submitContact(INITIAL_CONTACT_STATE, form());
+
+    const request = sent();
+    expect(request.method).toBe("POST");
+    expect(request.url).toBe("http://api.test:8080/api/contact");
+    expect(request.headers.get("X-Client-Ip")).toBe("203.0.113.7");
+    expect(request.headers.get("X-Contact-Proxy-Key")).toBe(
+      "test-proxy-secret",
+    );
+    expect(await request.clone().json()).toEqual({
+      ...typed,
+      website: "",
+      token: "1797076800.sig",
+    });
+  });
+
+  it("sends the honeypot as typed: the API decides", async () => {
+    await submitContact(
+      INITIAL_CONTACT_STATE,
+      form({ website: "https://spam.example.com" }),
+    );
+    expect(await sent().clone().json()).toMatchObject({
+      website: "https://spam.example.com",
+    });
+  });
+
+  it("sends no client IP when x-forwarded-for is missing", async () => {
+    vi.mocked(headers).mockResolvedValue(new Headers() as never);
+    await submitContact(INITIAL_CONTACT_STATE, form());
+    expect(sent().headers.get("X-Client-Ip")).toBeNull();
+  });
+
+  it("sends no proxy header when the secret is not set", async () => {
+    vi.stubEnv("CONTACT_PROXY_SECRET", "");
+    await submitContact(INITIAL_CONTACT_STATE, form());
+    expect(sent().headers.get("X-Client-Ip")).toBeNull();
+    expect(sent().headers.get("X-Contact-Proxy-Key")).toBeNull();
+  });
+
+  it("returns the confirmation on 202, without the typed values", async () => {
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+    expect(state.status).toBe("sent");
+    expect(state.values).toEqual({
+      name: "",
+      email: "",
+      subject: "",
+      message: "",
+    });
+    expect(state.errors).toEqual({});
+    expect(state.formError).toBeNull();
+  });
+
+  it("maps 422 violations to their fields and keeps the values", async () => {
+    respond = () =>
+      json(422, {
+        error: "validation_failed",
+        violations: [
+          { field: "email", message: "Adresse e-mail invalide." },
+          { field: "message", message: "5000 caractères maximum." },
+        ],
+      });
+
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+
+    expect(state.status).toBe("failed");
+    expect(state.errors).toEqual({
+      email: "Adresse e-mail invalide.",
+      message: "5000 caractères maximum.",
+    });
+    expect(state.formError).toBe("Corrigez les champs signalés.");
+    expect(state.values).toEqual(typed);
+  });
+
+  it("returns the rate limit message on 429 and keeps the values", async () => {
+    respond = () =>
+      json(
+        429,
+        {
+          error: "too_many_messages",
+          message: "Trop de messages envoyés. Réessayez dans une heure.",
+        },
+        { "Retry-After": "3600" },
+      );
+
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+
+    expect(state.status).toBe("failed");
+    expect(state.formError).toBe(
+      "Trop de messages envoyés. Réessayez dans une heure.",
+    );
+    expect(state.values).toEqual(typed);
+  });
+
+  it("says the message could not be sent when the API is down", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+
+    expect(state.status).toBe("failed");
+    expect(state.formError).toBe(
+      "Le message n'a pas pu être envoyé. Réessayez dans quelques minutes.",
+    );
+    expect(state.values).toEqual(typed);
+  });
+
+  it("says the same on any unexpected answer, and logs no personal data", async () => {
+    respond = () => json(500, { error: "internal" });
+
+    const state = await submitContact(INITIAL_CONTACT_STATE, form());
+
+    expect(state.formError).toBe(
+      "Le message n'a pas pu être envoyé. Réessayez dans quelques minutes.",
+    );
+    expect(state.values).toEqual(typed);
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).not.toContain("claire@example.com");
+    expect(logged).not.toContain("Claire Martin");
+  });
+});

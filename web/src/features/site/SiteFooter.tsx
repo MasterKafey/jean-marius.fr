@@ -1,5 +1,11 @@
 import { NavLink } from "./NavLink";
-import { CONTACT, MALT_URL, PRIMARY_NAV, SOURCE_CODE_URL } from "./navigation";
+import {
+  CONTACT,
+  LEGAL_NOTICE,
+  MALT_URL,
+  PRIMARY_NAV,
+  SOURCE_CODE_URL,
+} from "./navigation";
 import styles from "./SiteFooter.module.css";
 
 /** Pied de page : la navigation y est repetee, utilisable sans JavaScript. */
@@ -18,6 +24,9 @@ export function SiteFooter() {
           <a href={MALT_URL} className={styles.link}>
             Malt
           </a>
+          <NavLink href={LEGAL_NOTICE.href} className={styles.link}>
+            {LEGAL_NOTICE.label}
+          </NavLink>
         </nav>
         <nav aria-label="Pied de page" className={styles.nav}>
           {PRIMARY_NAV.map((item) => (
@@ -25,9 +34,9 @@ export function SiteFooter() {
               {item.label}
             </NavLink>
           ))}
-          <a href={CONTACT.href} className={styles.link}>
+          <NavLink href={CONTACT.href} className={styles.link}>
             {CONTACT.label}
-          </a>
+          </NavLink>
         </nav>
       </div>
     </footer>

@@ -45,7 +45,9 @@ export async function requirePage(key: PageKey): Promise<PublicPage> {
 }
 
 /** Libelle de disponibilite, lu seulement si un appel a l'action l'affiche. */
-async function availabilityFor(page: PublicPage): Promise<string | null> {
+export async function availabilityFor(
+  page: PublicPage,
+): Promise<string | null> {
   const wanted = page.blocks.some(
     (block) => block.type === "cta" && block.showAvailability,
   );

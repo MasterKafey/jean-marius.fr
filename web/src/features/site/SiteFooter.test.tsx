@@ -21,7 +21,7 @@ describe("SiteFooter", () => {
       ["Réalisations", "/realisations"],
       ["Articles", "/articles"],
       ["À propos", "/a-propos"],
-      ["Contact", "mailto:jean.marius@dyosis.com"],
+      ["Contact", "/contact"],
     ]);
     expect(within(nav).getByRole("link", { name: "Offre" })).toHaveAttribute(
       "aria-current",
@@ -44,5 +44,13 @@ describe("SiteFooter", () => {
       "https://www.malt.fr/profile/jeanmarius",
     );
     expect(screen.queryByRole("link", { name: "LinkedIn" })).toBeNull();
+  });
+
+  it("links the legal notice, current on its page", () => {
+    vi.mocked(usePathname).mockReturnValue("/mentions-legales");
+    render(<SiteFooter />);
+    const legal = screen.getByRole("link", { name: "Mentions légales" });
+    expect(legal).toHaveAttribute("href", "/mentions-legales");
+    expect(legal).toHaveAttribute("aria-current", "page");
   });
 });

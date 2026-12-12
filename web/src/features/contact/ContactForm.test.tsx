@@ -1,0 +1,214 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { submitContact } from "./actions";
+import { ContactForm } from "./ContactForm";
+import { INITIAL_CONTACT_STATE, type ContactState } from "./messages";
+
+vi.mock("./actions", () => ({ submitContact: vi.fn() }));
+
+const DATA_SENTENCE =
+  "Vos données servent uniquement à vous répondre. Elles sont supprimées au bout de 12 mois.";
+const SENT =
+  "Merci, votre message est bien parti. Je vous réponds sous 48 heures ouvrées.";
+const DOWN =
+  "Le message n'a pas pu être envoyé. Réessayez dans quelques minutes.";
+
+const typed = {
+  name: "Claire Martin",
+  email: "claire@example.com",
+  subject: "Un projet de refonte",
+  message: "Bonjour,\nj'ai un projet.",
+};
+
+function resolveWith(state: Partial<ContactState>) {
+  vi.mocked(submitContact).mockResolvedValue({
+    ...INITIAL_CONTACT_STATE,
+    ...state,
+  });
+}
+
+function fill() {
+  fireEvent.change(screen.getByLabelText("Nom"), {
+    target: { value: typed.name },
+  });
+  fireEvent.change(screen.getByLabelText("E-mail"), {
+    target: { value: typed.email },
+  });
+  fireEvent.change(screen.getByLabelText("Objet"), {
+    target: { value: typed.subject },
+  });
+  fireEvent.change(screen.getByLabelText("Message"), {
+    target: { value: typed.message },
+  });
+}
+
+function send() {
+  fireEvent.click(screen.getByRole("button", { name: "Envoyer" }));
+}
+
+beforeEach(() => resolveWith({ status: "sent" }));
+afterEach(cleanup);
+
+describe("ContactForm", () => {
+  it("submits without JavaScript", () => {
+    // Comme une vraie reference d'action serveur : React rend alors un envoi
+    // natif (POST multipart vers la page, identifiant d'action en champ cache).
+    const encode = () => {
+      const data = new FormData();
+      data.set("$ACTION_ID_contact", "");
+      return {
+        name: "$ACTION_REF_1",
+        method: "POST",
+        encType: "multipart/form-data",
+        data,
+      };
+    };
+    const reference = submitContact as unknown as Record<string, unknown>;
+    const bind = Function.prototype.bind;
+    reference.$$FORM_ACTION = encode;
+    reference.bind = (...args: unknown[]) =>
+      Object.assign(bind.apply(submitContact, args as [unknown]), {
+        $$FORM_ACTION: encode,
+      });
+    try {
+      const html = renderToString(<ContactForm token="1797076800.sig" />);
+      expect(html).toMatch(/<form[^>]*method="post"/i);
+      expect(html).toMatch(/<form[^>]*action=""/);
+      expect(html).toMatch(/<input[^>]*name="\$ACTION_ID_contact"/);
+      expect(html).toMatch(
+        /<input[^>]*type="hidden"[^>]*name="token"[^>]*value="1797076800.sig"/,
+      );
+      // Envoi natif possible avant l'hydratation : le bouton n'est pas bloque.
+      expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Envoyer/);
+    } finally {
+      delete reference.$$FORM_ACTION;
+      delete reference.bind;
+    }
+  });
+
+  it("shows the visible labels, required fields and API lengths", () => {
+    render(<ContactForm token="tok" />);
+    const name = screen.getByLabelText("Nom");
+    const email = screen.getByLabelText("E-mail");
+    const subject = screen.getByLabelText("Objet");
+    const message = screen.getByLabelText("Message");
+    for (const field of [name, email, subject, message]) {
+      expect(field).toBeRequired();
+    }
+    expect(name).toHaveAttribute("maxLength", "100");
+    expect(name).toHaveAttribute("autoComplete", "name");
+    expect(email).toHaveAttribute("type", "email");
+    expect(email).toHaveAttribute("autoComplete", "email");
+    expect(subject).toHaveAttribute("maxLength", "150");
+    expect(subject).toHaveAttribute("autoComplete", "off");
+    expect(message.tagName).toBe("TEXTAREA");
+    expect(message).toHaveAttribute("maxLength", "5000");
+    expect(screen.getByText(DATA_SENTENCE)).toBeVisible();
+  });
+
+  it("hides the website trap from people and keyboards", () => {
+    render(<ContactForm token="tok" />);
+    const trap = document.querySelector<HTMLInputElement>(
+      'input[name="website"]',
+    );
+    expect(trap).not.toBeNull();
+    expect(trap).toHaveAttribute("tabIndex", "-1");
+    expect(trap).toHaveAttribute("autoComplete", "off");
+    expect(trap?.closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Site web/ })).toBeNull();
+    expect(screen.getByLabelText("Site web (laissez vide)")).toBe(trap);
+  });
+
+  it("sends the typed values, the token and the empty trap", async () => {
+    render(<ContactForm token="tok" />);
+    fill();
+    send();
+    await vi.waitFor(() => expect(submitContact).toHaveBeenCalledTimes(1));
+    const data = vi.mocked(submitContact).mock.calls[0]?.[1] as FormData;
+    expect(Object.fromEntries(data)).toEqual({
+      ...typed,
+      website: "",
+      token: "tok",
+    });
+  });
+
+  it("disables the button while sending", async () => {
+    let finish: (state: ContactState) => void = () => {};
+    vi.mocked(submitContact).mockReturnValue(
+      new Promise<ContactState>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<ContactForm token="tok" />);
+    fill();
+    send();
+    await vi.waitFor(() =>
+      expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled(),
+    );
+    send();
+    expect(submitContact).toHaveBeenCalledTimes(1);
+    // Une action jamais terminee bloquerait les transitions des tests suivants.
+    finish({ ...INITIAL_CONTACT_STATE, status: "sent" });
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+  });
+
+  it("keeps the typed message when the API refuses or is down", async () => {
+    resolveWith({
+      status: "failed",
+      values: typed,
+      errors: { email: "Adresse e-mail invalide." },
+      formError: "Corrigez les champs signalés.",
+    });
+    render(<ContactForm token="tok" />);
+    fill();
+    send();
+
+    const email = screen.getByLabelText("E-mail");
+    await vi.waitFor(() =>
+      expect(email).toHaveAttribute("aria-invalid", "true"),
+    );
+    expect(email).toHaveAccessibleDescription("Adresse e-mail invalide.");
+    expect(email).toHaveFocus();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Corrigez les champs signalés.",
+    );
+    expect(screen.getByLabelText("Message")).toHaveValue(typed.message);
+    expect(screen.getByLabelText("Nom")).toHaveValue(typed.name);
+
+    resolveWith({ status: "failed", values: typed, formError: DOWN });
+    send();
+
+    await vi.waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(DOWN),
+    );
+    expect(screen.getByLabelText("E-mail")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByLabelText("Message")).toHaveValue(typed.message);
+    expect(screen.getByLabelText("Objet")).toHaveValue(typed.subject);
+  });
+
+  it("replaces the form with the exact confirmation and focuses it", async () => {
+    render(<ContactForm token="tok" />);
+    fill();
+    send();
+
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent(SENT);
+    expect(status).toHaveFocus();
+    expect(screen.queryByLabelText("Message")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Envoyer" })).toBeNull();
+    expect(screen.getByText(DATA_SENTENCE)).toBeVisible();
+  });
+
+  it("without a form token, disables the form and points to Malt", () => {
+    render(<ContactForm token={null} />);
+    expect(
+      screen.getByText(
+        "Le formulaire est momentanément indisponible. Écrivez-moi via Malt en attendant.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled();
+    expect(screen.getByLabelText("Message")).toBeDisabled();
+  });
+});
