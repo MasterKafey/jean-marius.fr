@@ -3,7 +3,11 @@
 import { headers } from "next/headers";
 import { publicApi } from "@/lib/api/client";
 import { clientIpFrom } from "./clientIp";
-import { getFormToken, isStaleToken } from "./formToken";
+import {
+  getFormToken,
+  isStaleToken,
+  waitUntilTokenIsOldEnough,
+} from "./formToken";
 import {
   CONTACT_FIELDS,
   CONTACT_FIX_FIELDS_MESSAGE,
@@ -120,6 +124,9 @@ export async function submitContact(
         token: null,
       };
     }
+    // Un renvoi immediat avec ce jeton, plus jeune que le delai anti-robot,
+    // serait ecarte en 202 : on rend la main une fois le jeton assez vieux.
+    await waitUntilTokenIsOldEnough(fresh);
     return failed(values, fresh, CONTACT_STALE_TOKEN_MESSAGE);
   }
 
