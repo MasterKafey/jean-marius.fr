@@ -1,5 +1,6 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { HOME, openPageEditor, SEEDED_CASE_STUDY } from "./content";
 import {
   apiToken,
   api,
@@ -44,7 +45,14 @@ for (const colorScheme of ["light", "dark"] as const) {
   test.describe(`public template, ${colorScheme} theme`, () => {
     test.use({ colorScheme });
 
-    for (const path of ["/", "/articles"]) {
+    for (const path of [
+      "/",
+      "/articles",
+      "/offre",
+      "/a-propos",
+      "/realisations",
+      `/realisations/${SEEDED_CASE_STUDY.slug}`,
+    ]) {
       test(`on ${path}: theme, no horizontal scroll, 44 px targets`, async ({
         page,
       }, testInfo) => {
@@ -60,6 +68,40 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expectNoHorizontalScroll(page);
       });
     }
+
+    // L'admin garde ses couleurs claires d'origine dans les deux themes
+    // (globals.css) : on verifie qu'il reste lisible et sans defilement.
+    test("on /admin/pages/accueil: no horizontal scroll", async ({
+      page,
+    }, testInfo) => {
+      await smallestScreen(page, testInfo);
+      await login(page, "owner");
+      await openPageEditor(page, "accueil");
+      await expect(
+        page.getByRole("heading", { level: 1, name: "Accueil" }),
+      ).toBeVisible();
+      await expectNoHorizontalScroll(page);
+    });
+
+    test("seeded home: contact button visible without scrolling at 390 x 664", async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 664 });
+      await page.goto("/");
+      await expect(
+        page.getByRole("heading", { level: 1, name: HOME.heroTitle }),
+      ).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const contact = page.getByRole("link", { name: HOME.contact });
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const box = await contact.boundingBox();
+      expect(box, "bouton « Parlons de votre équipe »").not.toBeNull();
+      expect(
+        (box?.y ?? Infinity) + (box?.height ?? 0),
+        "bas du bouton, en px depuis le haut de la page",
+      ).toBeLessThanOrEqual(664);
+      await expect(contact).toBeInViewport({ ratio: 1 });
+    });
 
     test("skip link is focusable and leads to #contenu", async ({
       page,
