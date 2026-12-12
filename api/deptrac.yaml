@@ -207,7 +207,6 @@ deptrac:
     Reviews.Application: [Reviews.Domain, Shared.Application, Shared.Domain]
     Reviews.Infrastructure:
       - Reviews.Application
-      - Contact.Application
       - Reviews.Domain
       - Shared.Application
       - Shared.Domain
