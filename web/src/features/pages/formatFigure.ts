@@ -11,8 +11,8 @@ export type FigureValue = Readonly<{
 
 /**
  * Chiffre cle : « 1 142 », « 86,8 % », « ≈ 170 ». Toutes les espaces sont des
- * espaces fines insecables : la valeur ne peut pas passer a la ligne (le CSS
- * pose en plus `white-space: nowrap`).
+ * espaces fines insecables : la valeur ne passe pas a la ligne (le CSS ne
+ * coupe, avec `overflow-wrap: anywhere`, qu'une unite trop longue pour 360 px).
  */
 export function formatFigure({
   value,
