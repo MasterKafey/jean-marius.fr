@@ -320,9 +320,19 @@ final class PublicPagesTest extends WebTestCase
         self::assertSame(['key' => 'a-propos', 'seoTitle' => null, 'description' => '', 'blocks' => []], $this->json());
     }
 
+    public function testContactAndLegalPagesAreEmptyPublicPages(): void
+    {
+        foreach (['contact', 'mentions-legales'] as $key) {
+            $this->publicGet('/api/pages/' . $key, self::NOW);
+
+            self::assertResponseStatusCodeSame(200, $key);
+            self::assertSame(['key' => $key, 'seoTitle' => null, 'description' => '', 'blocks' => []], $this->json());
+        }
+    }
+
     public function testUnknownPageKeyGets404(): void
     {
-        foreach (['contact', 'ACCUEIL', 'accueil-2'] as $key) {
+        foreach (['inconnue', 'ACCUEIL', 'accueil-2'] as $key) {
             $this->publicGet('/api/pages/' . $key, self::NOW);
 
             self::assertResponseStatusCodeSame(404, $key);

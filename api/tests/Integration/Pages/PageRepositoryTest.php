@@ -36,11 +36,11 @@ final class PageRepositoryTest extends KernelTestCase
         $this->agent = new Actor(Uuid::v7()->toRfc4122(), ActorRole::Agent);
     }
 
-    public function testMigrationCreatesTheFourPages(): void
+    public function testMigrationCreatesTheSixPages(): void
     {
         $rows = $this->connection()->fetchAllAssociative('SELECT key, content, pending_revision, version FROM pages ORDER BY key COLLATE "C"');
 
-        self::assertSame(['a-propos', 'accueil', 'offre', 'realisations'], array_column($rows, 'key'));
+        self::assertSame(['a-propos', 'accueil', 'contact', 'mentions-legales', 'offre', 'realisations'], array_column($rows, 'key'));
         foreach ($rows as $row) {
             self::assertIsString($row['key']);
             self::assertIsString($row['content']);

@@ -18,6 +18,8 @@ export const PAGE_KEYS: readonly PageKey[] = [
   "offre",
   "a-propos",
   "realisations",
+  "contact",
+  "mentions-legales",
 ];
 
 export function isPageKey(value: unknown): value is PageKey {

@@ -118,8 +118,8 @@ final class AdminPagesTest extends WebTestCase
     {
         $pages = $this->ok(ActorRole::Agent, 'GET', '/pages');
 
-        self::assertSame(['accueil', 'offre', 'a-propos', 'realisations'], array_column($pages, 'key'));
-        self::assertSame(['Accueil', 'Offre', 'À propos', 'Réalisations'], array_column($pages, 'label'));
+        self::assertSame(['accueil', 'offre', 'a-propos', 'realisations', 'contact', 'mentions-legales'], array_column($pages, 'key'));
+        self::assertSame(['Accueil', 'Offre', 'À propos', 'Réalisations', 'Contact', 'Mentions légales'], array_column($pages, 'label'));
         self::assertFalse($this->at($pages, 0, 'hasPendingRevision'));
         self::assertIsString($this->at($pages, 0, 'updatedAt'));
         $first = $this->at($pages, 0);
@@ -143,7 +143,7 @@ final class AdminPagesTest extends WebTestCase
 
     public function testUnknownPageKeyGets404(): void
     {
-        foreach ([['GET', '/pages/contact', null], ['PUT', '/pages/contact', ['version' => 1, 'changes' => new \stdClass()]], ['POST', '/pages/contact/revision/approve', ['version' => 1]]] as [$method, $path, $body]) {
+        foreach ([['GET', '/pages/inconnue', null], ['PUT', '/pages/inconnue', ['version' => 1, 'changes' => new \stdClass()]], ['POST', '/pages/inconnue/revision/approve', ['version' => 1]]] as [$method, $path, $body]) {
             $result = $this->call(ActorRole::Owner, $method, $path, $body);
 
             self::assertResponseStatusCodeSame(404);
@@ -192,6 +192,30 @@ final class AdminPagesTest extends WebTestCase
         $list = $this->ok(ActorRole::Owner, 'GET', '/pages');
         self::assertTrue($this->at($list, 0, 'hasPendingRevision'));
         self::assertFalse($this->at($list, 1, 'hasPendingRevision'));
+    }
+
+    public function testContactAndLegalPagesExistEmptyAfterMigration(): void
+    {
+        foreach (['contact' => 'Contact', 'mentions-legales' => 'Mentions légales'] as $key => $label) {
+            $page = $this->ok(ActorRole::Agent, 'GET', '/pages/' . $key);
+
+            self::assertSame($key, $page['key']);
+            self::assertSame($label, $page['label']);
+            self::assertSame(1, $page['version']);
+            self::assertSame(['seoTitle' => null, 'description' => '', 'blocks' => []], $page['content']);
+            self::assertNull($page['pendingRevision']);
+        }
+    }
+
+    public function testAgentEditOfLegalPageBecomesRevision(): void
+    {
+        $result = $this->edit(ActorRole::Agent, ['blocks' => [self::hero(), $this->richText(2)]], 1, false, 'mentions-legales');
+
+        self::assertSame('revision_saved', $result['outcome']);
+        $page = $this->ok(ActorRole::Owner, 'GET', '/pages/mentions-legales');
+        self::assertSame([], $this->at($page, 'content', 'blocks'));
+        self::assertSame('agent', $this->at($page, 'pendingRevision', 'authorRole'));
+        self::assertSame([self::hero(), $this->richText(2)], $this->at($page, 'pendingRevision', 'content', 'blocks'));
     }
 
     public function testOwnerCanProposeARevision(): void

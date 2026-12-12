@@ -13,6 +13,8 @@ enum PageKey: string
     case Offre = 'offre';
     case APropos = 'a-propos';
     case Realisations = 'realisations';
+    case Contact = 'contact';
+    case MentionsLegales = 'mentions-legales';
 
     public function label(): string
     {
@@ -21,6 +23,8 @@ enum PageKey: string
             self::Offre => 'Offre',
             self::APropos => 'À propos',
             self::Realisations => 'Réalisations',
+            self::Contact => 'Contact',
+            self::MentionsLegales => 'Mentions légales',
         };
     }
 }

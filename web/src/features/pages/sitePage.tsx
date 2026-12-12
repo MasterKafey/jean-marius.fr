@@ -13,6 +13,8 @@ export const PAGE_LABELS: Record<PageKey, string> = {
   offre: "Offre",
   "a-propos": "À propos",
   realisations: "Réalisations",
+  contact: "Contact",
+  "mentions-legales": "Mentions légales",
 };
 
 /**
