@@ -68,6 +68,67 @@ Les messages de contact ne sont pas gardés plus de 12 mois : un cron quotidien 
 
 Le chemin et la commande compose de production sont fixés au déploiement. Pour vérifier que la purge a tourné, lire la sortie de la commande (nombre de messages supprimés) et son code de retour (0 si tout va bien), par exemple en redirigeant la sortie du cron vers un fichier de log.
 
+## Référencement
+
+Deux variables du front pilotent le référencement. Elles sont lues par le serveur à l'exécution, jamais figées à la construction de l'image.
+
+| Variable | Rôle | Développement et e2e | Production |
+| --- | --- | --- | --- |
+| `SITE_URL` | Origine publique du site. Elle sert aux URL canoniques, au sitemap, à `robots.txt`, au JSON-LD et aux images de partage. | `http://localhost:3000` | `https://jean-marius.fr`, **obligatoire** |
+| `SITE_INDEXABLE` | Invite les moteurs à indexer le site, seulement si elle vaut exactement `true`. | absente | `true` |
+
+En production, une `SITE_URL` absente ou invalide lève une erreur, et les pages ne s'affichent pas. C'est voulu : de mauvaises URL canoniques coûtent plus cher qu'une erreur visible.
+
+`SITE_INDEXABLE=true` ne se met **qu'en production**. Partout ailleurs, la variable reste absente. Chaque page porte alors `<meta name="robots" content="noindex, nofollow">`, et `robots.txt` contient `Disallow: /`. Une préproduction ne peut donc pas être indexée par erreur. L'administration porte toujours `noindex`.
+
+- **`/robots.txt`** dit aux moteurs ce qu'ils peuvent explorer. Il donne aussi l'adresse du sitemap, `<SITE_URL>/sitemap.xml`.
+- **`/sitemap.xml`** liste les pages fixes, les articles publiés, les études de cas en ligne et les catégories. Il ne montre jamais un brouillon ni une étude de cas masquée. Il est construit à chaque demande, à partir de l'API. Si l'API ne répond pas, il renvoie une erreur 500 plutôt qu'une liste incomplète.
+
+### Anciennes URL
+
+Les anciennes URL du WordPress répondent par une redirection 301, en un seul saut. La table vit dans `web/src/features/seo/legacyRedirects.ts`, et `next.config.ts` l'applique.
+
+Pour ajouter une ancienne URL :
+
+1. Ajouter la paire `[source, destination]` dans `LEGACY_URLS`. La source s'écrit sans barre finale : la version avec barre est acceptée d'office.
+2. Lancer `cd web && pnpm test`. Les tests unitaires vérifient la table.
+3. Lancer `pnpm e2e` sur la stack e2e. `e2e/seo.spec.ts` importe la même table et vérifie chaque entrée, avec et sans barre finale.
+
+Une règle générique (un motif comme `/page/:n`) ne va pas dans `LEGACY_URLS` mais dans les motifs du même fichier. Elle reste avant la dernière règle, qui retire la barre finale de toute autre URL.
+
+## Reprise du WordPress
+
+Cette procédure se fait au plan 6, **avant** la bascule DNS. Les textes à reprendre n'existent qu'à un seul endroit : le WordPress actuel. Aucun texte n'est copié dans ce dépôt.
+
+1. L'agent crée en **brouillon**, avec ces slugs exacts :
+   - l'étude de cas `odin` ;
+   - l'article `responsabilite-technique-sans-pouvoir-decisionnel` ;
+   - l'article `archilan`.
+2. Il téléverse leurs images dans les médias du site.
+3. Il retravaille le texte de l'article ArchiLAN.
+4. Jean relit et publie.
+5. On vérifie chaque ancienne URL avec `curl -sI`. On attend une 301 vers la bonne destination, puis une 200 sur la destination :
+
+   ```bash
+   curl -sI https://jean-marius.fr/2026/04/18/odin/
+   curl -sI https://jean-marius.fr/realisations/odin
+   ```
+
+Les 5 autres articles du WordPress ne sont pas repris. Leurs URL redirigent vers une page proche.
+
+| Ancienne URL | Destination |
+| --- | --- |
+| `/2026/04/18/odin/` | `/realisations/odin` |
+| `/2026/02/23/responsabilite-technique-sans-pouvoir-decisionnel/` | `/articles/responsabilite-technique-sans-pouvoir-decisionnel` |
+| `/2025/03/11/archilan/` | `/articles/archilan` |
+| `/2025/03/11/discord-bot-template/` | `/articles` |
+| `/2025/01/11/ma-certification-symfony/` | `/a-propos` |
+| `/2025/01/03/quest-ce-que-le-randomizer-multi-world/` | `/articles/archilan` |
+| `/2024/12/23/formation-sur-la-programmation-orientee-objet-en-python/` | `/offre` |
+| `/2024/12/18/infrastructure-devops-cle-en-main/` | `/realisations` |
+
+Tant que les trois contenus repris ne sont pas publiés, leur destination répond 404. Il ne faut donc pas basculer le DNS avant l'étape 4.
+
 ## Quality gates
 
 Le workflow `.github/workflows/ci.yml` (déclenché sur chaque pull request et sur chaque push vers `main`) est composé de jobs indépendants. Chacun est une gate bloquante : ses noms sont ceux à déclarer comme _required status checks_ dans la protection de la branche `main`. Le workflow n'utilise aucun secret, les pull requests de forks tournent donc sans accès à des secrets.
@@ -103,10 +164,15 @@ docker compose -f compose.yaml -f compose.e2e.yaml up -d --build --wait
 cd web
 pnpm exec playwright install chromium   # une fois
 pnpm e2e
+cd ..
+SITE_INDEXABLE=true docker compose -f compose.yaml -f compose.e2e.yaml up -d --wait web
+cd web
 pnpm lhci
 cd ..
 docker compose -f compose.yaml -f compose.e2e.yaml down -v
 ```
+
+Playwright vérifie le réglage par défaut : pages en `noindex` et `robots.txt` fermé. Lighthouse audite, lui, le réglage de production. Sans `SITE_INDEXABLE=true`, son audit « page indexable » échoue et le score SEO tombe sous le seuil. Seul le front est relancé ; la base et son contenu restent. Pour repasser `pnpm e2e` ensuite, relancer le front sans la variable : `docker compose -f compose.yaml -f compose.e2e.yaml up -d --wait web`.
 
 Si le port 3000 est occupé : `WEB_PORT=3100` au démarrage de la stack, puis `E2E_BASE_URL=http://localhost:3100 pnpm e2e` et, pour Lighthouse, une option `--collect.url=` par page de `lighthouserc.json`, avec le port changé :
 
@@ -124,7 +190,7 @@ La stack e2e est un projet Compose distinct (`name: jean-marius-e2e` dans `compo
 
 La base e2e est jetable (tmpfs) et l'API tourne en `APP_ENV=test` ; ne jamais y lancer `composer qa`, qui partage ses données de test avec elle.
 
-Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`), le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie et un article publié dont le slug a changé), celui des pages (`app:e2e:seed-pages` : l'accueil de la maquette validée, avec l'étude de cas publiée « archilan.fr » mise en avant, un contenu court pour Offre, À propos et Réalisations, et deux avis de démonstration dont un affiché), que Lighthouse audite aussi, puis deux messages de contact fictifs, l'un lu, l'autre non lu (`app:e2e:seed-contact`, adresses en `@e2e.test`). Les quatre commandes refusent de tourner hors `APP_ENV=test` et, relancées, ne recréent rien. Les scénarios Playwright préparent chacun leurs propres articles, études de cas et avis par l'API (port 8080, ou `E2E_API_URL`) ou l'administration, avec des slugs et des textes uniques, et les suppriment à la fin (réussite ou échec) ; une page qu'ils modifient est remise dans l'état lu avant le test, et les messages de contact qu'ils envoient (objet unique) sont supprimés. Ils ne dépendent ni de leur ordre ni d'une exécution précédente, et une stack réutilisée retrouve le contenu semé.
+Au démarrage, l'API e2e crée ses comptes jetables (`app:e2e:seed`), le contenu de démonstration du blog (`app:e2e:seed-blog` : une catégorie, un article publié dont le slug a changé et un brouillon jamais publié), celui des pages (`app:e2e:seed-pages` : l'accueil de la maquette validée, avec l'étude de cas publiée « archilan.fr » mise en avant, un contenu court pour Offre, À propos et Réalisations, et deux avis de démonstration dont un affiché), que Lighthouse audite aussi, puis deux messages de contact fictifs, l'un lu, l'autre non lu (`app:e2e:seed-contact`, adresses en `@e2e.test`). Les quatre commandes refusent de tourner hors `APP_ENV=test` et, relancées, ne recréent rien. Les scénarios Playwright préparent chacun leurs propres articles, études de cas et avis par l'API (port 8080, ou `E2E_API_URL`) ou l'administration, avec des slugs et des textes uniques, et les suppriment à la fin (réussite ou échec) ; une page qu'ils modifient est remise dans l'état lu avant le test, et les messages de contact qu'ils envoient (objet unique) sont supprimés. Ils ne dépendent ni de leur ordre ni d'une exécution précédente, et une stack réutilisée retrouve le contenu semé.
 
 La stack e2e limite le formulaire de contact à 3 envois par heure et par IP (`CONTACT_RATE_LIMIT=3`) pour tester le refus du quatrième. Chaque scénario du contact se présente avec sa propre IP (en-tête `X-Forwarded-For`, différent par projet et par test) : il n'épuise pas le quota des autres, et les projets `mobile` et `desktop` ne se gênent pas. Comme un vrai visiteur, chaque scénario attend que le jeton du formulaire ait plus de 3 secondes avant d'envoyer.
 
