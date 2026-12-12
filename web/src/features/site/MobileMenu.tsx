@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { NavLink } from "./NavLink";
 import { PRIMARY_NAV } from "./navigation";
@@ -8,10 +9,15 @@ import styles from "./MobileMenu.module.css";
 /**
  * Menu des petits ecrans. Pas de piege du focus : le menu s'insere dans le
  * flux sous l'en-tete, la page reste atteignable au clavier. Sans JavaScript,
- * la navigation du pied de page prend le relais.
+ * la navigation du pied de page prend le relais. Le menu est ouvert pour
+ * une adresse : toute navigation (logo, appel a l'action, bouton Retour) le
+ * referme, sans effet a synchroniser.
  */
 export function MobileMenu() {
-  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+  const setOpen = (value: boolean) => setOpenOn(value ? pathname : null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -20,7 +26,7 @@ export function MobileMenu() {
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setOpen(false);
+        setOpenOn(null);
         buttonRef.current?.focus();
       }
     }
@@ -36,7 +42,7 @@ export function MobileMenu() {
         className={styles.button}
         aria-expanded={open}
         aria-controls="menu-mobile"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
       >
         {open ? "Fermer" : "Menu"}
       </button>

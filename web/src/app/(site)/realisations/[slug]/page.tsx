@@ -7,6 +7,7 @@ import { Figures } from "@/features/pages/Figures";
 import { formatLongDate } from "@/features/pages/formatFigure";
 import { Markdown } from "@/features/blog/Markdown";
 import { getCaseStudy } from "@/features/portfolio/getCaseStudy";
+import { safeImageUrl } from "@/features/blog/markdownUrls";
 import styles from "./page.module.css";
 
 type Props = Readonly<{ params: Promise<{ slug: string }> }>;
@@ -43,6 +44,8 @@ export default async function CaseStudyPage({ params }: Props) {
     permanentRedirect(`/realisations/${encodeURIComponent(caseStudy.slug)}`);
   }
 
+  // Seules les images du site sont rendues, quoi que la base contienne.
+  const cover = caseStudy.cover ? safeImageUrl(caseStudy.cover.url) : "";
   const meta = [caseStudy.client, caseStudy.period, caseStudy.role]
     .filter(Boolean)
     .join(" · ");
@@ -59,12 +62,12 @@ export default async function CaseStudyPage({ params }: Props) {
           <h1 className={styles.title}>{caseStudy.title}</h1>
           {meta ? <p className={styles.meta}>{meta}</p> : null}
           <p className={styles.summary}>{caseStudy.summary}</p>
-          {caseStudy.cover ? (
+          {cover ? (
             // eslint-disable-next-line @next/next/no-img-element -- relais /media deja optimise
             <img
               className={styles.cover}
-              src={caseStudy.cover.url}
-              alt={caseStudy.cover.alt}
+              src={cover}
+              alt={caseStudy.cover?.alt}
             />
           ) : null}
         </header>

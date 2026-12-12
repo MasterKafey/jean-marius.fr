@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
+import { safeImageUrl } from "@/features/blog/markdownUrls";
 import type { ArticleSummary } from "./getArticles";
 import styles from "./ArticleCard.module.css";
 
 export function ArticleCard({
   article,
 }: Readonly<{ article: ArticleSummary }>) {
+  const cover = article.cover ? safeImageUrl(article.cover.url) : "";
   return (
     <article className={styles.card}>
-      {article.cover ? (
+      {cover ? (
         // Le public ne fournit pas width/height : le ratio fixe evite le CLS.
         // eslint-disable-next-line @next/next/no-img-element -- relais /media deja optimise
         <img
           className={styles.cover}
-          src={article.cover.url}
-          alt={article.cover.alt}
+          src={cover}
+          alt={article.cover?.alt}
           loading="lazy"
         />
       ) : null}

@@ -90,6 +90,15 @@ describe("realisations list page", () => {
     expect(within(card).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("cards render only covers served by the site", async () => {
+    vi.mocked(getPage).mockResolvedValue(pageOf([hero()]) as never);
+    vi.mocked(getCaseStudies).mockResolvedValue([
+      { ...summary, cover: { url: "javascript:alert(1)", alt: "Piège" } },
+    ]);
+    render(await RealisationsPage());
+    expect(screen.queryByRole("img", { name: "Piège" })).toBeNull();
+  });
+
   it("adds a visible h1 when the page has no blocks", async () => {
     vi.mocked(getPage).mockResolvedValue(pageOf([]) as never);
     vi.mocked(getCaseStudies).mockResolvedValue([summary]);
@@ -157,6 +166,42 @@ describe("case study detail page", () => {
     expect(sources).toHaveLength(1);
     expect(sources[0]).toHaveAttribute("href", "https://example.com/rapport");
     expect(sources[0]).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("drops javascript: figure sources and case study links", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue({
+      ...detail,
+      figures: [{ ...detail.figures[0]!, sourceUrl: "javascript:alert(1)" }],
+      links: [{ label: "Piège", href: "javascript:alert(1)" }],
+    });
+    const { container } = render(
+      await CaseStudyPage(props("plateforme-archilan")),
+    );
+    expect(container.querySelector('[href^="javascript"]')).toBeNull();
+    expect(screen.queryByRole("link", { name: /Source/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Piège/ })).toBeNull();
+    expect(screen.getByText("Piège")).toBeInTheDocument();
+  });
+
+  it("renders only covers served by the site", async () => {
+    vi.mocked(getCaseStudy).mockResolvedValue({
+      ...detail,
+      cover: { url: "javascript:alert(1)", alt: "Piège" },
+    });
+    render(await CaseStudyPage(props("plateforme-archilan")));
+    expect(screen.queryByRole("img", { name: "Piège" })).toBeNull();
+
+    cleanup();
+    const own = "/media/0123456789abcdef0123456789abcdef.png";
+    vi.mocked(getCaseStudy).mockResolvedValue({
+      ...detail,
+      cover: { url: own, alt: "Schéma" },
+    });
+    render(await CaseStudyPage(props("plateforme-archilan")));
+    expect(screen.getByRole("img", { name: "Schéma" })).toHaveAttribute(
+      "src",
+      own,
+    );
   });
 
   it("detail redirects permanently from former slug", async () => {

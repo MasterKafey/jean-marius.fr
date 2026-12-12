@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { safeImageUrl } from "@/features/blog/markdownUrls";
 import type { CaseStudySummary } from "./getCaseStudies";
 import styles from "./CaseStudyCard.module.css";
 
@@ -7,14 +8,15 @@ export function CaseStudyCard({
   caseStudy,
 }: Readonly<{ caseStudy: CaseStudySummary }>) {
   const meta = [caseStudy.client, caseStudy.period].filter(Boolean).join(" · ");
+  const cover = caseStudy.cover ? safeImageUrl(caseStudy.cover.url) : "";
   return (
     <article className={styles.card}>
-      {caseStudy.cover ? (
+      {cover ? (
         // eslint-disable-next-line @next/next/no-img-element -- relais /media deja optimise
         <img
           className={styles.cover}
-          src={caseStudy.cover.url}
-          alt={caseStudy.cover.alt}
+          src={cover}
+          alt={caseStudy.cover?.alt}
           loading="lazy"
         />
       ) : null}
