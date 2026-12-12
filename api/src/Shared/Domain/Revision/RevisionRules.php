@@ -7,6 +7,7 @@ namespace App\Shared\Domain\Revision;
 use App\Shared\Domain\Actor;
 use App\Shared\Domain\ActorRole;
 use App\Shared\Domain\Forbidden;
+use App\Shared\Domain\OwnerOnly;
 
 /**
  * Règle centrale des contenus publiés : la modification de l'agent, ou de
@@ -91,9 +92,7 @@ final class RevisionRules
      */
     public static function assertOwner(Actor $actor): void
     {
-        if (ActorRole::Owner !== $actor->role) {
-            throw Forbidden::ownerOnly();
-        }
+        OwnerOnly::assert($actor);
     }
 
     /**

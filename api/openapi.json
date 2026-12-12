@@ -6,6 +6,52 @@
         "version": "1.0.0"
     },
     "paths": {
+        "/api/admin/contact-messages/unread-count": {
+            "get": {
+                "tags": [
+                    "Messages"
+                ],
+                "summary": "Nombre de messages non lus (compte de Jean uniquement).",
+                "operationId": "countUnreadContactMessages",
+                "responses": {
+                    "200": {
+                        "description": "Nombre de messages non lus.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UnreadContactMessagesCount"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean : l'agent n'a pas accès aux messages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
         "/api/admin/availability": {
             "put": {
                 "tags": [
@@ -1494,6 +1540,277 @@
                         }
                     }
                 }
+            }
+        },
+        "/api/admin/contact-messages": {
+            "get": {
+                "tags": [
+                    "Messages"
+                ],
+                "summary": "Messages de contact, non lus d'abord puis du plus récent au plus ancien (compte de Jean uniquement).",
+                "operationId": "listContactMessages",
+                "responses": {
+                    "200": {
+                        "description": "Liste des messages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ContactMessageView"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean : l'agent n'a pas accès aux messages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/contact-messages/{id}": {
+            "get": {
+                "tags": [
+                    "Messages"
+                ],
+                "summary": "Un message de contact (compte de Jean uniquement).",
+                "description": "Ouvrir un message ne change pas son statut.",
+                "operationId": "getContactMessage",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Le message.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactMessageView"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean : l'agent n'a pas accès aux messages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Message introuvable (supprimé ou purgé).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            },
+            "delete": {
+                "tags": [
+                    "Messages"
+                ],
+                "summary": "Supprime un message (compte de Jean uniquement).",
+                "description": "L'audit ne garde que l'identifiant et le dernier statut.",
+                "operationId": "deleteContactMessage",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Message supprimé."
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean : l'agent n'a pas accès aux messages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Message introuvable (supprimé ou purgé).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/contact-messages/{id}/status": {
+            "post": {
+                "tags": [
+                    "Messages"
+                ],
+                "summary": "Change le statut d'un message (compte de Jean uniquement).",
+                "description": "Les trois statuts vont dans tous les sens. Sans effet (ni écriture ni audit) si le message a déjà ce statut. L'audit ne garde que l'identifiant et le statut.",
+                "operationId": "changeContactMessageStatus",
+                "parameters": [
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ChangeContactMessageStatusRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Message avec son nouveau statut.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactMessageView"
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "Corps JSON invalide.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Jeton absent, invalide ou expiré.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Action réservée au compte de Jean : l'agent n'a pas accès aux messages.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Message introuvable (supprimé ou purgé).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Statut absent, inconnu ou mal typé, ou clé inconnue (« Valeur invalide. » sur status).",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Violations"
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ]
             }
         },
         "/api/auth/login": {
@@ -7186,6 +7503,92 @@
                 },
                 "type": "object"
             },
+            "ContactMessageView": {
+                "description": "Message de contact vu par Jean. Les textes sont bruts : à afficher comme du texte, jamais comme du HTML.",
+                "required": [
+                    "id",
+                    "name",
+                    "email",
+                    "subject",
+                    "message",
+                    "status",
+                    "receivedAt"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "name": {
+                        "type": "string",
+                        "example": "Claire Martin",
+                        "maxLength": 100
+                    },
+                    "email": {
+                        "type": "string",
+                        "format": "email",
+                        "example": "claire@example.com",
+                        "maxLength": 180
+                    },
+                    "subject": {
+                        "type": "string",
+                        "example": "Un projet",
+                        "maxLength": 150
+                    },
+                    "message": {
+                        "description": "Fins de ligne LF.",
+                        "type": "string",
+                        "maxLength": 5000
+                    },
+                    "status": {
+                        "description": "Non lu, Lu ou Traité.",
+                        "type": "string",
+                        "enum": [
+                            "non_lu",
+                            "lu",
+                            "traite"
+                        ]
+                    },
+                    "receivedAt": {
+                        "description": "Réception (ISO 8601, heure de Paris).",
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-12-10T09:30:00+01:00"
+                    }
+                },
+                "type": "object"
+            },
+            "ChangeContactMessageStatusRequest": {
+                "description": "Nouveau statut du message.",
+                "required": [
+                    "status"
+                ],
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "non_lu",
+                            "lu",
+                            "traite"
+                        ]
+                    }
+                },
+                "type": "object"
+            },
+            "UnreadContactMessagesCount": {
+                "description": "Nombre de messages non lus.",
+                "required": [
+                    "count"
+                ],
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "example": 2,
+                        "minimum": 0
+                    }
+                },
+                "type": "object"
+            },
             "Error": {
                 "description": "Erreur applicative.",
                 "required": [
@@ -7499,6 +7902,10 @@
         }
     },
     "tags": [
+        {
+            "name": "Messages",
+            "description": "Messages"
+        },
         {
             "name": "Disponibilité",
             "description": "Disponibilité"

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/admin/contact-messages/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nombre de messages non lus (compte de Jean uniquement). */
+        get: operations["countUnreadContactMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/availability": {
         parameters: {
             query?: never;
@@ -285,6 +302,67 @@ export interface paths {
         get: operations["listPublishedCategories"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/contact-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Messages de contact, non lus d'abord puis du plus récent au plus ancien (compte de Jean uniquement). */
+        get: operations["listContactMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/contact-messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Un message de contact (compte de Jean uniquement).
+         * @description Ouvrir un message ne change pas son statut.
+         */
+        get: operations["getContactMessage"];
+        put?: never;
+        post?: never;
+        /**
+         * Supprime un message (compte de Jean uniquement).
+         * @description L'audit ne garde que l'identifiant et le dernier statut.
+         */
+        delete: operations["deleteContactMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/contact-messages/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change le statut d'un message (compte de Jean uniquement).
+         * @description Les trois statuts vont dans tous les sens. Sans effet (ni écriture ni audit) si le message a déjà ce statut. L'audit ne garde que l'identifiant et le statut.
+         */
+        post: operations["changeContactMessageStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2005,6 +2083,43 @@ export interface components {
             /** @description Cibles telles qu'enregistrées (validées à l'écriture). */
             links: components["schemas"]["Link"][];
         };
+        /** @description Message de contact vu par Jean. Les textes sont bruts : à afficher comme du texte, jamais comme du HTML. */
+        ContactMessageView: {
+            /** Format: uuid */
+            id: string;
+            /** @example Claire Martin */
+            name: string;
+            /**
+             * Format: email
+             * @example claire@example.com
+             */
+            email: string;
+            /** @example Un projet */
+            subject: string;
+            /** @description Fins de ligne LF. */
+            message: string;
+            /**
+             * @description Non lu, Lu ou Traité.
+             * @enum {string}
+             */
+            status: "non_lu" | "lu" | "traite";
+            /**
+             * Format: date-time
+             * @description Réception (ISO 8601, heure de Paris).
+             * @example 2026-12-10T09:30:00+01:00
+             */
+            receivedAt: string;
+        };
+        /** @description Nouveau statut du message. */
+        ChangeContactMessageStatusRequest: {
+            /** @enum {string} */
+            status: "non_lu" | "lu" | "traite";
+        };
+        /** @description Nombre de messages non lus. */
+        UnreadContactMessagesCount: {
+            /** @example 2 */
+            count: number;
+        };
         /** @description Erreur applicative. */
         Error: {
             /**
@@ -2141,6 +2256,44 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    countUnreadContactMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nombre de messages non lus. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadContactMessagesCount"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean : l'agent n'a pas accès aux messages. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     changeAvailability: {
         parameters: {
             query?: never;
@@ -3252,6 +3405,211 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicCategoryView"][];
+                };
+            };
+        };
+    };
+    listContactMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste des messages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageView"][];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean : l'agent n'a pas accès aux messages. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getContactMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Le message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageView"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean : l'agent n'a pas accès aux messages. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Message introuvable (supprimé ou purgé). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteContactMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Message supprimé. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean : l'agent n'a pas accès aux messages. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Message introuvable (supprimé ou purgé). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeContactMessageStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeContactMessageStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Message avec son nouveau statut. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageView"];
+                };
+            };
+            /** @description Corps JSON invalide. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Jeton absent, invalide ou expiré. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Action réservée au compte de Jean : l'agent n'a pas accès aux messages. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Message introuvable (supprimé ou purgé). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Statut absent, inconnu ou mal typé, ou clé inconnue (« Valeur invalide. » sur status). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
                 };
             };
         };
