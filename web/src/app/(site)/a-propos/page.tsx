@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { JsonLd } from "@/features/seo/JsonLd";
+import { personLd, professionalServiceLd } from "@/features/seo/structuredData";
 import {
   pageMetadata,
   renderBlockPage,
@@ -10,5 +12,12 @@ export function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AboutPage() {
-  return renderBlockPage("a-propos", await requirePage("a-propos"));
+  const main = await renderBlockPage("a-propos", await requirePage("a-propos"));
+  return (
+    <>
+      <JsonLd data={personLd()} />
+      <JsonLd data={professionalServiceLd()} />
+      {main}
+    </>
+  );
 }
