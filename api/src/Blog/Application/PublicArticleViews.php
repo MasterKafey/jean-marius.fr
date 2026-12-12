@@ -69,7 +69,7 @@ final readonly class PublicArticleViews
             category: new PublicCategoryRef($category->slug()->value, $category->name()),
             cover: $this->cover($content->coverMediaId, $content->coverAlt),
             publishedAt: ParisDate::format($publishedAt),
-            updatedAt: ParisDate::format($article->updatedAt()),
+            updatedAt: ParisDate::format($article->contentUpdatedAt()),
         );
     }
 

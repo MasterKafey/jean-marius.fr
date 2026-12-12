@@ -35,7 +35,7 @@ final readonly class PublicCaseStudyViews
             stack: $content->stack,
             cover: $this->cover($content->coverMediaId, $content->coverAlt),
             publishedAt: ParisDate::format($publishedAt),
-            updatedAt: ParisDate::format($caseStudy->updatedAt()),
+            updatedAt: ParisDate::format($caseStudy->contentUpdatedAt()),
         );
     }
 

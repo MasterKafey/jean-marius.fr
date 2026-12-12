@@ -36,12 +36,16 @@ final class CaseStudy
 
     private \DateTimeImmutable $updatedAt;
 
+    /** Dernier changement visible du contenu en ligne (jamais une révision ni un brouillon). */
+    private \DateTimeImmutable $contentUpdatedAt;
+
     private function __construct(
         private readonly string $id,
         private CaseStudyContent $content,
         private readonly \DateTimeImmutable $createdAt,
     ) {
         $this->updatedAt = $createdAt;
+        $this->contentUpdatedAt = $createdAt;
     }
 
     /**
@@ -106,6 +110,7 @@ final class CaseStudy
         }
         $this->publishedAt = $publishedAt ?? $previous ?? $at;
         $this->status = PublicationStatus::Published;
+        $this->contentUpdatedAt = $at;
         $this->changed(CaseStudyEvent::published($this, $this->publishedAt, $actor, $at));
     }
 
@@ -119,6 +124,7 @@ final class CaseStudy
         $this->assertStatusIn([PublicationStatus::Published]);
 
         $this->status = PublicationStatus::Unpublished;
+        $this->contentUpdatedAt = $at;
         $this->changed(CaseStudyEvent::unpublished($this, $actor, $at));
     }
 
@@ -165,6 +171,7 @@ final class CaseStudy
         $this->pendingRevision = $step->pending;
         if (EditOutcome::Applied === $step->outcome) {
             $this->replaceLiveContent($step->live);
+            $this->touchLiveContent($at);
             $this->changed(CaseStudyEvent::edited($this, $step->changedFields, $actor, $at));
         }
         if (EditOutcome::RevisionSaved === $step->outcome) {
@@ -191,6 +198,7 @@ final class CaseStudy
 
         $fields = $this->content->changedFields($revision->content);
         $this->replaceLiveContent($revision->content);
+        $this->touchLiveContent($at);
         $this->pendingRevision = null;
         $this->changed(CaseStudyEvent::revisionApproved($this, $fields, $actor, $at));
     }
@@ -254,6 +262,16 @@ final class CaseStudy
         return $this->updatedAt;
     }
 
+    /**
+     * Date du dernier changement de ce que le public voit : publication,
+     * dépublication, modification directe ou révision approuvée d'un contenu
+     * en ligne. Ni une révision proposée ou rejetée, ni un brouillon ne la déplacent.
+     */
+    public function contentUpdatedAt(): \DateTimeImmutable
+    {
+        return $this->contentUpdatedAt;
+    }
+
     public function isVisibleAt(\DateTimeImmutable $now): bool
     {
         return PublicationStatus::Published === $this->status
@@ -293,6 +311,13 @@ final class CaseStudy
     {
         $this->updatedAt = $event->occurredAt();
         $this->record($event);
+    }
+
+    private function touchLiveContent(\DateTimeImmutable $at): void
+    {
+        if (PublicationStatus::Published === $this->status) {
+            $this->contentUpdatedAt = $at;
+        }
     }
 
     private function assertVersion(int $expectedVersion): void
