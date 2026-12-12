@@ -32,6 +32,29 @@ export const CONTACT_STALE_TOKEN_MESSAGE =
 export const CONTACT_FORM_DOWN_NOTE =
   "Le formulaire est momentanément indisponible. Écrivez-moi via Malt en attendant.";
 
+/**
+ * Textes du widget ALTCHA, en français. Le widget reste invisible : ils ne
+ * s'affichent pas, mais aucun texte anglais ni lien externe n'entre dans la page.
+ */
+export const ALTCHA_STRINGS = {
+  ariaLinkLabel: "ALTCHA",
+  enterCode: "Saisissez le code",
+  enterCodeAria:
+    "Saisissez le code entendu. Appuyez sur Espace pour écouter l'audio.",
+  error: "La vérification a échoué. Réessayez plus tard.",
+  expired: "La vérification a expiré. Réessayez.",
+  footer: "Protégé par ALTCHA",
+  getAudioChallenge: "Écouter un code audio",
+  label: "Je ne suis pas un robot",
+  loading: "Chargement…",
+  reload: "Recharger",
+  verify: "Vérifier",
+  verificationRequired: "Vérification requise.",
+  verified: "Vérifié",
+  verifying: "Vérification en cours…",
+  waitAlert: "Vérification en cours, patientez.",
+};
+
 export type ContactState = {
   status: "idle" | "sent" | "failed";
   /** Valeurs saisies, rendues au formulaire apres un echec ; vides sinon. */

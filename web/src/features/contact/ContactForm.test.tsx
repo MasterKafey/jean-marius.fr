@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { submitContact } from "./actions";
@@ -7,6 +13,22 @@ import { ContactForm } from "./ContactForm";
 import { INITIAL_CONTACT_STATE, type ContactState } from "./messages";
 
 vi.mock("./actions", () => ({ submitContact: vi.fn() }));
+
+// Widget ALTCHA factice : un element `altcha-widget` qui ne resout rien.
+const verifyWidget = vi.hoisted(() => vi.fn());
+vi.mock("altcha", () => {
+  if (!customElements.get("altcha-widget")) {
+    customElements.define(
+      "altcha-widget",
+      class extends HTMLElement {
+        verify() {
+          verifyWidget();
+        }
+      },
+    );
+  }
+  return {};
+});
 
 const DATA_SENTENCE =
   "Vos données servent uniquement à vous répondre. Elles sont supprimées au bout de 12 mois.";
@@ -82,6 +104,8 @@ describe("ContactForm", () => {
       );
       // Envoi natif possible avant l'hydratation : le bouton n'est pas bloque.
       expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Envoyer/);
+      // Le widget de preuve de travail n'existe que cote client.
+      expect(html).not.toContain("altcha");
     } finally {
       delete reference.$$FORM_ACTION;
       delete reference.bind;
@@ -195,7 +219,8 @@ describe("ContactForm", () => {
 
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent(SENT);
-    expect(status).toHaveFocus();
+    // L'effet qui donne le focus suit le rendu de la confirmation.
+    await waitFor(() => expect(status).toHaveFocus());
     expect(screen.queryByLabelText("Message")).toBeNull();
     expect(screen.queryByRole("button", { name: "Envoyer" })).toBeNull();
     expect(screen.getByText(DATA_SENTENCE)).toBeVisible();
@@ -253,5 +278,79 @@ describe("ContactForm", () => {
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Envoyer" })).toBeDisabled();
     expect(screen.getByLabelText("Message")).toBeDisabled();
+  });
+
+  describe("with the ALTCHA proof of work", () => {
+    beforeEach(() => verifyWidget.mockClear());
+
+    async function widget(): Promise<HTMLElement> {
+      return waitFor(() => {
+        const element = document.querySelector<HTMLElement>("altcha-widget");
+        if (element === null) throw new Error("widget not loaded yet");
+        return element;
+      });
+    }
+
+    it("loads an invisible widget, served by the site, solving on load", async () => {
+      render(<ContactForm token="tok" />);
+      const element = await widget();
+
+      expect(element.closest("form")).not.toBeNull();
+      expect(element.closest("[hidden]")).not.toBeNull();
+      expect(element).toHaveAttribute("challengeurl", "/contact/challenge");
+      expect(element).toHaveAttribute("auto", "onload");
+      expect(element).toHaveAttribute("name", "altcha");
+      // Aucun service ALTCHA heberge : ni verification distante, ni Sentinel.
+      for (const name of ["verifyurl", "sentinel", "spamfilter", "floating"]) {
+        expect(element).not.toHaveAttribute(name);
+      }
+      const strings = JSON.parse(element.getAttribute("strings") ?? "{}");
+      expect(strings.label).toBe("Je ne suis pas un robot");
+      expect(strings.error).toBe(
+        "La vérification a échoué. Réessayez plus tard.",
+      );
+      expect(JSON.stringify(strings)).not.toContain("http");
+    });
+
+    it("never blocks the submit while the proof is not ready", async () => {
+      render(<ContactForm token="tok" />);
+      await widget();
+      fill();
+      send();
+
+      await vi.waitFor(() => expect(submitContact).toHaveBeenCalledTimes(1));
+      const data = vi.mocked(submitContact).mock.calls[0]?.[1] as FormData;
+      expect(data.has("altcha")).toBe(false);
+    });
+
+    it("sends the proof once the widget has solved it", async () => {
+      render(<ContactForm token="tok" />);
+      const element = await widget();
+      // Ce que pose le vrai widget une fois verifie (DOM leger, sans ombre).
+      const proof = document.createElement("input");
+      proof.type = "hidden";
+      proof.name = "altcha";
+      proof.value = "cHJldXZl";
+      element.append(proof);
+      fill();
+      send();
+
+      await vi.waitFor(() => expect(submitContact).toHaveBeenCalledTimes(1));
+      const data = vi.mocked(submitContact).mock.calls[0]?.[1] as FormData;
+      expect(data.get("altcha")).toBe("cHJldXZl");
+    });
+
+    it("solves a new proof after a refused send: each proof serves once", async () => {
+      resolveWith({ status: "failed", values: typed, formError: DOWN });
+      render(<ContactForm token="tok" />);
+      await widget();
+      fill();
+      send();
+
+      await vi.waitFor(() =>
+        expect(screen.getByRole("alert")).toHaveTextContent(DOWN),
+      );
+      await vi.waitFor(() => expect(verifyWidget).toHaveBeenCalledTimes(1));
+    });
   });
 });
