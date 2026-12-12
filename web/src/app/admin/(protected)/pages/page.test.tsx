@@ -38,19 +38,38 @@ beforeEach(() => {
       updatedAt: AT,
       hasPendingRevision: false,
     },
+    {
+      key: "contact",
+      label: "Contact",
+      updatedAt: AT,
+      hasPendingRevision: false,
+    },
+    {
+      key: "mentions-legales",
+      label: "Mentions légales",
+      updatedAt: AT,
+      hasPendingRevision: false,
+    },
   ]);
 });
 afterEach(cleanup);
 
 describe("PagesPage", () => {
-  it("lists the four pages, flagging a pending revision", async () => {
+  it("lists the six pages, flagging a pending revision", async () => {
     render(await PagesPage());
 
     expect(requireSession).toHaveBeenCalledWith("/admin/pages");
     const rows = screen.getAllByRole("row").slice(1);
     expect(
       rows.map((row) => within(row).getAllByRole("link")[0]?.textContent),
-    ).toEqual(["Accueil", "Offre", "À propos", "Réalisations"]);
+    ).toEqual([
+      "Accueil",
+      "Offre",
+      "À propos",
+      "Réalisations",
+      "Contact",
+      "Mentions légales",
+    ]);
     expect(screen.getByRole("link", { name: "Offre" })).toHaveAttribute(
       "href",
       "/admin/pages/offre",

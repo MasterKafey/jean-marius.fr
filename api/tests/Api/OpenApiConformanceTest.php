@@ -432,7 +432,7 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/pages/{key}', 'put');
         $this->blog($agent, 'GET', '/api/admin/pages/accueil');
         $this->assertMatchesContract('/api/admin/pages/{key}', 'get');
-        $this->blog($agent, 'GET', '/api/admin/pages/contact');
+        $this->blog($agent, 'GET', '/api/admin/pages/inconnue');
         $this->assertMatchesContract('/api/admin/pages/{key}', 'get', 404);
         $this->blog($agent, 'PUT', '/api/admin/pages/accueil', ['version' => 1, 'changes' => ['description' => 'Périmée.']]);
         $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 409);
@@ -443,7 +443,7 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 422);
         $this->blog($agent, 'PUT', '/api/admin/pages/accueil', '{');
         $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 400);
-        $this->blog($agent, 'PUT', '/api/admin/pages/contact', ['version' => 1, 'changes' => ['description' => 'x']]);
+        $this->blog($agent, 'PUT', '/api/admin/pages/inconnue', ['version' => 1, 'changes' => ['description' => 'x']]);
         $this->assertMatchesContract('/api/admin/pages/{key}', 'put', 404);
 
         $this->blog($agent, 'POST', '/api/admin/pages/accueil/revision/approve', ['version' => 3]);
@@ -457,7 +457,7 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->blog($agent, 'PUT', '/api/admin/pages/accueil', ['version' => 4, 'changes' => ['description' => 'Autre.']]);
         $this->blog($owner, 'POST', '/api/admin/pages/accueil/revision/reject', ['version' => 5]);
         $this->assertMatchesContract('/api/admin/pages/{key}/revision/reject', 'post');
-        $this->blog($owner, 'POST', '/api/admin/pages/contact/revision/reject', ['version' => 1]);
+        $this->blog($owner, 'POST', '/api/admin/pages/inconnue/revision/reject', ['version' => 1]);
         $this->assertMatchesContract('/api/admin/pages/{key}/revision/reject', 'post', 404);
         $this->blog($owner, 'POST', '/api/admin/pages/accueil/revision/reject', '{');
         $this->assertMatchesContract('/api/admin/pages/{key}/revision/reject', 'post', 400);
@@ -579,7 +579,7 @@ final class OpenApiConformanceTest extends WebTestCase
         self::assertCount(9, $page['blocks']);
         $this->client->request('GET', '/api/pages/a-propos');
         $this->assertMatchesContract('/api/pages/{key}', 'get');
-        $this->client->request('GET', '/api/pages/contact');
+        $this->client->request('GET', '/api/pages/inconnue');
         $this->assertMatchesContract('/api/pages/{key}', 'get', 404);
     }
 

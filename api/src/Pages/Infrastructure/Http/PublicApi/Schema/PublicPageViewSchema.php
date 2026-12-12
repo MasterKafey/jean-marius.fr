@@ -13,7 +13,7 @@ use OpenApi\Attributes as OA;
 #[OA\Schema(description: 'Page fixe telle que le site l\'affiche : contenu en ligne, références résolues à l\'instant de la requête.', required: ['key', 'seoTitle', 'description', 'blocks'])]
 final class PublicPageViewSchema
 {
-    #[OA\Property(enum: ['accueil', 'offre', 'a-propos', 'realisations'])]
+    #[OA\Property(enum: ['accueil', 'offre', 'a-propos', 'realisations', 'contact', 'mentions-legales'])]
     public string $key;
 
     #[OA\Property(description: 'Titre pour les moteurs de recherche, ou null.', type: ['string', 'null'], maxLength: 70)]

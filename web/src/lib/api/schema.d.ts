@@ -1363,7 +1363,7 @@ export interface components {
             changes: components["schemas"]["ReviewContentChanges"];
         };
         /** @enum {string} */
-        PageKey: "accueil" | "offre" | "a-propos" | "realisations";
+        PageKey: "accueil" | "offre" | "a-propos" | "realisations" | "contact" | "mentions-legales";
         /** @description Ligne de la liste des pages. */
         PageAdminSummary: {
             key: components["schemas"]["PageKey"];
@@ -1793,7 +1793,7 @@ export interface components {
         /** @description Page fixe telle que le site l'affiche : contenu en ligne, références résolues à l'instant de la requête. */
         PublicPageView: {
             /** @enum {string} */
-            key: "accueil" | "offre" | "a-propos" | "realisations";
+            key: "accueil" | "offre" | "a-propos" | "realisations" | "contact" | "mentions-legales";
             /** @description Titre pour les moteurs de recherche, ou null. */
             seoTitle: string | null;
             description: string;
@@ -4031,7 +4031,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Clé de la page. */
-                key: "accueil" | "offre" | "a-propos" | "realisations";
+                key: "accueil" | "offre" | "a-propos" | "realisations" | "contact" | "mentions-legales";
             };
             cookie?: never;
         };
@@ -4072,7 +4072,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Clé de la page. */
-                key: "accueil" | "offre" | "a-propos" | "realisations";
+                key: "accueil" | "offre" | "a-propos" | "realisations" | "contact" | "mentions-legales";
             };
             cookie?: never;
         };
@@ -4144,7 +4144,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Clé de la page. */
-                key: "accueil" | "offre" | "a-propos" | "realisations";
+                key: "accueil" | "offre" | "a-propos" | "realisations" | "contact" | "mentions-legales";
             };
             cookie?: never;
         };
@@ -4225,7 +4225,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Clé de la page. */
-                key: "accueil" | "offre" | "a-propos" | "realisations";
+                key: "accueil" | "offre" | "a-propos" | "realisations" | "contact" | "mentions-legales";
             };
             cookie?: never;
         };
@@ -4306,7 +4306,7 @@ export interface operations {
             header?: never;
             path: {
                 /** @description Clé de la page. */
-                key: "accueil" | "offre" | "a-propos" | "realisations";
+                key: "accueil" | "offre" | "a-propos" | "realisations" | "contact" | "mentions-legales";
             };
             cookie?: never;
         };

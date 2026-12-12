@@ -91,7 +91,7 @@ final class PageRevisionTest extends TestCase
     public function testPageKeysAndLabels(): void
     {
         self::assertSame(
-            ['accueil' => 'Accueil', 'offre' => 'Offre', 'a-propos' => 'À propos', 'realisations' => 'Réalisations'],
+            ['accueil' => 'Accueil', 'offre' => 'Offre', 'a-propos' => 'À propos', 'realisations' => 'Réalisations', 'contact' => 'Contact', 'mentions-legales' => 'Mentions légales'],
             array_combine(
                 array_map(static fn(PageKey $key): string => $key->value, PageKey::cases()),
                 array_map(static fn(PageKey $key): string => $key->label(), PageKey::cases()),
