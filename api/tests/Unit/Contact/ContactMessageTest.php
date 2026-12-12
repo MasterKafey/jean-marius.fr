@@ -160,6 +160,42 @@ final class ContactMessageTest extends TestCase
         self::assertSame([], $message->pullEvents());
     }
 
+    public function testQuarantinedMessageIsSpam(): void
+    {
+        $message = ContactMessage::receive(self::ID, $this->content(), $this->receivedAt, quarantined: true);
+
+        self::assertSame(ContactMessageStatus::Spam, $message->status());
+        // La mise en quarantaine à la réception n'est pas auditée.
+        self::assertSame([], $message->pullEvents());
+    }
+
+    public function testMessageKeepsTheFingerprintOfItsText(): void
+    {
+        $message = ContactMessage::receive(self::ID, $this->content(['message' => "  Bonjour\n\nJEAN "]), $this->receivedAt);
+
+        self::assertSame(hash('sha256', 'bonjour jean'), $message->messageHash());
+    }
+
+    public function testSpamBackToUnreadIsAuditedWithIdAndStatus(): void
+    {
+        $message = ContactMessage::receive(self::ID, $this->content(), $this->receivedAt, quarantined: true);
+
+        $message->changeStatus($this->owner(), ContactMessageStatus::Unread, $this->later);
+
+        self::assertSame(ContactMessageStatus::Unread, $message->status());
+        $events = $message->pullEvents();
+        self::assertCount(1, $events);
+        self::assertInstanceOf(AuditableEvent::class, $events[0]);
+        self::assertSame('contact_message.status_changed', $events[0]->auditAction());
+        self::assertSame(['id' => self::ID, 'status' => 'non_lu'], $events[0]->auditPayload());
+
+        $message->changeStatus($this->owner(), ContactMessageStatus::Spam, $this->later);
+        $events = $message->pullEvents();
+        self::assertCount(1, $events);
+        self::assertInstanceOf(AuditableEvent::class, $events[0]);
+        self::assertSame(['id' => self::ID, 'status' => 'indesirable'], $events[0]->auditPayload());
+    }
+
     public function testOnlyOwnerChangesStatus(): void
     {
         $message = $this->message();
@@ -225,6 +261,7 @@ final class ContactMessageTest extends TestCase
         self::assertSame('Non lu', ContactMessageStatus::Unread->label());
         self::assertSame('Lu', ContactMessageStatus::Read->label());
         self::assertSame('Traité', ContactMessageStatus::Handled->label());
+        self::assertSame('Indésirable', ContactMessageStatus::Spam->label());
     }
 
     public function testNotFoundNamesTheId(): void

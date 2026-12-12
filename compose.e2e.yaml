@@ -38,6 +38,8 @@ services:
       MAILER_DSN: smtp://mailpit:1025
       # Limite basse pour tester le refus (4e envoi) ; chaque spec pose sa propre IP.
       CONTACT_RATE_LIMIT: "3"
+      # Volume quotidien très haut : les envois répétés des e2e ne partent jamais en quarantaine.
+      CONTACT_DAILY_LIMIT: "1000"
       # Valeur factice, identique cote web : X-Client-Ip est pris en compte.
       CONTACT_PROXY_SECRET: e2e-only-not-a-secret
     depends_on:

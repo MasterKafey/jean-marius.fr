@@ -49,13 +49,15 @@ final readonly class ContactMessagesController
     ) {}
 
     #[Route('/api/admin/contact-messages', name: 'api_admin_contact_messages_list', methods: ['GET'])]
-    #[OA\Get(operationId: 'listContactMessages', summary: 'Messages de contact, non lus d\'abord puis du plus récent au plus ancien (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Messages'])]
+    #[OA\Get(operationId: 'listContactMessages', description: 'Sans filtre, les messages indésirables sont exclus.', summary: 'Messages de contact, non lus d\'abord puis du plus récent au plus ancien (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Messages'])]
+    #[OA\Parameter(name: 'statut', description: 'Filtre facultatif : seulement les messages de ce statut (indesirable pour l\'onglet « Indésirables »).', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['non_lu', 'lu', 'traite', 'indesirable']))]
     #[OA\Response(response: 200, description: 'Liste des messages.', content: new OA\JsonContent(type: 'array', items: new OA\Items(ref: new Model(type: ContactMessageViewSchema::class))))]
     #[OA\Response(response: 401, description: 'Jeton absent, invalide ou expiré.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
     #[OA\Response(response: 403, description: self::FORBIDDEN, content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
-    public function list(ListContactMessages $listMessages): JsonResponse
+    #[OA\Response(response: 422, description: 'Statut inconnu (« Valeur invalide. » sur statut).', content: new OA\JsonContent(ref: new Model(type: ViolationsSchema::class)))]
+    public function list(Request $request, ListContactMessages $listMessages): JsonResponse
     {
-        return JsonResponses::ok($listMessages($this->currentActor->get()));
+        return JsonResponses::ok($listMessages($this->currentActor->get(), $this->statusFilter($request)));
     }
 
     #[Route('/api/admin/contact-messages/unread-count', name: 'api_admin_contact_messages_unread_count', methods: ['GET'], priority: 1)]
@@ -80,7 +82,7 @@ final readonly class ContactMessagesController
     }
 
     #[Route('/api/admin/contact-messages/{id}/status', name: 'api_admin_contact_messages_status', methods: ['POST'])]
-    #[OA\Post(operationId: 'changeContactMessageStatus', description: 'Les trois statuts vont dans tous les sens. Sans effet (ni écriture ni audit) si le message a déjà ce statut. L\'audit ne garde que l\'identifiant et le statut.', summary: 'Change le statut d\'un message (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Messages'])]
+    #[OA\Post(operationId: 'changeContactMessageStatus', description: 'Les quatre statuts vont dans tous les sens (indesirable : « Marquer comme indésirable », retour en non_lu : « Ce n\'est pas du spam »). Sans effet (ni écriture ni audit) si le message a déjà ce statut. L\'audit ne garde que l\'identifiant et le statut.', summary: 'Change le statut d\'un message (compte de Jean uniquement).', security: [['bearer' => []]], tags: ['Messages'])]
     #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: ChangeContactMessageStatusRequestSchema::class)))]
     #[OA\Response(response: 200, description: 'Message avec son nouveau statut.', content: new OA\JsonContent(ref: new Model(type: ContactMessageViewSchema::class)))]
     #[OA\Response(response: 400, description: 'Corps JSON invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
@@ -109,6 +111,21 @@ final readonly class ContactMessagesController
         });
 
         return JsonResponses::noContent();
+    }
+
+    /**
+     * Le filtre ?statut= : null s'il est absent ou vide. Une valeur qui n'est
+     * pas une chaîne (statut[]=…) devient une chaîne vide, que l'application
+     * refuse (422) après avoir vérifié le droit : l'agent reçoit toujours 403.
+     */
+    private function statusFilter(Request $request): ?string
+    {
+        $value = $request->query->all()['statut'] ?? null;
+        if (null === $value || '' === $value) {
+            return null;
+        }
+
+        return \is_string($value) ? $value : '';
     }
 
     /**

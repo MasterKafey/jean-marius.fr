@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Contact;
 
 use App\Contact\Domain\ContactMessage;
+use App\Contact\Domain\ContactMessageContent;
 use App\Contact\Domain\ContactMessageRepository;
 use App\Contact\Domain\ContactMessageStatus;
+use App\Shared\Domain\UuidV7;
 use App\Tests\Support\RecordingLogger;
 use App\Tests\Support\SwitchableMailerTransport;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,8 +20,8 @@ use Symfony\Component\Mime\Email;
 
 /**
  * Envoi public d'un message de contact : champ piège, jeton signé, limite de
- * débit par IP cliente, validation, enregistrement puis notification par
- * e-mail (transport null:// et assertions Mailer de Symfony).
+ * débit par IP cliente, validation, quarantaine, enregistrement puis
+ * notification par e-mail (transport null:// et assertions Mailer de Symfony).
  */
 final class SubmitContactMessageTest extends WebTestCase
 {
@@ -137,6 +139,8 @@ final class SubmitContactMessageTest extends WebTestCase
     }
 
     /**
+     * Messages enregistrés, hors indésirables (liste par défaut de l'admin).
+     *
      * @return list<ContactMessage>
      */
     private function stored(): array
@@ -144,6 +148,25 @@ final class SubmitContactMessageTest extends WebTestCase
         self::getContainer()->get(EntityManagerInterface::class)->clear();
 
         return self::getContainer()->get(ContactMessageRepository::class)->list();
+    }
+
+    /**
+     * @return list<ContactMessage>
+     */
+    private function spam(): array
+    {
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+
+        return self::getContainer()->get(ContactMessageRepository::class)->list(ContactMessageStatus::Spam);
+    }
+
+    /**
+     * Message enregistré directement, reçu à $at.
+     */
+    private function receivedAt(\DateTimeImmutable $at, string $text, bool $quarantined = false): void
+    {
+        $content = ContactMessageContent::fromArray(['name' => 'Visiteur', 'email' => 'visiteur@example.com', 'subject' => 'Déjà reçu', 'message' => $text]);
+        self::getContainer()->get(ContactMessageRepository::class)->save(ContactMessage::receive(UuidV7::generate($at), $content, $at, $quarantined));
     }
 
     private function onlyEmail(): Email
@@ -210,7 +233,8 @@ final class SubmitContactMessageTest extends WebTestCase
 
     public function testNotificationBodyIsPlainTextAndKeepsLineBreaks(): void
     {
-        $message = "Bonjour,\n<script>alert('x')</script>\n\n<b>gras</b> & émojis 🎉";
+        // Sans balise (un message balisé part en quarantaine, sans e-mail) : chevrons et esperluette restent du texte.
+        $message = "Bonjour,\nsi 3 < 4 et a<b alors x>y\n\n« gras » & émojis 🎉";
 
         $this->submitValid(['message' => $message]);
 
@@ -291,14 +315,131 @@ final class SubmitContactMessageTest extends WebTestCase
         $this->submitValid(['email' => 'invalide']);
         self::assertResponseStatusCodeSame(422);
         for ($i = 0; $i < 4; ++$i) {
-            $this->submitValid();
+            $this->submitValid(['message' => 'Message numéro ' . $i]);
             $this->assertReceived();
         }
 
-        $this->submitValid();
+        $this->submitValid(['message' => 'Message numéro 4']);
 
         $this->assertTooMany();
         self::assertCount(4, $this->stored());
+    }
+
+    public function testOneLinkIsAcceptedAndNotified(): void
+    {
+        $this->submitValid(['message' => "Bonjour,\nmon site : https://entreprise.example"]);
+
+        $this->assertReceived();
+        $stored = $this->stored();
+        self::assertCount(1, $stored);
+        self::assertSame(ContactMessageStatus::Unread, $stored[0]->status());
+        self::assertSame([], $this->spam());
+        self::assertEmailCount(1);
+    }
+
+    public function testTwoLinksAreQuarantinedWithoutEmail(): void
+    {
+        $this->submitValid(['message' => 'Offre : https://a.example et www.b.example']);
+
+        $this->assertReceived();
+        self::assertSame([], $this->stored());
+        $spam = $this->spam();
+        self::assertCount(1, $spam);
+        self::assertSame('indesirable', $spam[0]->status()->value);
+        self::assertSame('Offre : https://a.example et www.b.example', $spam[0]->content()->message);
+        self::assertEmailCount(0);
+    }
+
+    public function testMarkupIsQuarantinedWithoutEmail(): void
+    {
+        $this->submitValid(['subject' => 'Promo <a href="x">ici</a>']);
+
+        $this->assertReceived();
+        self::assertSame([], $this->stored());
+        self::assertCount(1, $this->spam());
+        self::assertEmailCount(0);
+    }
+
+    public function testSameTextResentIsQuarantined(): void
+    {
+        $this->submitValid(['message' => 'Bonjour Jean, un projet de site.']);
+        $this->assertReceived();
+        self::assertEmailCount(1);
+        $this->submitValid(['message' => "  BONJOUR jean,\n\nun projet  de site. ", 'email' => 'autre@example.com']);
+        $this->assertReceived();
+        // Assertions Mailer : les e-mails de la dernière requête seulement.
+        self::assertEmailCount(0);
+
+        $kept = $this->stored();
+        self::assertCount(1, $kept);
+        self::assertSame(ContactMessageStatus::Unread, $kept[0]->status());
+        self::assertSame('Bonjour Jean, un projet de site.', $kept[0]->content()->message);
+        $spam = $this->spam();
+        self::assertCount(1, $spam);
+        self::assertSame('autre@example.com', $spam[0]->content()->email);
+    }
+
+    public function testDuplicateOfAMessageOlderThan30DaysIsAccepted(): void
+    {
+        $this->receivedAt($this->clock()->now()->modify('-31 days'), 'Bonjour Jean, un projet de site.');
+
+        $this->submitValid(['message' => 'Bonjour Jean, un projet de site.']);
+
+        $this->assertReceived();
+        self::assertCount(2, $this->stored());
+        self::assertSame([], $this->spam());
+    }
+
+    public function testDuplicateOfASpamIsQuarantined(): void
+    {
+        $this->receivedAt($this->clock()->now()->modify('-29 days'), 'Bonjour Jean, un projet de site.', quarantined: true);
+
+        $this->submitValid(['message' => 'Bonjour Jean, un projet de site.']);
+
+        $this->assertReceived();
+        self::assertSame([], $this->stored());
+        self::assertCount(2, $this->spam());
+        self::assertEmailCount(0);
+    }
+
+    public function testTwentyFirstMessageIn24HoursIsQuarantined(): void
+    {
+        $now = $this->clock()->now();
+        // 19 messages acceptés dans les 24 h ; les indésirables et les plus anciens ne comptent pas.
+        for ($i = 0; $i < 19; ++$i) {
+            $this->receivedAt($now->modify(\sprintf('-%d minutes', 10 + $i * 60)), 'Message accepté ' . $i);
+        }
+        for ($i = 0; $i < 3; ++$i) {
+            $this->receivedAt($now->modify('-1 hour'), 'Indésirable ' . $i, quarantined: true);
+        }
+        $this->receivedAt($now->modify('-24 hours -1 second'), 'Message trop ancien pour compter');
+
+        $this->submitValid(['message' => 'Le vingtième']);
+        $this->assertReceived();
+        self::assertCount(3, $this->spam());
+        self::assertEmailCount(1);
+
+        $this->submitValid(['message' => 'Le vingt et unième']);
+        $this->assertReceived();
+        self::assertEmailCount(0);
+
+        $spam = array_map(static fn(ContactMessage $m): string => $m->content()->message, $this->spam());
+        self::assertContains('Le vingt et unième', $spam);
+        self::assertCount(4, $spam);
+        self::assertCount(21, $this->stored());
+    }
+
+    public function testDailyLimitIsSetByContactDailyLimit(): void
+    {
+        $this->withEnv('CONTACT_DAILY_LIMIT', '1');
+        $this->boot();
+        $this->receivedAt($this->clock()->now()->modify('-1 hour'), 'Déjà un message aujourd\'hui');
+
+        $this->submitValid();
+
+        $this->assertReceived();
+        self::assertCount(1, $this->spam());
+        self::assertEmailCount(0);
     }
 
     public function testRateLimitIsSetByContactRateLimit(): void

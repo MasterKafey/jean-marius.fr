@@ -10,26 +10,34 @@ use App\Shared\Domain\OwnerOnly;
 use App\Shared\Domain\RecordsEvents;
 
 /**
- * Message laissé par un visiteur sur la page contact. Il arrive non lu, sans
- * acteur ni audit (le visiteur n'a pas de compte). Ensuite, seul Jean le lit,
- * change son statut ou le supprime : l'agent n'y a aucun accès. Il est
- * effacé au bout de 12 mois (PurgeContactMessages).
+ * Message laissé par un visiteur sur la page contact. Il arrive non lu, ou
+ * indésirable s'il est mis en quarantaine, sans acteur ni audit (le visiteur
+ * n'a pas de compte). Ensuite, seul Jean le lit, change son statut ou le
+ * supprime : l'agent n'y a aucun accès. Il est effacé au bout de 12 mois,
+ * ou de 30 jours s'il est indésirable (PurgeContactMessages). Il garde
+ * l'empreinte de son texte (MessageFingerprint) pour repérer les doublons.
  */
 final class ContactMessage
 {
     use RecordsEvents;
 
-    private ContactMessageStatus $status = ContactMessageStatus::Unread;
+    private readonly string $messageHash;
 
     private function __construct(
         private readonly string $id,
         private readonly ContactMessageContent $content,
         private readonly \DateTimeImmutable $receivedAt,
-    ) {}
+        private ContactMessageStatus $status,
+    ) {
+        $this->messageHash = MessageFingerprint::of($content->message);
+    }
 
-    public static function receive(string $id, ContactMessageContent $content, \DateTimeImmutable $at): self
+    /**
+     * @param bool $quarantined true : reçu au statut indésirable (règle de SpamRules ou preuve ALTCHA manquante)
+     */
+    public static function receive(string $id, ContactMessageContent $content, \DateTimeImmutable $at, bool $quarantined = false): self
     {
-        return new self($id, $content, $at);
+        return new self($id, $content, $at, $quarantined ? ContactMessageStatus::Spam : ContactMessageStatus::Unread);
     }
 
     /**
@@ -78,5 +86,11 @@ final class ContactMessage
     public function receivedAt(): \DateTimeImmutable
     {
         return $this->receivedAt;
+    }
+
+    /** Voir MessageFingerprint. */
+    public function messageHash(): string
+    {
+        return $this->messageHash;
     }
 }

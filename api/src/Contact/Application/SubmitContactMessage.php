@@ -11,7 +11,11 @@ namespace App\Contact\Application;
 final readonly class SubmitContactMessage
 {
     /**
-     * @param array<mixed> $fields name, email, subject, message (lecture tolérante)
+     * @param array<mixed> $fields     name, email, subject, message (lecture tolérante)
+     * @param bool         $proofValid preuve ALTCHA présente, valide, non expirée et pas encore utilisée ; false : quarantaine
      */
-    public function __construct(public array $fields) {}
+    public function __construct(
+        public array $fields,
+        public bool $proofValid,
+    ) {}
 }

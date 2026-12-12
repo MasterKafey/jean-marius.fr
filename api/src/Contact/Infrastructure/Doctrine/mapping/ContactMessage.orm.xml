@@ -2,14 +2,18 @@
 <doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                   xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
-    <!-- Index (status, received_at) : liste « non lus d'abord », compteur et purge. -->
+    <!-- Index (status, received_at) : liste « non lus d'abord », compteur et purge.
+         Index message_hash : doublons ; index received_at : volume sur 24 h (tous statuts sauf un). -->
     <entity name="App\Contact\Domain\ContactMessage" table="contact_messages">
         <indexes>
             <index name="idx_contact_messages_status_received_at" columns="status,received_at"/>
+            <index name="idx_contact_messages_message_hash" columns="message_hash"/>
+            <index name="idx_contact_messages_received_at" columns="received_at"/>
         </indexes>
         <id name="id" type="guid"/>
         <field name="status" type="string" length="16" enum-type="App\Contact\Domain\ContactMessageStatus"/>
         <field name="receivedAt" column="received_at" type="datetimetz_immutable"/>
+        <field name="messageHash" column="message_hash" type="string" length="64"/>
         <embedded name="content" class="App\Contact\Domain\ContactMessageContent" use-column-prefix="false"/>
     </entity>
 </doctrine-mapping>

@@ -37,6 +37,7 @@ Le formulaire de `/contact` enregistre chaque message, puis prévient Jean par e
 | `CONTACT_NOTIFY_FROM` | API | expéditeur, l'adresse du site (jamais celle du visiteur, qui est en `Reply-To`) | `site@example.com` | `site@example.com` |
 | `CONTACT_PROXY_SECRET` | API **et** web | secret partagé qui rend fiable l'IP du visiteur transmise par le front (`X-Client-Ip`) | `dev-only-secret` | `e2e-only-not-a-secret` |
 | `CONTACT_RATE_LIMIT` | API | envois acceptés par heure et par IP de visiteur | `5` | `3` |
+| `CONTACT_DAILY_LIMIT` | API | messages non indésirables acceptés sur 24 h glissantes, tous visiteurs confondus ; au-delà, quarantaine (`indesirable`, sans e-mail) | `20` | `1000` |
 
 `CONTACT_PROXY_SECRET` doit avoir **la même valeur** dans l'API et dans le front. Sans lui (absent d'un côté, ou différent), l'API ignore l'IP transmise et compte celle de la requête, c'est-à-dire celle du front : **tous les visiteurs partagent alors un seul quota**, et quelques envois suffisent à bloquer le formulaire pour tout le monde. En production, c'est une vraie valeur aléatoire, injectée dans les deux services. Le front prend l'entrée la plus à droite de `X-Forwarded-For`, celle posée par l'unique proxy de confiance placé devant lui.
 
@@ -60,7 +61,7 @@ L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `AP
 
 `var/media` (images envoyées) et `var/locks` (verrou du réencodage des images) doivent être inscriptibles par l'utilisateur du serveur ; `var/media` doit en plus survivre aux déploiements.
 
-Les messages de contact ne sont pas gardés plus de 12 mois : un cron quotidien de l'hôte les purge (un cron dans le conteneur n'hériterait pas de son environnement) :
+Les messages de contact ne sont pas gardés plus de 12 mois, les indésirables pas plus de 30 jours : un cron quotidien de l'hôte les purge (un cron dans le conteneur n'hériterait pas de son environnement) :
 
 ```cron
 0 3 * * * cd /chemin/du/projet && docker compose exec -T api php bin/console app:contact:purge

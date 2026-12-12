@@ -38,18 +38,22 @@ final readonly class DoctrineContactMessageRepository implements ContactMessageR
     }
 
     #[\Override]
-    public function list(): array
+    public function list(?ContactMessageStatus $only = null): array
     {
-        $result = $this->entityManager->createQueryBuilder()
+        $query = $this->entityManager->createQueryBuilder()
             ->select('m')
             ->addSelect('CASE WHEN m.status = :unread THEN 0 ELSE 1 END AS HIDDEN readRank')
             ->from(ContactMessage::class, 'm')
             ->orderBy('readRank', \SortDirection::Ascending)
             ->addOrderBy('m.receivedAt', \SortDirection::Descending)
             ->addOrderBy('m.id', \SortDirection::Descending)
-            ->setParameter('unread', ContactMessageStatus::Unread->value)
-            ->getQuery()
-            ->getResult();
+            ->setParameter('unread', ContactMessageStatus::Unread->value);
+        if ($only instanceof ContactMessageStatus) {
+            $query->where('m.status = :only')->setParameter('only', $only->value);
+        } else {
+            $query->where('m.status <> :spam')->setParameter('spam', ContactMessageStatus::Spam->value);
+        }
+        $result = $query->getQuery()->getResult();
         \assert(\is_array($result));
 
         return array_values(array_filter($result, static fn(mixed $message): bool => $message instanceof ContactMessage));
@@ -67,6 +71,37 @@ final readonly class DoctrineContactMessageRepository implements ContactMessageR
             ->getSingleScalarResult();
     }
 
+    #[\Override]
+    public function existsWithFingerprintSince(string $hash, \DateTimeImmutable $since): bool
+    {
+        $found = $this->entityManager->createQueryBuilder()
+            ->select('m.id')
+            ->from(ContactMessage::class, 'm')
+            ->where('m.messageHash = :hash')
+            ->andWhere('m.receivedAt >= :since')
+            ->setParameter('hash', $hash)
+            ->setParameter('since', $since, 'datetimetz_immutable')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+
+        return null !== $found;
+    }
+
+    #[\Override]
+    public function countNotSpamSince(\DateTimeImmutable $since): int
+    {
+        return (int) $this->entityManager->createQueryBuilder()
+            ->select('COUNT(m.id)')
+            ->from(ContactMessage::class, 'm')
+            ->where('m.status <> :spam')
+            ->andWhere('m.receivedAt >= :since')
+            ->setParameter('spam', ContactMessageStatus::Spam->value)
+            ->setParameter('since', $since, 'datetimetz_immutable')
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
     /**
      * Effacement en une requête : les messages purgés ne sont pas chargés.
      */
@@ -77,6 +112,25 @@ final readonly class DoctrineContactMessageRepository implements ContactMessageR
             ->delete(ContactMessage::class, 'm')
             ->where('m.receivedAt < :cutoff')
             ->setParameter('cutoff', $cutoff, 'datetimetz_immutable')
+            ->getQuery()
+            ->execute();
+        \assert(\is_int($deleted));
+
+        return $deleted;
+    }
+
+    /**
+     * Effacement en une requête, comme deleteReceivedBefore().
+     */
+    #[\Override]
+    public function deleteSpamReceivedBefore(\DateTimeImmutable $before): int
+    {
+        $deleted = $this->entityManager->createQueryBuilder()
+            ->delete(ContactMessage::class, 'm')
+            ->where('m.status = :spam')
+            ->andWhere('m.receivedAt < :before')
+            ->setParameter('spam', ContactMessageStatus::Spam->value)
+            ->setParameter('before', $before, 'datetimetz_immutable')
             ->getQuery()
             ->execute();
         \assert(\is_int($deleted));

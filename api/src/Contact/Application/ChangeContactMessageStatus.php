@@ -9,7 +9,7 @@ use App\Shared\Domain\Actor;
 final readonly class ChangeContactMessageStatus
 {
     /**
-     * @param string $status valeur saisie, vérifiée par le handler après le droit (non_lu, lu, traite)
+     * @param string $status valeur saisie, vérifiée par le handler après le droit (non_lu, lu, traite, indesirable)
      */
     public function __construct(
         public string $messageId,

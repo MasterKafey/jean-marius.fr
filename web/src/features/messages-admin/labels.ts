@@ -11,6 +11,7 @@ const STATUS_LABELS: Record<MessageStatus, string> = {
   non_lu: "Non lu",
   lu: "Lu",
   traite: "Traité",
+  indesirable: "Indésirable",
 };
 
 /** Texte du bouton qui fait passer un message a ce statut. */
@@ -18,6 +19,7 @@ export const STATUS_ACTIONS: Record<MessageStatus, string> = {
   non_lu: "Marquer comme non lu",
   lu: "Marquer comme lu",
   traite: "Marquer comme traité",
+  indesirable: "Marquer comme indésirable",
 };
 
 export const MESSAGE_DELETED_MESSAGE = "Message supprimé.";

@@ -19,6 +19,9 @@ final readonly class PurgeContactMessagesHandler
      */
     public function __invoke(PurgeContactMessages $command): int
     {
-        return $this->messages->deleteReceivedBefore($this->clock->now()->modify($command->retention));
+        $now = $this->clock->now();
+
+        return $this->messages->deleteReceivedBefore($now->modify($command->retention))
+            + $this->messages->deleteSpamReceivedBefore($now->modify($command->spamRetention));
     }
 }

@@ -642,6 +642,20 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->assertMatchesContract('/api/contact', 'post', 400);
     }
 
+    public function testAdminContactListMatchesContract(): void
+    {
+        $owner = $this->token();
+
+        $this->blog($owner, 'GET', '/api/admin/contact-messages');
+        $this->assertMatchesContract('/api/admin/contact-messages', 'get');
+        $this->blog($owner, 'GET', '/api/admin/contact-messages?statut=indesirable');
+        $this->assertMatchesContract('/api/admin/contact-messages', 'get');
+        $this->blog($owner, 'GET', '/api/admin/contact-messages?statut=nope');
+        $this->assertMatchesContract('/api/admin/contact-messages', 'get', 422);
+        $this->blog($this->agentToken(), 'GET', '/api/admin/contact-messages?statut=indesirable');
+        $this->assertMatchesContract('/api/admin/contact-messages', 'get', 403);
+    }
+
     /** Une image enregistrée (portrait, couverture). */
     private function mediaId(): string
     {

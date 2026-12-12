@@ -9,7 +9,7 @@ use App\Contact\Domain\ContactMessage;
 /**
  * Message de contact vu par Jean. receivedAt est rendu en ISO 8601 avec le
  * décalage qu'a Europe/Paris à cet instant ; status est la valeur stockée
- * (non_lu, lu, traite).
+ * (non_lu, lu, traite, indesirable).
  */
 final readonly class ContactMessageView
 {

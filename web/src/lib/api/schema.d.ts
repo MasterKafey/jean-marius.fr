@@ -315,7 +315,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Messages de contact, non lus d'abord puis du plus récent au plus ancien (compte de Jean uniquement). */
+        /**
+         * Messages de contact, non lus d'abord puis du plus récent au plus ancien (compte de Jean uniquement).
+         * @description Sans filtre, les messages indésirables sont exclus.
+         */
         get: operations["listContactMessages"];
         put?: never;
         post?: never;
@@ -360,7 +363,7 @@ export interface paths {
         put?: never;
         /**
          * Change le statut d'un message (compte de Jean uniquement).
-         * @description Les trois statuts vont dans tous les sens. Sans effet (ni écriture ni audit) si le message a déjà ce statut. L'audit ne garde que l'identifiant et le statut.
+         * @description Les quatre statuts vont dans tous les sens (indesirable : « Marquer comme indésirable », retour en non_lu : « Ce n'est pas du spam »). Sans effet (ni écriture ni audit) si le message a déjà ce statut. L'audit ne garde que l'identifiant et le statut.
          */
         post: operations["changeContactMessageStatus"];
         delete?: never;
@@ -2151,10 +2154,10 @@ export interface components {
             /** @description Fins de ligne LF. */
             message: string;
             /**
-             * @description Non lu, Lu ou Traité.
+             * @description Non lu, Lu, Traité ou Indésirable.
              * @enum {string}
              */
-            status: "non_lu" | "lu" | "traite";
+            status: "non_lu" | "lu" | "traite" | "indesirable";
             /**
              * Format: date-time
              * @description Réception (ISO 8601, heure de Paris).
@@ -2165,7 +2168,7 @@ export interface components {
         /** @description Nouveau statut du message. */
         ChangeContactMessageStatusRequest: {
             /** @enum {string} */
-            status: "non_lu" | "lu" | "traite";
+            status: "non_lu" | "lu" | "traite" | "indesirable";
         };
         /** @description Nombre de messages non lus. */
         UnreadContactMessagesCount: {
@@ -3523,7 +3526,10 @@ export interface operations {
     };
     listContactMessages: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filtre facultatif : seulement les messages de ce statut (indesirable pour l'onglet « Indésirables »). */
+                statut?: "non_lu" | "lu" | "traite" | "indesirable";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3555,6 +3561,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Statut inconnu (« Valeur invalide. » sur statut). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violations"];
                 };
             };
         };
