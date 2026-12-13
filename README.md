@@ -125,7 +125,7 @@ Les fichiers viennent du dossier `deploy/` du dépôt :
 | `switch.sh` | bascule entre le WordPress et le nouveau site |
 | `tests/` | test de fumée du déploiement (CI, job `deploy-smoke`) |
 
-Toutes les commandes ci-dessous se lancent sur le serveur, depuis ce dossier. Pour viser la stack, elles utilisent toujours `-p jean-marius-v2`.
+Sauf `ssh` et `scp` (lancés depuis votre machine), toutes les commandes ci-dessous se lancent sur le serveur, depuis ce dossier. Pour viser la stack, elles utilisent toujours `-p jean-marius-v2`.
 
 ### Variables
 
@@ -160,7 +160,7 @@ docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM
 
 Si `172.31.250.0/24` apparaît, ou si un sous-réseau le recouvre, choisir un autre `JM_SUBNET` dans `.env`.
 
-**2. Le volume des images envoyées.** Un volume `jm-media` neuf appartient à l'UID 1000 (l'utilisateur `app` de l'API) : rien à faire. S'il a été créé autrement, il faut le corriger une fois, par un conteneur jetable :
+**2. Le volume des images envoyées.** Un volume `jm-media` neuf appartient à l'UID 1000 (l'utilisateur `app` de l'API) : rien à faire. S'il existe déjà, créé autrement, il faut le corriger une fois. Pour savoir s'il existe, `docker volume inspect jean-marius-v2_jm-media` : une erreur « no such volume » veut dire qu'il n'existe pas, donc rien à faire. S'il existe, le corriger par un conteneur jetable :
 
 ```bash
 docker run --rm -v jean-marius-v2_jm-media:/media alpine chown -R 1000:1000 /media
@@ -246,10 +246,11 @@ Le timer lance `jean-marius-deploy.sh` toutes les 15 minutes, de 9 h à 22 h. Le
 - **Version majeure** (par exemple de `0.x` à `1.0`) : le timer la refuse et le journal affiche `REFUS`. Elle se lance à la main, avec la même procédure (sauvegarde, migrations, santé, retour arrière) : `./jean-marius-deploy.sh --allow-major`.
 - **Ne pas modifier `JM_VERSION` à la main dans `.env`.** Au passage suivant, le script la voit différente de `.deploy-state` et remet la version déployée. Le script n'a pas d'option pour figer une version. Pour ne pas déployer une release précise, écrire sa version dans `.deploy-failed` : elle sera ignorée (`echo X.Y.Z > .deploy-failed`). Pour revenir à un état antérieur, publier une nouvelle release qui annule le changement : le script refuse de déployer une version plus ancienne que celle en place.
 
-**Arrêter des conteneurs à la main.** Le déploiement relance api et web s'ils sont arrêtés (c'est la « reprise »). Pour les garder arrêtés, par exemple pendant une restauration, arrêter d'abord le timer, puis le relancer à la fin :
+**Arrêter des conteneurs à la main.** Le déploiement relance api et web s'ils sont arrêtés (c'est la « reprise »). Pour les garder arrêtés, par exemple pendant une restauration, arrêter d'abord le timer, puis le relancer à la fin. Arrêter le timer n'arrête pas un déploiement déjà en cours : attendre que `systemctl is-active jean-marius-deploy.service` réponde `inactive`. Un déploiement en cours tient le verrou `.deploy.lock` (la bascule le refuse aussi) :
 
 ```bash
 sudo systemctl stop jean-marius-deploy.timer
+systemctl is-active jean-marius-deploy.service   # attendre « inactive »
 # ... intervention ...
 sudo systemctl start jean-marius-deploy.timer
 ```
@@ -307,7 +308,13 @@ scp -r debian@archilan.fr:/home/debian/docker/Websites/jean-marius.fr-v2/backups
 
 ### Restaurer une sauvegarde
 
-Les migrations ne sont **pas** annulées automatiquement : un retour arrière du déploiement ne remet que les images. Si une version a joué une migration incompatible avec la précédente, il faut restaurer la base depuis `backups/jm-<date>-avant-<version>.dump`.
+Les migrations ne sont **pas** annulées automatiquement : un retour arrière du déploiement ne remet que les images. Si une version a joué une migration incompatible avec la précédente, il faut restaurer la base depuis `backups/jm-<date>-avant-<version>.dump`. Deux cas.
+
+- **Après un retour arrière automatique** (le journal affiche `ÉCHEC`, et `.deploy-failed` existe) : les images sont déjà celles de l'ancienne version. Restaurer la base d'avant la tentative suffit, tout est cohérent. `.deploy-failed` est déjà posé : il n'y a rien à écrire.
+- **Après un déploiement réussi, mais mauvais** : les images en place sont celles de la nouvelle version, alors que la base restaurée serait l'ancienne. Ne restaurer qu'en dernier recours.
+  1. Publier d'abord une release de correction : `git revert` du changement sur `main`, puis fusion. La CI publie une version supérieure (un correctif de plus), et le timer la déploie.
+  2. Ne restaurer la base que si une migration a rendu les données incompatibles. Voir la procédure ci-dessous, avec l'étape 4.
+  3. Ne jamais modifier `JM_VERSION` à la main.
 
 1. Arrêter le timer, puis api et web :
 
@@ -322,16 +329,17 @@ Les migrations ne sont **pas** annulées automatiquement : un retour arrière du
    docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T database sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backups/jm-<date>-<type>.dump
    ```
 
-3. Si besoin, restaurer les images (api doit tourner pour cela) :
+3. Si besoin, restaurer les images (api doit tourner pour cela). L'extraction écrase les fichiers de l'archive mais ne supprime rien : les images ajoutées après la sauvegarde restent.
 
    ```bash
    docker compose -p jean-marius-v2 -f compose.prod.yaml start api
    docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T api tar -C /app/var -xzf - < backups/jm-<date>-media.tar.gz
    ```
 
-4. Relancer api et web, puis le timer. Si la restauration ramène à une version plus ancienne, écrire d'abord la version en échec dans `.deploy-failed`, pour que le timer ne la redéploie pas :
+4. Relancer api et web, puis le timer. Après un retour arrière automatique, `.deploy-failed` est déjà posé : passer directement aux deux commandes de relance. Sinon, écrire d'abord dans `.deploy-failed` la version mauvaise (celle qui est en place avant la restauration), pour que le timer ne la redéploie pas :
 
    ```bash
+   echo X.Y.Z > .deploy-failed   # X.Y.Z : la version mauvaise, seulement si le fichier n'existe pas déjà
    docker compose -p jean-marius-v2 -f compose.prod.yaml start api web
    sudo systemctl start jean-marius-deploy.timer
    ```
