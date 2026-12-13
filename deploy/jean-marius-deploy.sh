@@ -14,7 +14,7 @@
 # 5. tire les images, pg_dump -Fc dans backups/, copie .env en .env.bak-avant-<version>,
 #    écrit JM_VERSION, joue les migrations, relance api et web (+ compose.live.yaml si JM_LIVE=1) ;
 # 6. attend au plus JM_HEALTH_TIMEOUT secondes (300) qu'api et web soient healthy et que
-#    /api/health réponde depuis le conteneur web ; écrit alors .deploy-state ;
+#    /api/health et la page d'accueil répondent depuis le conteneur web ; écrit alors .deploy-state ;
 # 7. en cas d'échec : remet l'ancienne JM_VERSION, relance, note la version dans .deploy-failed
 #    et sort en erreur.
 #
@@ -166,26 +166,36 @@ service_health() {
   docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2> /dev/null || printf 'absent'
 }
 
-# 0 quand api et web sont healthy et que /api/health (base comprise) répond depuis web, par le
-# réseau interne. Échec immédiat si un service est déclaré unhealthy par Docker : son HEALTHCHECK
-# a déjà échoué plusieurs fois de suite, inutile de laisser la version cassée en ligne 5 minutes.
-# $1 (facultatif) : délai en secondes.
+# 0 quand api et web sont healthy, que /api/health (base comprise) répond depuis web par le réseau
+# interne, et que la page d'accueil répond (le HEALTHCHECK du front ne vise que /robots.txt, qui ne
+# rend aucune page). Échec immédiat si un service est déclaré unhealthy par Docker : son
+# HEALTHCHECK a déjà échoué plusieurs fois de suite, inutile de laisser la version cassée en ligne
+# 5 minutes. $1 (facultatif) : délai en secondes.
 wait_healthy() {
-  local deadline=$((SECONDS + ${1:-$HEALTH_TIMEOUT})) api web
+  local deadline=$((SECONDS + ${1:-$HEALTH_TIMEOUT})) api web health home
   while :; do
     api="$(service_health api)"
     web="$(service_health web)"
-    if [ "$api" = healthy ] && [ "$web" = healthy ] \
-      && compose exec -T web wget -q -O /dev/null http://api:8080/api/health > /dev/null 2>&1; then
-      log "Santé OK (api : $api, web : $web, /api/health : 200)."
-      return 0
+    health=KO
+    home=KO
+    if [ "$api" = healthy ] && [ "$web" = healthy ]; then
+      if compose exec -T web wget -q -O /dev/null http://api:8080/api/health > /dev/null 2>&1; then
+        health=OK
+      fi
+      if compose exec -T web wget -q -O /dev/null http://127.0.0.1:3000/ > /dev/null 2>&1; then
+        home=OK
+      fi
+      if [ "$health" = OK ] && [ "$home" = OK ]; then
+        log "Santé OK (api : $api, web : $web, /api/health : OK, page d'accueil : OK)."
+        return 0
+      fi
     fi
     if [ "$api" = unhealthy ] || [ "$web" = unhealthy ] || [ "$api" = absent ] || [ "$web" = absent ]; then
       log "Santé KO : api $api, web $web."
       return 1
     fi
     if [ "$SECONDS" -ge "$deadline" ]; then
-      log "Santé KO après ${1:-$HEALTH_TIMEOUT} s : api $api, web $web."
+      log "Santé KO après ${1:-$HEALTH_TIMEOUT} s : api $api, web $web, /api/health $health, page d'accueil $home."
       return 1
     fi
     sleep 5
@@ -314,7 +324,9 @@ if ! compose exec -T database sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_D
 fi
 mv -f "$dump.part" "$dump"
 
-cp -p "$ENV_FILE" "$DIR/.env.bak-avant-$target"
+# Sans -p : la copie prend la date du jour, sinon la purge à 14 jours la supprimerait trop tôt.
+cp "$ENV_FILE" "$DIR/.env.bak-avant-$target"
+chmod 600 "$DIR/.env.bak-avant-$target"
 env_set JM_VERSION "$target"
 log "JM_VERSION=$target écrite (copie : .env.bak-avant-$target)."
 
