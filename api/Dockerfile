@@ -54,6 +54,18 @@ ENV APP_ENV=prod \
     DEFAULT_URI=http://localhost \
     MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0
 
+# Paquets signalés par Trivy (HIGH/CRITICAL corrigeables) sur le digest épinglé, au 2026-12-13 :
+# - linux-libc-dev (en-têtes du noyau) ne sert qu'à compiler des extensions : purgé, avec ce qui en
+#   dépend (libc6-dev, libc-dev-bin, g++, libstdc++-dev), rien de tout cela ne sert à l'exécution ;
+# - libc6, libc-bin (même source glibc, versions liées) et libzstd1 servent à l'exécution : mise à
+#   jour ciblée de ces seuls paquets, pas d'apt-get upgrade général.
+# À retirer dès que le digest épinglé de frankenphp embarque glibc 2.41-12+deb13u6 et
+# libzstd1 1.5.7+dfsg-1+deb13u1 (vérifier avec Trivy après chaque montée de digest).
+RUN apt-get update \
+    && apt-get purge -y --auto-remove linux-libc-dev libc-dev-bin \
+    && apt-get install -y --no-install-recommends --only-upgrade libc6 libc-bin libzstd1 \
+    && rm -rf /var/lib/apt/lists/*
+
 # Utilisateur d'exécution, UID/GID fixes (1000:1000) : propriétaire du volume monté sur var/media.
 RUN groupadd --gid 1000 app \
     && useradd --uid 1000 --gid app --no-create-home --home-dir /app --shell /usr/sbin/nologin app
