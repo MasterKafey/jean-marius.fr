@@ -2,7 +2,7 @@ import { safeImageUrl } from "@/features/blog/markdownUrls";
 import { SITE_OWNER } from "@/features/site/navigation";
 import { BlockLink, headingId } from "../BlockLink";
 import type { BlockOf } from "../getPage";
-import { AvailabilityLine } from "./AvailabilityLine";
+import { AvailabilityLine, type Availability } from "./AvailabilityLine";
 import { Prose } from "./Prose";
 import s from "./section.module.css";
 import styles from "./Hero.module.css";
@@ -14,7 +14,7 @@ import styles from "./Hero.module.css";
 export function Hero({
   block,
   availability,
-}: Readonly<{ block: BlockOf<"hero">; availability: string | null }>) {
+}: Readonly<{ block: BlockOf<"hero">; availability: Availability | null }>) {
   const portrait = block.portrait ? safeImageUrl(block.portrait.url) : "";
   return (
     <section
@@ -42,7 +42,7 @@ export function Hero({
                 ) : null}
                 {availability ? (
                   <AvailabilityLine
-                    label={availability}
+                    availability={availability}
                     className={styles.availability}
                   />
                 ) : null}

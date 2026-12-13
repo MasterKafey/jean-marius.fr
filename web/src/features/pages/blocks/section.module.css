@@ -213,7 +213,10 @@
   color: var(--body);
 }
 
-.available::before {
+/* Point decoratif, couleur selon le statut (comme le badge de /contact). */
+.dotOk::before,
+.dotWarn::before,
+.dotMuted::before {
   content: "";
   display: inline-block;
   width: 7px;
@@ -221,7 +224,15 @@
   margin-right: 8px;
   border-radius: 50%;
   vertical-align: 0.1em;
+  background: var(--muted);
+}
+
+.dotOk::before {
   background: var(--ok);
+}
+
+.dotWarn::before {
+  background: var(--warn);
 }
 
 /* Lien dans une ligne de texte : zone tactile de 44 px sans decaler la ligne. */

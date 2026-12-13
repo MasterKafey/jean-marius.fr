@@ -137,6 +137,37 @@ describe("home page", () => {
     expect(screen.getByText("Disponible")).toBeInTheDocument();
   });
 
+  it("colours the availability dot from the status: green now, amber for a future date", async () => {
+    vi.mocked(getPage).mockResolvedValue(page({ blocks: [hero(), cta()] }));
+    vi.mocked(getAvailability).mockResolvedValue({
+      status: "available",
+      effectiveStatus: "available",
+      availableFrom: null,
+      message: null,
+      updatedAt: "2026-12-10T10:00:00+00:00",
+    });
+    render(await HomePage());
+    for (const line of screen.getAllByText("Disponible")) {
+      expect(line.className).toMatch(/dotOk/);
+    }
+    cleanup();
+
+    vi.mocked(getAvailability).mockResolvedValue({
+      status: "available_from",
+      effectiveStatus: "available_from",
+      availableFrom: "2999-03-03",
+      message: null,
+      updatedAt: "2026-12-10T10:00:00+00:00",
+    });
+    render(await HomePage());
+    const upcoming = screen.getAllByText(/^Disponible à partir du/);
+    expect(upcoming).toHaveLength(2);
+    for (const line of upcoming) {
+      expect(line.className).toMatch(/dotWarn/);
+      expect(line.className).not.toMatch(/dotOk/);
+    }
+  });
+
   it("reads the availability for a hero with a portrait that is not the first block", async () => {
     vi.mocked(getPage).mockResolvedValue(
       page({ blocks: [cta({ showAvailability: false }), hero()] }),

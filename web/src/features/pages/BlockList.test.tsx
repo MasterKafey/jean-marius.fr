@@ -15,14 +15,17 @@ import {
   steps,
 } from "./fixtures";
 import type { PublicBlock } from "./getPage";
+import type { Availability } from "./blocks/AvailabilityLine";
 
 afterEach(cleanup);
 
 const NNBSP = " ";
 
+const AVAILABLE: Availability = { label: "Disponible", status: "available" };
+
 function renderBlocks(
   blocks: PublicBlock[],
-  availability: string | null = null,
+  availability: Availability | null = null,
 ) {
   return render(
     <BlockList blocks={blocks} label="Offre" availability={availability} />,
@@ -125,7 +128,7 @@ describe("BlockList", () => {
   });
 
   it("hero with a portrait signs with the portrait, the name, the bio and the availability", () => {
-    renderBlocks([hero()], "Disponible");
+    renderBlocks([hero()], AVAILABLE);
     const portrait = screen.getByRole("img", {
       name: "Portrait de Jean Marius",
     });
@@ -146,7 +149,7 @@ describe("BlockList", () => {
   });
 
   it("hero without a portrait has no signature image", () => {
-    renderBlocks([hero({ portrait: null })], "Disponible");
+    renderBlocks([hero({ portrait: null })], AVAILABLE);
     expect(screen.queryByRole("img")).toBeNull();
     expect(screen.queryByText("Disponible")).toBeNull();
   });
@@ -326,10 +329,10 @@ describe("BlockList", () => {
   });
 
   it("cta shows availability as text, not a badge", () => {
-    const { container } = renderBlocks(
-      [hero(), cta()],
-      "Disponible à partir du 5 janvier 2027",
-    );
+    const { container } = renderBlocks([hero(), cta()], {
+      label: "Disponible à partir du 5 janvier 2027",
+      status: "available_from",
+    });
     const band = screen.getByRole("region", {
       name: "Commencez par un audit court",
     });
@@ -347,10 +350,32 @@ describe("BlockList", () => {
     ).toHaveAttribute("href", "/a-propos");
   });
 
+  // Meme code couleur que le badge de /contact : le libelle seul ne dit pas
+  // le statut (« Disponible à partir du… » n'est pas une disponibilite).
+  it("availability dot follows the status, not the wording", () => {
+    const cases = [
+      [AVAILABLE, /dotOk/],
+      [
+        { label: "Disponible à partir du 3 mars", status: "available_from" },
+        /dotWarn/,
+      ],
+      [{ label: "En mission", status: "on_mission" }, /dotMuted/],
+    ] as const;
+    for (const [availability, dot] of cases) {
+      renderBlocks([hero(), cta()], availability);
+      const lines = screen.getAllByText(availability.label);
+      expect(lines).toHaveLength(2);
+      for (const line of lines) {
+        expect(line.className).toMatch(dot);
+      }
+      cleanup();
+    }
+  });
+
   it("cta hides availability when not asked or unknown", () => {
     renderBlocks(
       [hero({ portrait: null }), cta({ showAvailability: false })],
-      "Disponible",
+      AVAILABLE,
     );
     expect(screen.queryByText("Disponible")).toBeNull();
     cleanup();
