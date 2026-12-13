@@ -404,6 +404,15 @@ describe("BlockEditor round trip", () => {
     expect(blockFormData(sentData())).toEqual(full);
   });
 
+  it("says the hero bio is shown with the portrait", () => {
+    render(editor({ content: full }));
+    expect(
+      screen.getByLabelText(
+        "Bio (Markdown, optionnelle, affichée avec le portrait)",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("removing the portrait clears its alt, so the page saves without it", async () => {
     render(editor({ content: full }));
     expect(screen.getByLabelText("Texte alternatif du portrait")).toHaveValue(

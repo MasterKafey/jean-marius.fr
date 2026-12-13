@@ -1,7 +1,7 @@
 /* Mobile first : une colonne, cibles de 44 px, champs en 16 px (pas de zoom
    iOS). Champs sur `--raise` (une des rares zones en relief), bordure
-   `--muted` (5,1:1, WCAG 1.4.11), rayons de 2 px, aucune ombre. Les erreurs reprennent `--warn` ; le
-   texte porte toujours le sens. */
+   `--muted` (5,1:1, WCAG 1.4.11), rayons de 2 px, aucune ombre. Les erreurs
+   reprennent `--warn` ; le texte porte toujours le sens. */
 .contact {
   display: flex;
   flex-direction: column;
