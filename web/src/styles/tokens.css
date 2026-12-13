@@ -1,6 +1,8 @@
 /* Jetons du site public, theme sombre unique (spec de la refonte visuelle,
-   §4). Le violet (`--accent`) n'est jamais un fond. L'admin ne lit aucun de
-   ces jetons : elle garde son style d'origine, hors `.site-shell`.
+   §4). Le violet (`--accent`) n'est jamais un fond. Ils sont definis sur
+   `:root` mais ne sont lus que sous `.site-shell` : l'admin garde son style
+   clair d'origine, y compris l'apercu Markdown partage avec le blog
+   (Markdown.module.css n'emploie ces jetons que sous `.site-shell`).
    Contrastes sur `--bg` : text 15:1, body 9.5:1, muted 5.1:1, accent 7.4:1,
    ok 8.6:1, warn 8.9:1 ; `--on-text` sur `--text` 15:1. */
 :root {
