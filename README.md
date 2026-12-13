@@ -64,7 +64,7 @@ Sans JavaScript, le formulaire fonctionne toujours. Mais le widget ne tourne pas
 
 Pour récupérer un faux positif : dans l'admin, ouvrir l'onglet « Indésirables » (`/admin/messages?statut=indesirable`), ouvrir le message, puis cliquer « Ce n'est pas du spam ». Le message repasse « Non lu » dans l'onglet « Messages ». Le bouton « Marquer comme indésirable » fait l'inverse. Aucun e-mail n'est envoyé après coup.
 
-Les indésirables sont purgés au bout de 30 jours, les autres messages au bout de 12 mois (voir « Production »).
+Les indésirables sont purgés au bout de 30 jours, les autres messages au bout de 12 mois (voir « Image de production »).
 
 Les 30 jours se comptent depuis la réception du message, pas depuis le changement de statut : un message marqué « indésirable » à la main, reçu il y a plus de 30 jours, est supprimé à la purge de la nuit suivante, sans retour possible.
 
@@ -87,7 +87,7 @@ docker compose run --rm api composer install
 docker compose build api && docker compose down && docker volume rm <projet>_api_vendor
 ```
 
-### Production
+### Image de production
 
 L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET`, `DATABASE_URL` et `CONTACT_PROXY_SECRET` **doivent** être injectés en variables d'environnement réelles ; si l'un d'eux manque, ou si `APP_SECRET` vaut encore la valeur de développement de `api/.env`, l'application refuse de démarrer.
 
@@ -106,6 +106,257 @@ Les messages de contact ne sont pas gardés plus de 12 mois, les indésirables p
 Les jetons expirés (sessions de 12 h) sont supprimés de la même façon par `app:token:purge`, qui affiche `N jetons supprimés.` et sort avec le code 0 ; les jetons personnels, sans expiration, restent.
 
 Le chemin et la commande compose de production sont fixés au déploiement. Pour vérifier que la purge a tourné, lire la sortie de la commande (nombre de messages supprimés) et son code de retour (0 si tout va bien), par exemple en redirigeant la sortie du cron vers un fichier de log.
+
+## Production
+
+### Vue d'ensemble
+
+Le site tourne sur le serveur partagé `archilan.fr`, dans `/home/debian/docker/Websites/jean-marius.fr-v2`. La stack Compose s'appelle `jean-marius-v2` : la base PostgreSQL, l'API et le front. Seul le front rejoint le réseau `traefik`, celui du Traefik partagé. D'autres projets tournent sur le même serveur et le même Traefik : ne touchez à rien d'autre.
+
+Les fichiers viennent du dossier `deploy/` du dépôt :
+
+| Fichier | Rôle |
+| --- | --- |
+| `compose.prod.yaml` | la stack, en préproduction (`preprod.jean-marius.fr`) |
+| `compose.live.yaml` | s'ajoute après la bascule : l'apex, et les redirections de `www` et `preprod` |
+| `.env.example` | modèle du `.env` du serveur |
+| `jean-marius-deploy.sh`, `.service`, `.timer` | déploiement continu |
+| `jean-marius-backup.sh`, `crontab.txt` | sauvegardes et purges quotidiennes |
+| `switch.sh` | bascule entre le WordPress et le nouveau site |
+| `tests/` | test de fumée du déploiement (CI, job `deploy-smoke`) |
+
+Toutes les commandes ci-dessous se lancent sur le serveur, depuis ce dossier. Pour viser la stack, elles utilisent toujours `-p jean-marius-v2`.
+
+### Variables
+
+Elles sont dans `.env` (droits `600`), jamais dans le dépôt. Modèle : `deploy/.env.example`.
+
+| Variable | Service | Rôle | Secret |
+| --- | --- | --- | --- |
+| `JM_VERSION` | api, web | version déployée (`X.Y.Z`, sans « v »). Écrite par `jean-marius-deploy.sh` : ne pas la modifier à la main | non |
+| `JM_LIVE` | scripts | `0` en préproduction, `1` après la bascule (écrite par `switch.sh`) | non |
+| `JM_IMAGE_API`, `JM_IMAGE_WEB` | api, web | images GHCR | non |
+| `JM_SUBNET` | réseau interne, api | sous-réseau du réseau interne, aussi proxys de confiance de l'API | non |
+| `POSTGRES_DB`, `POSTGRES_USER` | database | nom de la base et de l'utilisateur | non |
+| `POSTGRES_PASSWORD` | database | mot de passe de la base | oui |
+| `DATABASE_URL` | api | connexion à la base ; contient le même mot de passe | oui |
+| `APP_SECRET` | api | secret Symfony | oui |
+| `CONTACT_PROXY_SECRET` | api **et** web | même valeur des deux côtés (voir « Page contact ») | oui |
+| `MAILER_DSN` | api | transport SMTP ; contient le mot de passe SMTP | oui |
+| `CONTACT_NOTIFY_FROM`, `CONTACT_NOTIFY_TO` | api | expéditeur et destinataire de la notification | non |
+| `CONTACT_RATE_LIMIT`, `CONTACT_DAILY_LIMIT`, `CONTACT_ALTCHA_MAX_NUMBER` | api | limites anti-spam (voir « Anti-spam ») | non |
+| `SITE_URL` | api, web | origine publique ; `switch.sh` la change | non |
+| `SITE_INDEXABLE` | web | absente en préproduction ; `switch.sh` la met à `true` | non |
+
+### Installation initiale
+
+Avant de commencer, trois vérifications.
+
+**1. Le sous-réseau est libre.** Le réseau interne utilise `172.31.250.0/24` (`JM_SUBNET`). Les réserves d'adresses par défaut de Docker incluent `172.31.0.0/16` : il faut vérifier qu'aucun réseau existant ne l'utilise.
+
+```bash
+docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}'
+```
+
+Si `172.31.250.0/24` apparaît, ou si un sous-réseau le recouvre, choisir un autre `JM_SUBNET` dans `.env`.
+
+**2. Le volume des images envoyées.** Un volume `jm-media` neuf appartient à l'UID 1000 (l'utilisateur `app` de l'API) : rien à faire. S'il a été créé autrement, il faut le corriger une fois, par un conteneur jetable :
+
+```bash
+docker run --rm -v jean-marius-v2_jm-media:/media alpine chown -R 1000:1000 /media
+```
+
+**3. Les paquets GHCR sont publics** (voir « Images GHCR »). Sans cela, le serveur ne peut pas tirer les images.
+
+Puis :
+
+1. Créer le dossier et y copier `deploy/` (depuis le dépôt, sur votre machine) :
+
+   ```bash
+   ssh debian@archilan.fr mkdir -p /home/debian/docker/Websites/jean-marius.fr-v2
+   scp -r deploy/. debian@archilan.fr:/home/debian/docker/Websites/jean-marius.fr-v2/
+   ```
+
+2. Sur le serveur, créer `.env` depuis le modèle et le protéger :
+
+   ```bash
+   cd /home/debian/docker/Websites/jean-marius.fr-v2
+   chmod +x jean-marius-deploy.sh jean-marius-backup.sh switch.sh
+   cp .env.example .env
+   chmod 600 .env
+   ```
+
+3. Remplir `.env`.
+   - Générer chaque secret avec `openssl rand -hex 32` : `APP_SECRET`, le mot de passe PostgreSQL (le même dans `POSTGRES_PASSWORD` et dans `DATABASE_URL`) et `CONTACT_PROXY_SECRET`. Le résultat est en hexadécimal : rien à encoder dans `DATABASE_URL`.
+   - `CONTACT_PROXY_SECRET` est une seule valeur : compose la donne à l'api et au web.
+   - `CONTACT_NOTIFY_FROM=no_reply@dyosis.com`, `CONTACT_NOTIFY_TO=jean.marius@dyosis.com`, `SITE_URL=https://preprod.jean-marius.fr`.
+   - `MAILER_DSN=smtps://no_reply%40dyosis.com:<mot de passe encodé>@ssl0.ovh.net:465`. **Jean saisit lui-même le mot de passe SMTP.** L'agent ne le voit jamais. Pour l'encoder pour une URL, sans qu'il reste dans l'historique du shell :
+
+     ```bash
+     read -rs PW; printf '%s' "$PW" | python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.stdin.read(),safe=""))'; unset PW
+     ```
+
+     Ne tapez jamais le mot de passe dans la ligne de commande elle-même (par exemple en argument de `python3 -c`) : il resterait dans l'historique. Si c'est arrivé, supprimez la ligne avec `history -d <numéro>`.
+
+4. Faire la première installation, en préproduction. Voir d'abord ce que le script ferait, puis le lancer. Il tire les images de la dernière release, démarre la base, la sauvegarde, joue les migrations et attend que tout soit sain :
+
+   ```bash
+   ./jean-marius-deploy.sh --dry-run
+   ./jean-marius-deploy.sh
+   ```
+
+   Vérifier ensuite `https://preprod.jean-marius.fr` (certificat valide, `/robots.txt` contient `Disallow: /`).
+
+5. Créer les comptes, par `exec api`. **Jean tape lui-même son mot de passe** :
+
+   ```bash
+   read -rs PW; printf '%s' "$PW" | docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T api php bin/console app:account:create jean.marius@dyosis.com owner --password-stdin; unset PW
+   ```
+
+   Puis le compte de l'agent (mot de passe demandé de façon masquée, 16 caractères minimum) et son jeton, affiché une seule fois :
+
+   ```bash
+   docker compose -p jean-marius-v2 -f compose.prod.yaml exec api php bin/console app:account:create <email-agent> agent
+   docker compose -p jean-marius-v2 -f compose.prod.yaml exec api php bin/console app:token:issue <email-agent> <nom-du-jeton>
+   ```
+
+   Le jeton reste sur la machine de l'agent. Il n'est jamais commité. Voir « Piloter le site avec un agent ».
+
+6. Installer le timer de déploiement et le cron (sauvegardes et purges) :
+
+   ```bash
+   sudo cp jean-marius-deploy.service jean-marius-deploy.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now jean-marius-deploy.timer
+   crontab -e   # coller le contenu de crontab.txt
+   ```
+
+   Les sorties du cron vont dans journald : `journalctl -t jean-marius-cron`.
+
+### Déploiement continu
+
+Chaque fusion sur `main` qui passe la CI publie deux images sur GHCR et une release GitHub `vX.Y.Z`. git-cliff (`cliff.toml`) calcule la version depuis les commits : `feat` monte la mineure, `fix` le correctif, un changement incompatible la majeure.
+
+Le timer lance `jean-marius-deploy.sh` toutes les 15 minutes, de 9 h à 22 h. Le script lit la dernière release. S'il y a une version plus récente, il tire les images, sauvegarde la base, joue les migrations, relance api et web, puis attend jusqu'à 5 minutes qu'ils soient sains. Si la santé échoue, il remet l'ancienne version.
+
+- **Voir sans rien changer :** `./jean-marius-deploy.sh --dry-run`.
+- **Journaux :** `journalctl -u jean-marius-deploy`.
+- **`.deploy-state`** contient `deployed=X.Y.Z` : la version déployée et vérifiée.
+- **`.deploy-failed`** contient une version qui a échoué et est revenue en arrière. Elle est ignorée (sinon le timer la retenterait toutes les 15 minutes). Une release plus récente la remplace. Pour la retenter : `./jean-marius-deploy.sh --retry-failed`.
+- **Version majeure** (par exemple de `0.x` à `1.0`) : le timer la refuse et le journal affiche `REFUS`. Elle se lance à la main, avec la même procédure (sauvegarde, migrations, santé, retour arrière) : `./jean-marius-deploy.sh --allow-major`.
+- **Ne pas modifier `JM_VERSION` à la main dans `.env`.** Au passage suivant, le script la voit différente de `.deploy-state` et remet la version déployée. Le script n'a pas d'option pour figer une version. Pour ne pas déployer une release précise, écrire sa version dans `.deploy-failed` : elle sera ignorée (`echo X.Y.Z > .deploy-failed`). Pour revenir à un état antérieur, publier une nouvelle release qui annule le changement : le script refuse de déployer une version plus ancienne que celle en place.
+
+**Arrêter des conteneurs à la main.** Le déploiement relance api et web s'ils sont arrêtés (c'est la « reprise »). Pour les garder arrêtés, par exemple pendant une restauration, arrêter d'abord le timer, puis le relancer à la fin :
+
+```bash
+sudo systemctl stop jean-marius-deploy.timer
+# ... intervention ...
+sudo systemctl start jean-marius-deploy.timer
+```
+
+### Images GHCR
+
+À faire **une seule fois, après la première fusion** (la première release crée les deux paquets, privés par défaut) :
+
+1. Sur GitHub, ouvrir le paquet `jean-marius.fr-api`, puis « Package settings », « Change visibility », « Public ».
+2. Faire de même pour `jean-marius.fr-web`.
+3. Ajouter `deploy-smoke` aux contrôles obligatoires de la branche `main` (Settings, Branches, règle de `main`, « Require status checks to pass »).
+
+### Bascule et retour arrière
+
+`switch.sh` arrête le WordPress (`docker compose stop`, volumes intacts) et démarre le nouveau site sur l'apex. Il ne modifie jamais rien dans le dossier du WordPress. Pour voir ce qu'il ferait : `./switch.sh --to-new --dry-run`.
+
+**Avant la bascule, vérifier la politique de redémarrage des conteneurs du WordPress :**
+
+```bash
+docker ps -a --format '{{.Names}}' | grep -i wordpress   # repérer les conteneurs
+docker inspect --format '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' <conteneur>
+```
+
+Le routeur du nouveau site (`jm-web`) a la priorité 1000 : si le WordPress redémarre (reboot du serveur, politique `always`), c'est quand même `jm-web` qui répond sur l'apex. Mais il vaut mieux savoir que le WordPress peut revenir. Et `switch.sh` annule la bascule si un conteneur du WordPress tourne encore après l'arrêt.
+
+```bash
+./switch.sh --to-new
+```
+
+Vérifications après la bascule :
+
+1. `https://jean-marius.fr` sert le nouveau site.
+2. `https://www.jean-marius.fr` et `https://preprod.jean-marius.fr` répondent en 301 vers l'apex (`curl -sI`).
+3. `https://jean-marius.fr/robots.txt` autorise l'indexation et donne l'adresse de `sitemap.xml`.
+4. Les anciennes URL WordPress répondent en 301 (voir « Reprise du WordPress »).
+5. Le formulaire de contact envoie un message, et Jean reçoit l'e-mail.
+
+Retour arrière : `./switch.sh --to-wordpress`. Le WordPress redémarre en dernier, le nouveau site repasse en préproduction. Mêmes vérifications, dans l'autre sens.
+
+### Sauvegardes et disque
+
+Le cron lance `jean-marius-backup.sh` chaque jour à 3 h 30. Il écrit dans `backups/` :
+
+- `jm-<date>-quotidien.dump` : la base (`pg_dump -Fc`) ;
+- `jm-<date>-media.tar.gz` : les images envoyées ;
+- `jm-<date>-avant-<version>.dump` : la base, avant chaque déploiement (écrit par `jean-marius-deploy.sh`).
+
+Elles sont gardées **14 jours**, puis purgées. L'archive des images grossit avec les envois : surveiller le disque (`du -sh backups`, `df -h`).
+
+**Aucune copie n'est faite hors du serveur.** Si le serveur disparaît, les sauvegardes disparaissent avec. Jean devrait copier `backups/` ailleurs de temps en temps :
+
+```bash
+scp -r debian@archilan.fr:/home/debian/docker/Websites/jean-marius.fr-v2/backups ./sauvegardes-jean-marius
+```
+
+### Restaurer une sauvegarde
+
+Les migrations ne sont **pas** annulées automatiquement : un retour arrière du déploiement ne remet que les images. Si une version a joué une migration incompatible avec la précédente, il faut restaurer la base depuis `backups/jm-<date>-avant-<version>.dump`.
+
+1. Arrêter le timer, puis api et web :
+
+   ```bash
+   sudo systemctl stop jean-marius-deploy.timer
+   docker compose -p jean-marius-v2 -f compose.prod.yaml stop api web
+   ```
+
+2. Restaurer la base (le fichier est lu par `pg_restore` à travers le conteneur de la base) :
+
+   ```bash
+   docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T database sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backups/jm-<date>-<type>.dump
+   ```
+
+3. Si besoin, restaurer les images (api doit tourner pour cela) :
+
+   ```bash
+   docker compose -p jean-marius-v2 -f compose.prod.yaml start api
+   docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T api tar -C /app/var -xzf - < backups/jm-<date>-media.tar.gz
+   ```
+
+4. Relancer api et web, puis le timer. Si la restauration ramène à une version plus ancienne, écrire d'abord la version en échec dans `.deploy-failed`, pour que le timer ne la redéploie pas :
+
+   ```bash
+   docker compose -p jean-marius-v2 -f compose.prod.yaml start api web
+   sudo systemctl start jean-marius-deploy.timer
+   ```
+
+Utiliser `start` et non `up -d` : après la bascule, `up -d` sans `compose.live.yaml` recréerait le front avec les routeurs de préproduction.
+
+### Search Console
+
+Une fois le site basculé :
+
+1. Ouvrir <https://search.google.com/search-console> et cliquer sur « Ajouter une propriété ».
+2. Soit « Domaine » : saisir `jean-marius.fr`, copier l'enregistrement TXT proposé, puis l'ajouter chez OVH (Web Cloud, Noms de domaine, `jean-marius.fr`, onglet « Zone DNS », « Ajouter une entrée », type TXT, sous-domaine vide). Attendre la propagation, puis cliquer sur « Valider ».
+3. Soit « Préfixe d'URL » : saisir `https://jean-marius.fr` et choisir une des méthodes de validation proposées.
+4. Dans « Sitemaps », envoyer `https://jean-marius.fr/sitemap.xml`.
+
+### Ordre de mise en service
+
+1. Installer la préproduction et créer les comptes (« Installation initiale »).
+2. L'agent ressaisit les 3 contenus repris (« Reprise du WordPress »).
+3. Jean saisit les textes légaux dans l'admin.
+4. Jean valide le site sur son téléphone et son ordinateur.
+5. Vérifier la politique de redémarrage du WordPress (« Bascule et retour arrière »).
+6. `./switch.sh --to-new`.
+7. Faire les vérifications d'après-bascule.
+8. Ajouter le site à Search Console et envoyer le sitemap.
 
 ## Référencement
 
