@@ -199,10 +199,10 @@ wait_healthy() {
     health=KO
     home=KO
     if [ "$api" = healthy ] && [ "$web" = healthy ]; then
-      if compose exec -T web wget -q -O /dev/null http://api:8080/api/health > /dev/null 2>&1; then
+      if compose exec -T web wget -q -T 5 -O /dev/null http://api:8080/api/health > /dev/null 2>&1; then
         health=OK
       fi
-      if compose exec -T web wget -q -O /dev/null http://127.0.0.1:3000/ > /dev/null 2>&1; then
+      if compose exec -T web wget -q -T 5 -O /dev/null http://127.0.0.1:3000/ > /dev/null 2>&1; then
         home=OK
       fi
       if [ "$health" = OK ] && [ "$home" = OK ]; then
