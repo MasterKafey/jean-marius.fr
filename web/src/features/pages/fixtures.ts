@@ -72,6 +72,7 @@ export function highlight(
       slug: "plateforme-archilan",
       title: "Plateforme ArchiLAN",
       summary: "Le résumé de l'étude.",
+      cover: null,
       figures: [
         {
           value: 1142,

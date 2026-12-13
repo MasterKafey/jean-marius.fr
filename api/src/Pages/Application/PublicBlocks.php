@@ -97,6 +97,7 @@ final readonly class PublicBlocks
             'summary' => $caseStudy->summary,
             'figures' => $caseStudy->figures,
             'asOf' => $this->oldestAsOf($caseStudy->figures),
+            'cover' => $caseStudy->cover,
         ];
 
         return $data;

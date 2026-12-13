@@ -53,6 +53,7 @@ describe("PublicBlock", () => {
           slug: "plateforme-archilan",
           title: "Plateforme ArchiLAN",
           summary: "Un résumé.",
+          cover: null,
           figures: [],
           asOf: null,
         },

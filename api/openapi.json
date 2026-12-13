@@ -6607,7 +6607,8 @@
                     "title",
                     "summary",
                     "figures",
-                    "asOf"
+                    "asOf",
+                    "cover"
                 ],
                 "properties": {
                     "slug": {
@@ -6640,6 +6641,17 @@
                         ],
                         "format": "date",
                         "example": "2025-06-30"
+                    },
+                    "cover": {
+                        "description": "Image de couverture, ou null sans couverture.",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/PublicCaseStudyCover"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "type": "object"
