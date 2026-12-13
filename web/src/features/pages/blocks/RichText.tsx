@@ -11,7 +11,7 @@ export function RichText({ block }: Readonly<{ block: BlockOf<"rich_text"> }>) {
       className={s.section}
       aria-labelledby={block.title ? headingId(block.id) : undefined}
     >
-      <div className={s.wrap}>
+      <div className={s.inner}>
         {block.title ? (
           <h2 id={headingId(block.id)} className={s.title}>
             {block.title}

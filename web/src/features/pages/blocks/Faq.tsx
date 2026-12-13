@@ -12,7 +12,7 @@ export function Faq({ block }: Readonly<{ block: BlockOf<"faq"> }>) {
       className={s.section}
       aria-labelledby={headingId(block.id)}
     >
-      <div className={s.wrap}>
+      <div className={s.inner}>
         <h2 id={headingId(block.id)} className={s.title}>
           {block.title}
         </h2>

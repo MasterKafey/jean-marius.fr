@@ -2,64 +2,62 @@
   border-bottom: 1px solid var(--line);
 }
 
-/* Mobile d'abord : logo, « Contact » et « Menu » sur une ligne, le badge sur
-   la suivante, puis le menu ouvert. */
+/* Mobile d'abord : nom, « Contact » et « Menu » sur une ligne, puis le menu
+   ouvert. Zones tactiles de 44 px. */
 .inner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  max-width: 1120px;
+  max-width: var(--container);
   margin: 0 auto;
-  padding: 10px 20px;
+  padding: 10px var(--gutter);
 }
 
 .logo {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-family: var(--font-display), sans-serif;
-  font-weight: 700;
-  font-size: 1.25rem;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: 1.1875rem;
+  letter-spacing: -0.015em;
   text-decoration: none;
-  color: inherit;
-}
-
-.badge {
-  order: 10;
-  flex-basis: 100%;
+  color: var(--text);
 }
 
 .full {
   display: none;
 }
 
-.link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 10px;
-  text-decoration: none;
-  color: inherit;
-}
-
-.link[aria-current="page"] {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
-}
-
+.link,
 .contact {
   display: inline-flex;
   align-items: center;
+  min-width: 44px;
   min-height: 44px;
-  padding: 0 14px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
+  font-size: 0.9375rem;
   text-decoration: none;
+  text-underline-offset: 6px;
+}
+
+.link {
+  color: var(--body);
+}
+
+/* Section courante : soulignement violet, repere hors couleur. */
+.link[aria-current="page"] {
+  color: var(--text);
+  text-decoration: underline 2px var(--accent);
+}
+
+/* « Contact » se distingue par un soulignement violet, pas par un fond. */
+.contact {
+  color: var(--text);
+  text-decoration: underline 1px var(--accent);
+}
+
+.contact[aria-current="page"] {
+  text-decoration-thickness: 2px;
 }
 
 .mobileContact {
@@ -67,30 +65,19 @@
 }
 
 @media (min-width: 48rem) {
+  .inner {
+    padding-block: 16px;
+  }
+
   .full {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 4px 8px;
+    gap: 0 30px;
     margin-left: auto;
-  }
-
-  .full .contact {
-    padding: 10px 16px;
   }
 
   .mobileContact {
     display: none;
-  }
-}
-
-@media (min-width: 64rem) {
-  .inner {
-    padding-inline: 40px;
-  }
-
-  .badge {
-    order: 0;
-    flex-basis: auto;
   }
 }

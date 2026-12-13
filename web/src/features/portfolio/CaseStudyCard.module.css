@@ -35,7 +35,7 @@
 
 .title {
   margin: 0;
-  font-family: var(--font-display), system-ui, sans-serif;
+  font-family: var(--font-text), system-ui, sans-serif;
   font-size: 1.25rem;
   line-height: 1.3;
 }

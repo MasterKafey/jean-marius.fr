@@ -1,4 +1,3 @@
-import { AvailabilityBadge } from "@/features/availability/AvailabilityBadge";
 import { MobileMenu } from "./MobileMenu";
 import { NavLink } from "./NavLink";
 import { CONTACT, PRIMARY_NAV } from "./navigation";
@@ -6,7 +5,8 @@ import styles from "./SiteHeader.module.css";
 
 /**
  * En-tete public. Navigation complete a partir de 48rem ; en dessous, un
- * « Contact » mis en avant et le menu mobile.
+ * « Contact » et le menu mobile. Pas de disponibilite ici : elle vit dans la
+ * signature de l'accroche et dans l'appel a l'action.
  */
 export function SiteHeader() {
   return (
@@ -15,7 +15,6 @@ export function SiteHeader() {
         <NavLink href="/" className={styles.logo}>
           Jean Marius
         </NavLink>
-        <AvailabilityBadge compact className={styles.badge} />
         <nav aria-label="Navigation principale" className={styles.full}>
           {PRIMARY_NAV.map((item) => (
             <NavLink key={item.href} href={item.href} className={styles.link}>
