@@ -29,7 +29,7 @@ export function Reviews({ block }: Readonly<{ block: BlockOf<"reviews"> }>) {
         </h2>
         <div className={s.grid2}>
           {block.reviews.map((review, index) => (
-            <figure key={index} className={styles.review}>
+            <figure key={index} className={s.entry}>
               <blockquote className={styles.text}>
                 <p>«&nbsp;{review.text}&nbsp;»</p>
               </blockquote>

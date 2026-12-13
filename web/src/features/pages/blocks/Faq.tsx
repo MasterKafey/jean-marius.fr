@@ -4,7 +4,10 @@ import { Prose } from "./Prose";
 import s from "./section.module.css";
 import styles from "./Faq.module.css";
 
-/** Questions frequentes, toutes depliees : une question par h3, sa reponse en Markdown. */
+/**
+ * Questions frequentes, toutes depliees et separees par des filets : une
+ * question par h3, sa reponse en Markdown.
+ */
 export function Faq({ block }: Readonly<{ block: BlockOf<"faq"> }>) {
   return (
     <section
@@ -19,8 +22,8 @@ export function Faq({ block }: Readonly<{ block: BlockOf<"faq"> }>) {
         <div className={styles.items}>
           {block.items.map((item, index) => (
             <div key={index} className={styles.item}>
-              <h3 className={s.cardTitle}>{item.question}</h3>
-              <Prose source={item.answer} className={styles.answer} />
+              <h3 className={s.itemTitle}>{item.question}</h3>
+              <Prose source={item.answer} />
             </div>
           ))}
         </div>

@@ -1,6 +1,6 @@
 import { MobileMenu } from "./MobileMenu";
 import { NavLink } from "./NavLink";
-import { CONTACT, PRIMARY_NAV } from "./navigation";
+import { CONTACT, PRIMARY_NAV, SITE_OWNER } from "./navigation";
 import styles from "./SiteHeader.module.css";
 
 /**
@@ -13,7 +13,7 @@ export function SiteHeader() {
     <header className={`site-header ${styles.header}`}>
       <div className={styles.inner}>
         <NavLink href="/" className={styles.logo}>
-          Jean Marius
+          {SITE_OWNER}
         </NavLink>
         <nav aria-label="Navigation principale" className={styles.full}>
           {PRIMARY_NAV.map((item) => (

@@ -17,7 +17,7 @@ export function hero(over: Partial<Of<"hero">> = {}): Of<"hero"> {
       url: "/media/0123456789abcdef0123456789abcdef.png",
       alt: "Portrait de Jean Marius",
     },
-    bio: "**Jean Marius** · tech lead. [À propos](/a-propos)",
+    bio: "Clermont-Ferrand, remote · [À propos](/a-propos)",
     ...over,
   };
 }
@@ -196,6 +196,35 @@ export function cta(over: Partial<Of<"cta">> = {}): Of<"cta"> {
     button: { label: "Demander un audit", href: "mailto:a@b.fr" },
     secondary: { label: "ou m'écrire directement", href: "/a-propos" },
     showAvailability: true,
+    ...over,
+  };
+}
+
+export function keyFigures(
+  over: Partial<Of<"key_figures">> = {},
+): Of<"key_figures"> {
+  return {
+    id: "00000000-0000-4000-8000-00000000000a",
+    type: "key_figures",
+    eyebrow: "La preuve",
+    title: "Un projet mené seul, avec des agents",
+    items: [
+      {
+        value: 290000,
+        unit: null,
+        label: "lignes applicatives",
+        approximate: false,
+      },
+      { value: 69, unit: "%", label: "de couverture", approximate: false },
+      {
+        value: 170,
+        unit: null,
+        label: "pull requests par mois",
+        approximate: true,
+      },
+      { value: 124, unit: null, label: "releases", approximate: false },
+    ],
+    footnote: "Mesuré sur les dépôts du projet.",
     ...over,
   };
 }

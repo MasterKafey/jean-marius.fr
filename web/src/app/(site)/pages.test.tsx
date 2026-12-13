@@ -109,7 +109,9 @@ describe("home page", () => {
   });
 
   it("passes the availability label to a cta that asks for it", async () => {
-    vi.mocked(getPage).mockResolvedValue(page({ blocks: [hero(), cta()] }));
+    vi.mocked(getPage).mockResolvedValue(
+      page({ blocks: [hero({ portrait: null }), cta()] }),
+    );
     vi.mocked(getAvailability).mockResolvedValue({
       status: "available",
       effectiveStatus: "available",
@@ -121,8 +123,26 @@ describe("home page", () => {
     expect(screen.getByText("Disponible")).toBeInTheDocument();
   });
 
-  it("does not read the availability when no cta asks for it", async () => {
+  it("reads the availability for the signature of a hero with a portrait", async () => {
     vi.mocked(getPage).mockResolvedValue(page());
+    vi.mocked(getAvailability).mockResolvedValue({
+      status: "available",
+      effectiveStatus: "available",
+      availableFrom: null,
+      message: null,
+      updatedAt: "2026-12-10T10:00:00+00:00",
+    });
+    render(await HomePage());
+    expect(getAvailability).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Disponible")).toBeInTheDocument();
+  });
+
+  it("does not read the availability when no block needs it", async () => {
+    vi.mocked(getPage).mockResolvedValue(
+      page({
+        blocks: [hero({ portrait: null }), cta({ showAvailability: false })],
+      }),
+    );
     render(await HomePage());
     expect(getAvailability).not.toHaveBeenCalled();
   });

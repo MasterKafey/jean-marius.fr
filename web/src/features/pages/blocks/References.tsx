@@ -2,7 +2,10 @@ import { headingId } from "../BlockLink";
 import type { BlockOf } from "../getPage";
 import s from "./section.module.css";
 
-/** Missions passees ; le lien vers l'etude de cas n'apparait que si elle est visible. */
+/**
+ * Missions passees, en grille sans cadre (un filet au-dessus de chacune) ; le
+ * lien vers l'etude de cas n'apparait que si elle est visible.
+ */
 export function References({
   block,
 }: Readonly<{ block: BlockOf<"references"> }>) {
@@ -18,9 +21,9 @@ export function References({
         </h2>
         <ul role="list" className={s.grid2}>
           {block.items.map((item, index) => (
-            <li key={index} className={s.card}>
+            <li key={index} className={s.entry}>
               {item.period ? <p className={s.meta}>{item.period}</p> : null}
-              <h3 className={s.cardTitle}>{item.title}</h3>
+              <h3 className={s.itemTitle}>{item.title}</h3>
               <p className={s.muted}>{item.text}</p>
               {item.caseStudySlug ? (
                 <p className={s.muted}>
@@ -36,7 +39,7 @@ export function References({
             </li>
           ))}
         </ul>
-        {block.footnote ? <p className={s.muted}>{block.footnote}</p> : null}
+        {block.footnote ? <p className={s.note}>{block.footnote}</p> : null}
       </div>
     </section>
   );

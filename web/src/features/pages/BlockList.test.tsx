@@ -8,6 +8,7 @@ import {
   faq,
   hero,
   highlight,
+  keyFigures,
   references,
   reviews,
   richText,
@@ -123,6 +124,101 @@ describe("BlockList", () => {
     );
   });
 
+  it("hero with a portrait signs with the portrait, the name, the bio and the availability", () => {
+    renderBlocks([hero()], "Disponible");
+    const portrait = screen.getByRole("img", {
+      name: "Portrait de Jean Marius",
+    });
+    expect(portrait).toHaveAttribute("width", "44");
+    expect(portrait).toHaveAttribute("height", "44");
+    expect(screen.getByText("Jean Marius")).toBeInTheDocument();
+    expect(screen.getByText(/Clermont-Ferrand, remote/)).toBeInTheDocument();
+    expect(screen.getByText("Disponible")).toBeInTheDocument();
+  });
+
+  it("hero signature shows no availability when it is unknown", () => {
+    renderBlocks([hero()], null);
+    expect(
+      screen.getByRole("img", { name: "Portrait de Jean Marius" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Clermont-Ferrand, remote/)).toBeInTheDocument();
+    expect(screen.queryByText(/Disponible/)).toBeNull();
+  });
+
+  it("hero without a portrait has no signature image", () => {
+    renderBlocks([hero({ portrait: null })], "Disponible");
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByText("Disponible")).toBeNull();
+  });
+
+  it("key figures render a definition list with formatted values and the footnote", () => {
+    renderBlocks([hero(), keyFigures()]);
+    const section = within(
+      screen.getByRole("region", {
+        name: "Un projet mené seul, avec des agents",
+      }),
+    );
+    expect(section.getByText("La preuve")).toBeInTheDocument();
+    const terms = section.getAllByRole("term");
+    expect(terms.map((t) => t.textContent)).toEqual([
+      "lignes applicatives",
+      "de couverture",
+      "pull requests par mois",
+      "releases",
+    ]);
+    expect(terms[0]!.closest("dl")).not.toBeNull();
+    expect(
+      section.getAllByRole("definition").map((d) => d.textContent),
+    ).toEqual([`290${NNBSP}000`, `69${NNBSP}%`, `≈${NNBSP}170`, "124"]);
+    expect(
+      section.getByText("Mesuré sur les dépôts du projet."),
+    ).toBeInTheDocument();
+  });
+
+  it("key figures without title or eyebrow still render the figures", () => {
+    renderBlocks([
+      hero(),
+      keyFigures({ title: null, eyebrow: null, footnote: null }),
+    ]);
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.getAllByRole("term")).toHaveLength(4);
+  });
+
+  it("highlight shows the case study cover next to the text", () => {
+    const block = highlight();
+    renderBlocks([
+      hero({ portrait: null }),
+      highlight({
+        caseStudy: {
+          ...block.caseStudy,
+          cover: {
+            url: "/media/fedcba9876543210fedcba9876543210.webp",
+            alt: "Écran de la plateforme",
+          },
+        },
+      }),
+    ]);
+    expect(
+      screen.getByRole("img", { name: "Écran de la plateforme" }),
+    ).toHaveAttribute("src", "/media/fedcba9876543210fedcba9876543210.webp");
+  });
+
+  it("highlight without cover renders no image", () => {
+    renderBlocks([hero({ portrait: null }), highlight()]);
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("checklist numbers its items without check marks", () => {
+    const { container } = renderBlocks([hero(), checklist()]);
+    const section = screen.getByRole("region", { name: "Ce que vous obtenez" });
+    const list = within(section).getByRole("list");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(list).toHaveTextContent("01");
+    expect(list).toHaveTextContent("02");
+    expect(container.textContent).not.toContain("✓");
+    expect(within(section).getByText("Sans engagement.")).toBeInTheDocument();
+  });
+
   it("never renders a portrait outside the site media", () => {
     renderBlocks([
       hero({ portrait: { url: "https://evil.test/x.png", alt: "Portrait" } }),
@@ -227,7 +323,10 @@ describe("BlockList", () => {
   });
 
   it("cta hides availability when not asked or unknown", () => {
-    renderBlocks([hero(), cta({ showAvailability: false })], "Disponible");
+    renderBlocks(
+      [hero({ portrait: null }), cta({ showAvailability: false })],
+      "Disponible",
+    );
     expect(screen.queryByText("Disponible")).toBeNull();
     cleanup();
     renderBlocks([hero(), cta()], null);
