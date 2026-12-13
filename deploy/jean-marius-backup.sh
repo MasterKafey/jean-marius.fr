@@ -33,8 +33,19 @@ log() {
   printf '%s [jean-marius-backup] %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')" "$*"
 }
 
+# Lance une commande sous un environnement vidé, pour que .env fasse foi : l'interpolation de
+# Compose donne la priorité à toute variable de l'environnement (shell, cron) sur --env-file.
+# Restent PATH, HOME (configuration et greffons de docker) et les DOCKER_* de connexion.
+docker_clean() {
+  local keep=("PATH=$PATH") v
+  for v in HOME DOCKER_HOST DOCKER_CONFIG DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY; do
+    if [ -n "${!v:-}" ]; then keep+=("$v=${!v}"); fi
+  done
+  env -i "${keep[@]}" "$@"
+}
+
 compose() {
-  docker compose -p "$PROJECT" --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.prod.yaml" "$@"
+  docker_clean docker compose -p "$PROJECT" --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.prod.yaml" "$@"
 }
 
 BACKUP_DIR="$DIR/backups"

@@ -19,7 +19,8 @@
 #   version à l'autre, --allow-major, reprise d'une exécution interrompue, adoption sans
 #   .deploy-state, restauration du README sur base recréée, sauvegarde quotidienne, switch.sh
 #   (--dry-run, annulation si le WordPress tourne encore, --to-new, --to-wordpress) contre un faux
-#   WordPress (projet jm-smoke-wp), et -p toujours passé (leurre COMPOSE_PROJECT_NAME).
+#   WordPress (projet jm-smoke-wp), -p toujours passé (leurre COMPOSE_PROJECT_NAME), et .env
+#   prioritaire sur l'environnement du shell (leurres DATABASE_URL et SITE_URL exportés).
 #
 # Isolation : projets Compose jm-smoke et jm-smoke-wp, images jm-smoke-*, dossier temporaire. Le
 # réseau traefik est créé s'il manque, et supprimé à la fin seulement dans ce cas. Les stacks de
@@ -52,6 +53,22 @@ export JM_RELEASE_URL="file://$RELEASE"
 export JM_SKIP_PULL=1
 export JM_WORDPRESS_DIR="$WP_DIR"
 unset JM_VERSION JM_HEALTH_TIMEOUT
+# Leurres : variables de .env exportées dans le shell (comme DATABASE_URL au niveau du workflow
+# de CI). Compose leur donnerait la priorité sur .env : les scripts doivent les ignorer (vérifié
+# sur les conteneurs, après chaque script).
+DECOY_DATABASE_URL='postgresql://decoy:decoy@localhost:5432/decoy?serverVersion=17'
+DECOY_SITE_URL='https://decoy.invalid'
+export DATABASE_URL="$DECOY_DATABASE_URL"
+export SITE_URL="$DECOY_SITE_URL"
+
+# Les appels du smoke lui-même à Compose ignorent aussi l'environnement : .env fait foi.
+clean_env() {
+  local keep=("PATH=$PATH") v
+  for v in HOME DOCKER_HOST DOCKER_CONFIG DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY; do
+    if [ -n "${!v:-}" ]; then keep+=("$v=${!v}"); fi
+  done
+  env -i "${keep[@]}" "$@"
+}
 
 log() { printf '\n=== %s\n' "$*"; }
 ok() { printf '  OK   %s\n' "$*"; }
@@ -61,7 +78,7 @@ fail() {
 }
 
 compose() {
-  docker compose -p "$PROJECT" --project-directory "$STACK" --env-file "$STACK/.env" \
+  clean_env docker compose -p "$PROJECT" --project-directory "$STACK" --env-file "$STACK/.env" \
     -f "$STACK/compose.prod.yaml" "$@"
 }
 
@@ -77,10 +94,10 @@ cleanup() {
   fi
   echo "--- Nettoyage"
   if [ -f "$STACK/.env" ]; then
-    docker compose -p "$PROJECT" --project-directory "$STACK" --env-file "$STACK/.env" \
+    clean_env docker compose -p "$PROJECT" --project-directory "$STACK" --env-file "$STACK/.env" \
       -f "$STACK/compose.prod.yaml" -f "$STACK/compose.live.yaml" \
       down -v --remove-orphans > /dev/null 2>&1
-    docker compose -p "$DECOY" --project-directory "$STACK" --env-file "$STACK/.env" \
+    clean_env docker compose -p "$DECOY" --project-directory "$STACK" --env-file "$STACK/.env" \
       -f "$STACK/compose.prod.yaml" -f "$STACK/compose.live.yaml" \
       down -v --remove-orphans > /dev/null 2>&1
   fi
@@ -192,6 +209,24 @@ expect_noindex() {
   ok "robots.txt : Disallow: /"
 }
 
+# Valeur d'une variable d'environnement du conteneur d'un service.
+container_env() {
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$(compose ps -q "$1" | head -n 1)" \
+    | grep -E "^$2=" | tail -n 1 | cut -d= -f2- || true
+}
+
+# Leurres DATABASE_URL et SITE_URL exportés ignorés : api et web tournent avec les valeurs de .env.
+expect_env_from_file() {
+  local svc got
+  got="$(container_env api DATABASE_URL)"
+  [ "$got" = "$(env_val DATABASE_URL)" ] || fail "api : DATABASE_URL '$got' au lieu de celle de .env."
+  for svc in api web; do
+    got="$(container_env "$svc" SITE_URL)"
+    [ "$got" = "$(env_val SITE_URL)" ] || fail "$svc : SITE_URL '$got' au lieu de '$(env_val SITE_URL)' (.env)."
+  done
+  ok "DATABASE_URL et SITE_URL de .env (leurres du shell ignorés)"
+}
+
 # --- Préparation ---------------------------------------------------------------------------
 for f in compose.prod.yaml compose.live.yaml .env.example jean-marius-deploy.sh jean-marius-backup.sh switch.sh; do
   [ -f "$REPO/deploy/$f" ] || fail "deploy/$f manquant."
@@ -255,7 +290,7 @@ set_env MAILER_DSN 'null://null'
 # --- 0. Configuration --------------------------------------------------------------------------
 STEP="0. configuration"
 log "$STEP"
-config="$(docker compose --project-directory "$REPO/deploy" --env-file "$REPO/deploy/.env.example" \
+config="$(clean_env docker compose --project-directory "$REPO/deploy" --env-file "$REPO/deploy/.env.example" \
   -f "$REPO/deploy/compose.prod.yaml" -f "$REPO/deploy/compose.live.yaml" config)"
 ok "configuration prod + live valide (avec .env.example)"
 if printf '%s\n' "$config" | grep -Eq '^\s+(ports|published):'; then fail "un port est publié."; fi
@@ -279,6 +314,7 @@ deploy || fail "le déploiement de 1.0.0 a échoué."
 expect_version 1.0.0
 expect_running 1.0.0
 expect_deployed 1.0.0
+expect_env_from_file
 for c in $(compose ps -q); do
   [ -z "$(docker port "$c")" ] || fail "un conteneur publie un port : $(docker port "$c")."
 done
@@ -331,6 +367,7 @@ deploy || fail "le déploiement de 1.0.1 a échoué."
 expect_version 1.0.1
 expect_running 1.0.1
 expect_deployed 1.0.1
+expect_env_from_file
 dump="$(find "$STACK/backups" -name 'jm-*-avant-1.0.1.dump' -size +0 | head -n 1)"
 [ -n "$dump" ] || fail "sauvegarde jm-<date>-avant-1.0.1.dump absente."
 ok "sauvegarde : $(basename "$dump")"
@@ -546,6 +583,7 @@ if [ "$(health api)" != healthy ] || [ "$(health web)" != healthy ]; then
   fail "stack non saine après la bascule."
 fi
 ok "api et web healthy"
+expect_env_from_file
 
 STEP="bascule : --to-wordpress"
 log "$STEP"
@@ -563,6 +601,7 @@ if printf '%s' "$labels" | grep -q 'routers.jm-web\.'; then fail "le routeur jm-
 if printf '%s' "$labels" | grep -q 'jm-to-apex'; then fail "la redirection vers l'apex est restée."; fi
 ok "web : seul le routeur jm-preprod reste"
 expect_noindex
+expect_env_from_file
 
 # --- Projet Compose ------------------------------------------------------------------------------------
 STEP="projet compose explicite"
@@ -570,3 +609,15 @@ log "$STEP"
 [ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$DECOY")" ] \
   || fail "un script a suivi COMPOSE_PROJECT_NAME ($DECOY) au lieu de -p."
 ok "aucun conteneur dans le projet leurre $DECOY : -p est toujours passé"
+
+STEP="environnement du shell ignoré"
+log "$STEP"
+if [ "$DATABASE_URL" != "$DECOY_DATABASE_URL" ] || [ "$SITE_URL" != "$DECOY_SITE_URL" ]; then
+  fail "les leurres DATABASE_URL et SITE_URL ne sont plus exportés : test sans effet."
+fi
+for c in $(docker ps -aq --filter "label=com.docker.compose.project=$PROJECT"); do
+  if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$c" | grep -qF -e "$DECOY_DATABASE_URL" -e "$DECOY_SITE_URL"; then
+    fail "le conteneur $c a reçu un leurre du shell au lieu de la valeur de .env."
+  fi
+done
+ok "aucun conteneur de $PROJECT n'a reçu les leurres DATABASE_URL ou SITE_URL exportés"
