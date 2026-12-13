@@ -177,7 +177,9 @@ final class LoginTest extends WebTestCase
         self::assertSame(['error' => 'too_many_attempts'], $this->json());
         $retryAfter = (int) $this->client->getResponse()->headers->get('Retry-After');
         self::assertGreaterThan(60, $retryAfter);
-        self::assertLessThanOrEqual(900, $retryAfter);
+        // 15 min, plus une seconde au plus : l'échéance du limiteur est arrondie à la
+        // seconde supérieure, alors que time() tronque.
+        self::assertLessThanOrEqual(901, $retryAfter);
     }
 
     public function testIpv6AddressesOfTheSameSlash64ShareTheIpQuota(): void
