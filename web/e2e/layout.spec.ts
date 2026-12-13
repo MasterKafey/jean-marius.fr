@@ -160,6 +160,22 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
+// Le filet de l'en-tete suffit : une premiere section (ici le texte libre seme
+// en tete de /realisations, apres le h1 masque) ne trace pas un second filet.
+test("first section under the header draws no second rule", async ({
+  page,
+}) => {
+  await page.goto("/realisations");
+  await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
+  const first = page.locator("main#contenu > section").first();
+  await expect(first).toHaveCSS("border-top-width", "0px");
+  // Les sections suivantes gardent leur filet.
+  await expect(page.locator("main#contenu > section").nth(1)).toHaveCSS(
+    "border-top-width",
+    "1px",
+  );
+});
+
 test("admin pages render without the public header", async ({ page }) => {
   await page.goto("/admin/login");
   await expect(
