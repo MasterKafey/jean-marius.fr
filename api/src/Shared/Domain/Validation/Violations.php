@@ -53,7 +53,7 @@ final class Violations
     public function count(string $field, int $count, int $min, int $max): void
     {
         if ($count < $min) {
-            $this->add($field, self::AT_LEAST_ONE);
+            $this->add($field, $min > 1 ? \sprintf('Au moins %d éléments.', $min) : self::AT_LEAST_ONE);
         } elseif ($count > $max) {
             $this->add($field, \sprintf('%d éléments maximum.', $max));
         }
