@@ -6,6 +6,7 @@ namespace App\Portfolio\Domain;
 
 use App\Shared\Domain\HttpsUrl;
 use App\Shared\Domain\Validation\Fields;
+use App\Shared\Domain\Validation\FigureNumber;
 use App\Shared\Domain\Validation\Violations;
 
 /**
@@ -16,14 +17,14 @@ use App\Shared\Domain\Validation\Violations;
  */
 final readonly class Figure
 {
-    public const float VALUE_MAX = 1e12;
+    public const float VALUE_MAX = FigureNumber::VALUE_MAX;
     public const int UNIT_MAX = 8;
     public const int LABEL_MAX = 80;
     public const int SOURCE_URL_MAX = 500;
 
-    public const string INVALID_VALUE = 'Valeur invalide.';
-    public const string VALUE_TOO_LARGE = "1\u{00A0}000\u{00A0}000\u{00A0}000\u{00A0}000 maximum, en valeur absolue.";
-    public const string TOO_MANY_DECIMALS = '2 décimales maximum.';
+    public const string INVALID_VALUE = FigureNumber::INVALID_VALUE;
+    public const string VALUE_TOO_LARGE = FigureNumber::VALUE_TOO_LARGE;
+    public const string TOO_MANY_DECIMALS = FigureNumber::TOO_MANY_DECIMALS;
     public const string INVALID_DATE = 'Date invalide.';
     public const string FUTURE_DATE = 'La date ne peut pas être dans le futur.';
     public const string INVALID_SOURCE_URL = HttpsUrl::INVALID;
@@ -46,7 +47,7 @@ final readonly class Figure
         public bool $approximate = false,
         ?string $sourceUrl = null,
     ) {
-        $this->value = $this->normalized($value);
+        $this->value = FigureNumber::normalize($value);
         $this->label = Fields::clean($label);
         $this->asOf = Fields::clean($asOf);
         $this->unit = $this->nullIfEmpty($unit);
@@ -93,7 +94,7 @@ final readonly class Figure
     public function violations(string $path, \DateTimeImmutable $at): array
     {
         $violations = new Violations();
-        $this->checkValue($violations, $path . '.value');
+        FigureNumber::check($violations, $path . '.value', $this->value);
         $violations->maxLength($path . '.unit', $this->unit, self::UNIT_MAX);
         $violations->required($path . '.label', $this->label, self::LABEL_MAX);
         $this->checkDate($violations, $path . '.asOf', $at);
@@ -103,20 +104,6 @@ final readonly class Figure
         }
 
         return $violations->all();
-    }
-
-    private function checkValue(Violations $violations, string $field): void
-    {
-        $value = $this->value;
-        if (null === $value) {
-            $violations->add($field, Violations::REQUIRED);
-        } elseif (!is_finite($value)) {
-            $violations->add($field, self::INVALID_VALUE);
-        } elseif (abs($value) > self::VALUE_MAX) {
-            $violations->add($field, self::VALUE_TOO_LARGE);
-        } elseif (\is_float($value) && !$this->hasAtMostTwoDecimals($value)) {
-            $violations->add($field, self::TOO_MANY_DECIMALS);
-        }
     }
 
     private function checkDate(Violations $violations, string $field, \DateTimeImmutable $at): void
@@ -134,30 +121,6 @@ final readonly class Figure
             // Deux dates AAAA-MM-JJ se comparent comme des textes.
             $violations->add($field, self::FUTURE_DATE);
         }
-    }
-
-    /**
-     * Raisonne sur le texte et non par arithmétique flottante : écrite avec
-     * deux décimales puis relue, une valeur saisie avec deux décimales au plus
-     * redonne exactement le même nombre (86.84 → "86.84"), une autre non
-     * (1.234 → "1.23", 0.1 + 0.2 → "0.30"). Exact tant que |valeur| ≤ 1e12.
-     */
-    private function hasAtMostTwoDecimals(float $value): bool
-    {
-        return (float) \sprintf('%.2F', $value) === $value;
-    }
-
-    /**
-     * Un flottant entier (12.0, lu d'un JSON « 12.0 ») est rangé comme entier :
-     * deux saisies du même nombre se comparent égales.
-     */
-    private function normalized(int|float|null $value): int|float|null
-    {
-        if (\is_float($value) && abs($value) <= self::VALUE_MAX && (float) (int) $value === $value) {
-            return (int) $value;
-        }
-
-        return $value;
     }
 
     private function nullIfEmpty(?string $value): ?string
