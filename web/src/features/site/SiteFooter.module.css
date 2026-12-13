@@ -5,11 +5,11 @@
 .inner {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-width: 1120px;
+  gap: 12px;
+  max-width: var(--container);
   margin: 0 auto;
-  padding: 28px 20px 36px;
-  font-size: 0.9375rem;
+  padding: 24px var(--gutter) 32px;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 
@@ -20,7 +20,7 @@
 .nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 0 8px;
   /* Les liens ont une marge interne : on aligne leur texte sur la mention. */
   margin-inline: -8px;
 }
@@ -32,11 +32,18 @@
   min-height: 44px;
   padding: 0 8px;
   color: inherit;
+  text-decoration: none;
 }
 
+.link:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Page courante : repere hors couleur, comme l'en-tete. */
 .link[aria-current="page"] {
   color: var(--text);
-  font-weight: 600;
+  text-decoration: underline 1px var(--accent);
 }
 
 @media (min-width: 48rem) {
@@ -49,11 +56,5 @@
 
   .mention {
     flex-basis: 100%;
-  }
-}
-
-@media (min-width: 64rem) {
-  .inner {
-    padding-inline: 40px;
   }
 }

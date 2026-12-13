@@ -26,7 +26,7 @@
 
 .title {
   margin: 0;
-  font-family: var(--font-display), system-ui, sans-serif;
+  font-family: var(--font-text), system-ui, sans-serif;
   font-size: clamp(1.5rem, 2.6vw, 2rem);
   line-height: 1.2;
 }

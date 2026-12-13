@@ -10,7 +10,7 @@
 .title {
   max-width: 18ch;
   margin: 0;
-  font-family: var(--font-display), system-ui, sans-serif;
+  font-family: var(--font-text), system-ui, sans-serif;
   font-weight: 700;
   font-size: clamp(2rem, 5.2vw, 4rem);
   line-height: 1.08;

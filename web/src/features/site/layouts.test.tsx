@@ -15,9 +15,6 @@ vi.mock("@/features/auth/requireSession", () => ({
   })),
 }));
 vi.mock("@/features/auth/actions", () => ({ logout: vi.fn() }));
-vi.mock("@/features/availability/AvailabilityBadge", () => ({
-  AvailabilityBadge: () => <p data-testid="badge">Disponible</p>,
-}));
 
 afterEach(cleanup);
 
@@ -29,7 +26,6 @@ describe("layouts", () => {
       </AdminLayout>,
     );
     expect(container.querySelector(".site-header")).toBeNull();
-    expect(container.querySelector("[data-testid=badge]")).toBeNull();
     expect(container.querySelector("main#contenu")).not.toBeNull();
   });
 
@@ -44,6 +40,5 @@ describe("layouts", () => {
     );
     expect(html).toContain('class="fonts"');
     expect(html).not.toContain("site-header");
-    expect(html).not.toContain("badge");
   });
 });

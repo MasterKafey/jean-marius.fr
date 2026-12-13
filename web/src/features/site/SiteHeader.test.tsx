@@ -2,15 +2,16 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { usePathname } from "next/navigation";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getAvailability } from "@/features/availability/getAvailability";
 import { SiteHeader } from "./SiteHeader";
 
 vi.mock("next/navigation", () => ({ usePathname: vi.fn() }));
-vi.mock("@/features/availability/AvailabilityBadge", () => ({
-  AvailabilityBadge: ({ compact }: { compact?: boolean }) => (
-    <p data-testid="badge" data-compact={String(Boolean(compact))}>
-      Disponible
-    </p>
-  ),
+// L'en-tete ne lit plus la disponibilite : elle vit dans l'accroche et
+// l'appel a l'action. Un appel a `getAvailability` ferait echouer le test.
+vi.mock("@/features/availability/getAvailability", () => ({
+  getAvailability: vi.fn(async () => {
+    throw new Error("SiteHeader must not read the availability");
+  }),
 }));
 
 afterEach(cleanup);
@@ -31,11 +32,19 @@ describe("SiteHeader", () => {
     expect(logo).not.toHaveAttribute("aria-current");
   });
 
-  it("renders the compact badge, the full nav and the mobile entry points", () => {
+  it("has no availability badge and does not read the availability", () => {
+    vi.mocked(usePathname).mockReturnValue("/");
+    const { container } = render(<SiteHeader />);
+    expect(container.querySelector("header")).not.toHaveTextContent(
+      /Disponible/,
+    );
+    expect(getAvailability).not.toHaveBeenCalled();
+  });
+
+  it("renders the full nav and the mobile entry points", () => {
     vi.mocked(usePathname).mockReturnValue("/articles/un-article");
     const { container } = render(<SiteHeader />);
     expect(container.querySelector("header")).toHaveClass("site-header");
-    expect(screen.getByTestId("badge")).toHaveAttribute("data-compact", "true");
 
     const full = screen.getByRole("navigation", {
       name: "Navigation principale",
