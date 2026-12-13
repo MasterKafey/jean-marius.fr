@@ -137,6 +137,14 @@ describe("home page", () => {
     expect(screen.getByText("Disponible")).toBeInTheDocument();
   });
 
+  it("reads the availability for a hero with a portrait that is not the first block", async () => {
+    vi.mocked(getPage).mockResolvedValue(
+      page({ blocks: [cta({ showAvailability: false }), hero()] }),
+    );
+    render(await HomePage());
+    expect(getAvailability).toHaveBeenCalledTimes(1);
+  });
+
   it("does not read the availability when no block needs it", async () => {
     vi.mocked(getPage).mockResolvedValue(
       page({

@@ -58,16 +58,17 @@ export async function requirePage(key: PageKey): Promise<PublicPage> {
 
 /**
  * Libelle de disponibilite, lu seulement si un bloc l'affiche : la signature
- * d'une accroche en premier bloc (elle n'existe qu'avec un portrait) ou un
- * appel a l'action qui le demande.
+ * d'une accroche (elle n'existe qu'avec un portrait) ou un appel a l'action
+ * qui le demande.
  */
 export async function availabilityFor(
   page: PublicPage,
 ): Promise<string | null> {
-  const first = page.blocks[0];
-  const wanted =
-    (first?.type === "hero" && first.portrait !== null) ||
-    page.blocks.some((block) => block.type === "cta" && block.showAvailability);
+  const wanted = page.blocks.some(
+    (block) =>
+      (block.type === "hero" && block.portrait !== null) ||
+      (block.type === "cta" && block.showAvailability),
+  );
   if (!wanted) {
     return null;
   }

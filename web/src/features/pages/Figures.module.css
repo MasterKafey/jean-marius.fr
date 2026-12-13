@@ -34,6 +34,9 @@
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+  /* Filet de securite : une valeur extreme (nowrap) est rognee dans sa
+     cellule plutot que de faire defiler la page a 360 px. */
+  overflow-x: clip;
 }
 
 .figure dt {
@@ -59,6 +62,14 @@
   letter-spacing: -0.02em;
   white-space: nowrap;
   color: var(--text);
+}
+
+/* Conteneur etroit (360 px : cellules d'environ 148 px) : valeur plus petite,
+   pour que les valeurs longues tiennent sans etre rognees. */
+@container (max-width: 22rem) {
+  .value {
+    font-size: 1.5rem;
+  }
 }
 
 .source {
