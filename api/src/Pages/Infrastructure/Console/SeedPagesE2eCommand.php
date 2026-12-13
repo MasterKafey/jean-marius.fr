@@ -277,7 +277,7 @@ final class SeedPagesE2eCommand extends Command
                     'secondaryCta' => ['label' => 'Voir la preuve', 'href' => '#' . self::HOME_PROOF],
                     'portrait' => null,
                     // La signature affiche deja le nom : la bio ne le repete pas.
-                    'bio' => 'Architecte et techlead · Clermont-Ferrand',
+                    'bio' => 'Architecte · Ville',
                 ],
                 [
                     'id' => self::HOME_MESSAGE,

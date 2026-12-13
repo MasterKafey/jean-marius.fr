@@ -17,7 +17,7 @@ export function hero(over: Partial<Of<"hero">> = {}): Of<"hero"> {
       url: "/media/0123456789abcdef0123456789abcdef.png",
       alt: "Portrait de Jean Marius",
     },
-    bio: "Clermont-Ferrand, remote · [À propos](/a-propos)",
+    bio: "Architecte · Ville · [À propos](/a-propos)",
     ...over,
   };
 }
@@ -210,19 +210,19 @@ export function keyFigures(
     title: "Un projet mené seul, avec des agents",
     items: [
       {
-        value: 290000,
+        value: 200000,
         unit: null,
-        label: "lignes applicatives",
+        label: "lignes de code",
         approximate: false,
       },
-      { value: 69, unit: "%", label: "de couverture", approximate: false },
+      { value: 70, unit: "%", label: "de couverture", approximate: false },
       {
-        value: 170,
+        value: 150,
         unit: null,
         label: "pull requests par mois",
         approximate: true,
       },
-      { value: 124, unit: null, label: "releases", approximate: false },
+      { value: 100, unit: null, label: "versions", approximate: false },
     ],
     footnote: "Mesuré sur les dépôts du projet.",
     ...over,
