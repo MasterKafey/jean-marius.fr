@@ -19,12 +19,17 @@ const ACCENT = "#a79af0";
  * bundler copie le fichier et reecrit l'URL ; il est lu sur le disque
  * (`fetch` de Node ne sait pas lire une URL `file:`).
  */
-async function loadFont(): Promise<Buffer | null> {
+export async function loadFont(): Promise<Buffer | null> {
   try {
     return await readFile(
       new URL("./fonts/IBMPlexSans-SemiBold.ttf", import.meta.url),
     );
-  } catch {
+  } catch (error) {
+    // L'image reste servie avec la police par defaut, mais la panne se voit.
+    console.error(
+      "Image de partage : police de l'image de partage illisible",
+      error,
+    );
     return null;
   }
 }

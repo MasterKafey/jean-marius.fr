@@ -1,6 +1,6 @@
 /* Mobile first : une colonne, cibles de 44 px, champs en 16 px (pas de zoom
-   iOS). Champs sur `--raise` avec un filet `--line` (une des rares zones en
-   relief), rayons de 2 px, aucune ombre. Les erreurs reprennent `--warn` ; le
+   iOS). Champs sur `--raise` (une des rares zones en relief), bordure
+   `--muted` (5,1:1, WCAG 1.4.11), rayons de 2 px, aucune ombre. Les erreurs reprennent `--warn` ; le
    texte porte toujours le sens. */
 .contact {
   display: flex;
@@ -43,7 +43,7 @@
   width: 100%;
   min-height: 48px;
   padding: 11px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--muted);
   border-radius: var(--radius);
   font: inherit;
   font-size: 1rem;
@@ -51,8 +51,8 @@
   background: var(--raise);
 }
 
-.input:hover:not(:disabled) {
-  border-color: var(--muted);
+.input:hover:not(:disabled, [aria-invalid="true"]) {
+  border-color: var(--body);
 }
 
 textarea.input {
@@ -76,20 +76,10 @@ textarea.input {
   color: var(--warn);
 }
 
-/* Bouton principal du site : fond clair, texte sombre, jamais violet. */
+/* Le rendu du bouton principal vient de `section.module.css` (`.button`)
+   et de `page.module.css` (`.buttonReset`) : seul le placement est ici. */
 .button {
   align-self: flex-start;
-  min-width: 44px;
-  min-height: 48px;
-  padding: 0 22px;
-  border: 0;
-  border-radius: var(--radius);
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--on-text);
-  background: var(--text);
-  cursor: pointer;
 }
 
 .button:disabled {

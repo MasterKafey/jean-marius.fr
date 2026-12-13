@@ -52,13 +52,10 @@
 }
 
 .markdown img {
-  border-radius: var(--radius);
-}
-
-.markdown img {
   display: block;
   max-width: 100%;
   height: auto;
+  border-radius: var(--radius);
 }
 
 .figure {

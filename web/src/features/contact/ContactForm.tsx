@@ -13,6 +13,8 @@ import {
   type ContactField,
   type ContactState,
 } from "./messages";
+import s from "@/features/pages/blocks/section.module.css";
+import p from "@/features/site/page.module.css";
 import styles from "./ContactForm.module.css";
 
 const AUTOCOMPLETE: Record<ContactField, string> = {
@@ -209,7 +211,7 @@ export function ContactForm({
           </fieldset>
           <button
             type="submit"
-            className={styles.button}
+            className={`${s.button} ${p.buttonReset} ${styles.button}`}
             disabled={pending || unavailable}
           >
             Envoyer
