@@ -89,9 +89,9 @@ docker compose build api && docker compose down && docker volume rm <projet>_api
 
 ### Production
 
-L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET` et `DATABASE_URL` **doivent** être injectés en variables d'environnement réelles ; s'ils manquent, ou si `APP_SECRET` vaut encore la valeur de développement de `api/.env`, l'application refuse de démarrer.
+L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET`, `DATABASE_URL` et `CONTACT_PROXY_SECRET` **doivent** être injectés en variables d'environnement réelles ; si l'un d'eux manque, ou si `APP_SECRET` vaut encore la valeur de développement de `api/.env`, l'application refuse de démarrer.
 
-La connexion est limitée à 5 tentatives par minute pour un même couple IP + e-mail, et à 20 tentatives par 15 minutes pour une même IP (une IPv6 compte pour son /64). L'IP est celle du visiteur, transmise par le front avec `CONTACT_PROXY_SECRET` (même valeur côté `api` et `web`) ; sans ce secret, l'API ne voit que l'IP du conteneur web. Une connexion réussie remet les deux compteurs à zéro et rehache le mot de passe si les paramètres du hacheur ont changé.
+La connexion est limitée à 5 tentatives par minute pour un même couple IP + e-mail, et à 20 tentatives par 15 minutes pour une même IP (une IPv6 compte pour son /64). L'IP est celle du visiteur, transmise par le front avec `CONTACT_PROXY_SECRET` (même valeur côté `api` et `web`). Sans ce secret, l'API ne verrait que l'IP du conteneur web, et la limite par IP deviendrait un verrou commun à tous : n'importe qui pourrait bloquer la connexion du propriétaire pendant 15 minutes. C'est pourquoi l'API refuse de démarrer en production sans `CONTACT_PROXY_SECRET`. Une connexion réussie remet les deux compteurs à zéro et rehache le mot de passe si les paramètres du hacheur ont changé.
 
 `var/media` (images envoyées) et `var/locks` (verrou du réencodage des images) doivent être inscriptibles par l'utilisateur du serveur ; `var/media` doit en plus survivre aux déploiements.
 

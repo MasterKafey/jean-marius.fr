@@ -43,7 +43,7 @@ export async function login(
   }
   if (response.status === 429) {
     return {
-      error: "Trop de tentatives, réessayez dans une minute.",
+      error: "Trop de tentatives. Réessayez dans quelques minutes.",
       email,
     };
   }
