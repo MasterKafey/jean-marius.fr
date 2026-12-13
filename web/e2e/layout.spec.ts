@@ -1,12 +1,20 @@
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { HOME, openPageEditor, SEEDED_CASE_STUDY } from "./content";
 import {
+  editPage,
+  HOME,
+  openPageEditor,
+  readPage,
+  SEEDED_CASE_STUDY,
+} from "./content";
+import {
+  API_URL,
   apiToken,
   api,
   DEMO,
   expectNoHorizontalScroll,
   login,
+  png,
   publishedArticle,
   unique,
   waitForArticleForm,
@@ -174,6 +182,56 @@ test("first section under the header draws no second rule", async ({
     "border-top-width",
     "1px",
   );
+});
+
+const SITE_OWNER = "Jean Marius";
+
+// Signature de l'accroche (portrait, nom, bio, disponibilite) : la bio seme
+// reste courte, ne repete pas le nom, et son lien garde une cible de 44 px.
+test("hero signature: short bio without the name, 44 px bio link", async ({
+  page,
+  request,
+  content,
+}, testInfo) => {
+  await smallestScreen(page, testInfo);
+  const owner = await apiToken(request, "owner");
+  const upload = await request.post(`${API_URL}/api/admin/media`, {
+    headers: { Authorization: `Bearer ${owner}` },
+    multipart: {
+      file: { name: "portrait.png", mimeType: "image/png", buffer: png(48) },
+    },
+  });
+  expect(upload.ok(), await upload.text()).toBe(true);
+  const media = (await upload.json()) as { id: string };
+
+  await content.keepPage("accueil");
+  const home = await readPage(request, owner, "accueil");
+  const [hero, ...rest] = home.content.blocks;
+  expect(hero?.type).toBe("hero");
+  const bio = String(hero?.bio);
+  expect(bio.length).toBeLessThanOrEqual(60);
+  expect(bio).not.toContain(SITE_OWNER);
+  await editPage(request, "accueil", {
+    blocks: [
+      {
+        ...hero!,
+        portrait: { mediaId: media.id, alt: "Portrait de démonstration" },
+        bio: `${bio} · [À propos](/a-propos)`,
+      },
+      ...rest,
+    ],
+  });
+
+  await page.goto("/");
+  const signature = page.locator("section").first();
+  await expect(signature.getByText(SITE_OWNER)).toHaveCount(1);
+  const link = signature.getByRole("link", { name: "À propos" });
+  await expect(link).toBeVisible();
+  const box = await link.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await expectTouchTargets(page);
+  await expectNoHorizontalScroll(page);
 });
 
 test("admin pages render without the public header", async ({ page }) => {
