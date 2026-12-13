@@ -135,7 +135,7 @@ describe("BlockList", () => {
     expect(portrait).toHaveAttribute("width", "44");
     expect(portrait).toHaveAttribute("height", "44");
     expect(screen.getByText("Jean Marius")).toBeInTheDocument();
-    expect(screen.getByText(/Clermont-Ferrand, remote/)).toBeInTheDocument();
+    expect(screen.getByText(/Architecte · Ville/)).toBeInTheDocument();
     expect(screen.getByText("Disponible")).toBeInTheDocument();
   });
 
@@ -144,7 +144,7 @@ describe("BlockList", () => {
     expect(
       screen.getByRole("img", { name: "Portrait de Jean Marius" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Clermont-Ferrand, remote/)).toBeInTheDocument();
+    expect(screen.getByText(/Architecte · Ville/)).toBeInTheDocument();
     expect(screen.queryByText(/Disponible/)).toBeNull();
   });
 
@@ -164,15 +164,15 @@ describe("BlockList", () => {
     expect(section.getByText("La preuve")).toBeInTheDocument();
     const terms = section.getAllByRole("term");
     expect(terms.map((t) => t.textContent)).toEqual([
-      "lignes applicatives",
+      "lignes de code",
       "de couverture",
       "pull requests par mois",
-      "releases",
+      "versions",
     ]);
     expect(terms[0]!.closest("dl")).not.toBeNull();
     expect(
       section.getAllByRole("definition").map((d) => d.textContent),
-    ).toEqual([`290${NNBSP}000`, `69${NNBSP}%`, `≈${NNBSP}170`, "124"]);
+    ).toEqual([`200${NNBSP}000`, `70${NNBSP}%`, `≈${NNBSP}150`, "100"]);
     expect(
       section.getByText("Mesuré sur les dépôts du projet."),
     ).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe("BlockList", () => {
       hero(),
       keyFigures({
         items: [
-          { value: 290000, unit: "requêtes", label: "a", approximate: true },
+          { value: 250000, unit: "requêtes", label: "a", approximate: true },
           { value: 12, unit: null, label: "b", approximate: false },
         ],
       }),
@@ -191,10 +191,10 @@ describe("BlockList", () => {
     const [withUnit, bare] = screen.getAllByRole("definition");
     // Meme texte accessible qu'avant, mais nombre et unite dans deux boites.
     expect(withUnit!.textContent).toBe(
-      `≈${NNBSP}290${NNBSP}000${NNBSP}requêtes`,
+      `≈${NNBSP}250${NNBSP}000${NNBSP}requêtes`,
     );
     expect(Array.from(withUnit!.children).map((c) => c.textContent)).toEqual([
-      `≈${NNBSP}290${NNBSP}000${NNBSP}`,
+      `≈${NNBSP}250${NNBSP}000${NNBSP}`,
       "requêtes",
     ]);
     expect(bare!.textContent).toBe("12");
