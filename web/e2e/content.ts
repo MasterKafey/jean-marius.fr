@@ -27,6 +27,22 @@ export const HOME_FIGURES = [
   { label: "Contrôles bloquants", value: "7" },
 ] as const;
 
+/**
+ * Six chiffres semes sur /realisations, unites de huit caracteres (le
+ * maximum) : le cas le plus large d'une cellule de 148 px a 360 px.
+ */
+export const PORTFOLIO_FIGURES = {
+  title: "Chiffres de démonstration",
+  values: [
+    "≈ 250 000 requêtes",
+    "1 200 fichiers",
+    "48 branches",
+    "3 600 messages",
+    "120 versions",
+    "15 machines",
+  ],
+} as const;
+
 /** Etude de cas publiee par le seed, mise en avant sur l'accueil. */
 export const SEEDED_CASE_STUDY = {
   slug: "archilan-fr",

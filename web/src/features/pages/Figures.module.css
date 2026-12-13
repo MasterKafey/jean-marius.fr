@@ -34,9 +34,6 @@
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-  /* Filet de securite : une valeur extreme (nowrap) est rognee dans sa
-     cellule plutot que de faire defiler la page a 360 px. */
-  overflow-x: clip;
 }
 
 .figure dt {
@@ -50,22 +47,36 @@
   margin: 0;
 }
 
-/* ≈ 34 px sur grand ecran. Les espaces fines insecables tiennent valeur et
-   unite ensemble. */
+/* ≈ 34 px sur grand ecran. Nombre et unite sont deux boites flexibles :
+   le nombre (espaces fines insecables, signe ≈ compris) ne se coupe jamais,
+   l'unite passe a la ligne quand la cellule est trop etroite. Rien n'est
+   rogne, la page ne defile pas a 360 px. */
 .value {
   order: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-weight: 500;
   font-size: clamp(1.75rem, 1.5rem + 1vw, 2.125rem);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   letter-spacing: -0.02em;
-  white-space: nowrap;
   color: var(--text);
 }
 
+.number {
+  white-space: nowrap;
+}
+
+/* Une unite plus longue que la cellule se coupe plutot que de deborder. */
+.unit {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* Conteneur etroit (360 px : cellules d'environ 148 px) : valeur plus petite,
-   pour que les valeurs longues tiennent sans etre rognees. */
+   pour que les nombres longs tiennent sur une ligne. */
 @container (max-width: 22rem) {
   .value {
     font-size: 1.5rem;

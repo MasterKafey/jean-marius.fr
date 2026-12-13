@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatFigure, formatLongDate } from "./formatFigure";
+import { figureParts, formatFigure, formatLongDate } from "./formatFigure";
 
 const NNBSP = " ";
 
@@ -37,6 +37,21 @@ describe("formatFigure", () => {
     expect(formatFigure({ value: 107, unit: "", approximate: false })).toBe(
       "107",
     );
+  });
+});
+
+describe("figureParts", () => {
+  it("keeps the approximate sign with the number and the unit apart", () => {
+    expect(
+      figureParts({ value: 250000, unit: "requêtes", approximate: true }),
+    ).toEqual({ number: `≈${NNBSP}250${NNBSP}000`, unit: "requêtes" });
+  });
+
+  it("returns no unit for an empty unit", () => {
+    expect(figureParts({ value: 7, unit: "", approximate: false })).toEqual({
+      number: "7",
+      unit: null,
+    });
   });
 });
 

@@ -3,6 +3,7 @@ import {
   editorStatus,
   HOME,
   HOME_FIGURES,
+  PORTFOLIO_FIGURES,
   IMAGE_REFUSED,
   openBlock,
   openPageEditor,
@@ -158,6 +159,41 @@ test("seeded home shows the key figures, value above label", async ({
     await expect(figure.locator("dd")).toBeVisible();
   }
   await expect(section.getByText("Chiffres de démonstration.")).toBeVisible();
+});
+
+// Six chiffres aux unites de huit caracteres a 360 px : le nombre reste
+// entier, l'unite passe dessous, rien n'est rogne et la page ne defile pas.
+test("long figure units wrap under the number at 360 px, nothing clipped", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/realisations");
+  const section = page.locator("section", {
+    has: page.getByRole("heading", { level: 2, name: PORTFOLIO_FIGURES.title }),
+  });
+  const values = section.locator("dl > div > dd");
+  await expect(values).toHaveText([...PORTFOLIO_FIGURES.values]);
+  await page.evaluate(() => document.fonts.ready);
+
+  const layout = await section.evaluate((root) => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+    clipped: Array.from(
+      root.querySelectorAll<HTMLElement>("dl > div, dl > div > dd, dd > span"),
+    )
+      .filter(
+        (el) =>
+          el.scrollWidth > el.clientWidth ||
+          el.getBoundingClientRect().right > window.innerWidth,
+      )
+      .map((el) => el.textContent),
+    split: Array.from(root.querySelectorAll("dl > div > dd")).filter(
+      (dd) => dd.getClientRects().length > 0 && dd.children.length === 2,
+    ).length,
+  }));
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.innerWidth);
+  expect(layout.clipped, "valeurs rognees").toEqual([]);
+  expect(layout.split, "nombre et unite separes").toBe(6);
 });
 
 test.describe("no horizontal scroll at 360 px", () => {

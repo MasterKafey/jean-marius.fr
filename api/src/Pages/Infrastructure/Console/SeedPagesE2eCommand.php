@@ -33,11 +33,13 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * Contenu de démonstration des pages pour les tests de bout en bout et
  * Lighthouse : l'accueil de la maquette validée (accroche, étapes, chiffres
  * clés génériques, étude de cas « archilan.fr » publiée et mise en avant,
- * références, avis, appel à l'action), un contenu court pour Offre, À propos et Réalisations, et deux
- * avis de source vérifiable dont un seul affiché. Tout passe par les services
- * applicatifs, au nom du compte e2e de Jean : versionné et journalisé comme
- * une écriture de l'API. Refuse de tourner hors APP_ENV=test ; relancée, elle
- * ne recrée rien et ne touche pas une page qui a déjà des blocs.
+ * références, avis, appel à l'action), un contenu court pour Offre, À propos
+ * et Réalisations (dont six chiffres aux unités de huit caractères, le cas le
+ * plus large à 360 px), et deux avis de source vérifiable dont un seul affiché.
+ * Tout passe par les services applicatifs, au nom du compte e2e de Jean :
+ * versionné et journalisé comme une écriture de l'API. Refuse de tourner hors
+ * APP_ENV=test ; relancée, elle ne recrée rien et ne touche pas une page qui
+ * a déjà des blocs.
  */
 #[AsCommand(name: 'app:e2e:seed-pages', description: 'Crée les pages, l\'étude de cas et les avis de démonstration des tests e2e (APP_ENV=test uniquement, après app:e2e:seed).')]
 final class SeedPagesE2eCommand extends Command
@@ -61,6 +63,7 @@ final class SeedPagesE2eCommand extends Command
     public const string HOME_REVIEWS = '5eed0000-0000-4000-8000-000000000106';
     public const string HOME_CTA = '5eed0000-0000-4000-8000-000000000107';
     public const string HOME_FIGURES = '5eed0000-0000-4000-8000-000000000108';
+    public const string PORTFOLIO_FIGURES = '5eed0000-0000-4000-8000-000000000402';
 
     private const string CONTACT = 'mailto:jean.marius@dyosis.com';
 
@@ -454,6 +457,23 @@ final class SeedPagesE2eCommand extends Command
                     'type' => 'rich_text',
                     'title' => null,
                     'body' => 'Des études de cas chiffrées, avec la date et la source de chaque chiffre.',
+                ],
+                [
+                    // Six chiffres, unités de huit caractères (le maximum) : à 360 px,
+                    // l'unité passe sous le nombre, rien n'est rogné.
+                    'id' => self::PORTFOLIO_FIGURES,
+                    'type' => 'key_figures',
+                    'eyebrow' => null,
+                    'title' => 'Chiffres de démonstration',
+                    'items' => [
+                        ['value' => 250000, 'unit' => 'requêtes', 'label' => 'par jour', 'approximate' => true],
+                        ['value' => 1200, 'unit' => 'fichiers', 'label' => 'versionnés', 'approximate' => false],
+                        ['value' => 48, 'unit' => 'branches', 'label' => 'actives', 'approximate' => false],
+                        ['value' => 3600, 'unit' => 'messages', 'label' => 'traités', 'approximate' => false],
+                        ['value' => 120, 'unit' => 'versions', 'label' => 'publiées', 'approximate' => false],
+                        ['value' => 15, 'unit' => 'machines', 'label' => 'en service', 'approximate' => false],
+                    ],
+                    'footnote' => null,
                 ],
             ],
         ];

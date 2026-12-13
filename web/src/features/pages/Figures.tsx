@@ -1,5 +1,9 @@
 import { BlockLink } from "./BlockLink";
-import { formatFigure, type FigureValue } from "./formatFigure";
+import {
+  FIGURE_UNIT_SEPARATOR,
+  figureParts,
+  type FigureValue,
+} from "./formatFigure";
 import styles from "./Figures.module.css";
 
 type FigureItem = FigureValue &
@@ -10,7 +14,9 @@ type FigureItem = FigureValue &
  * une rangee sous un filet, deux colonnes sur mobile, jusqu'a quatre quand la
  * place le permet. Valeur au-dessus du libelle (ordre visuel pose par le CSS,
  * l'ordre du DOM reste dt puis dd). Avec `withSources`, un chiffre qui a une
- * source ajoute un lien « Source » (zone tactile de 44 px).
+ * source ajoute un lien « Source » (zone tactile de 44 px). Le nombre ne se
+ * coupe jamais ; l'unite, dans sa propre boite, passe dessous si la cellule
+ * est trop etroite (texte accessible identique a `formatFigure`).
  */
 export function Figures({
   figures,
@@ -22,7 +28,7 @@ export function Figures({
         {figures.map((figure, index) => (
           <div key={index} className={styles.figure}>
             <dt>{figure.label}</dt>
-            <dd className={styles.value}>{formatFigure(figure)}</dd>
+            <FigureValueText figure={figure} />
             {withSources && figure.sourceUrl ? (
               <dd className={styles.source}>
                 <BlockLink href={figure.sourceUrl}>
@@ -35,5 +41,17 @@ export function Figures({
         ))}
       </dl>
     </div>
+  );
+}
+
+function FigureValueText({ figure }: Readonly<{ figure: FigureValue }>) {
+  const { number, unit } = figureParts(figure);
+  return (
+    <dd className={styles.value}>
+      <span className={styles.number}>
+        {unit ? `${number}${FIGURE_UNIT_SEPARATOR}` : number}
+      </span>
+      {unit ? <span className={styles.unit}>{unit}</span> : null}
+    </dd>
   );
 }

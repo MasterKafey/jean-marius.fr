@@ -10,19 +10,35 @@ export type FigureValue = Readonly<{
 }>;
 
 /**
- * Chiffre cle : « 1 142 », « 86,8 % », « ≈ 170 ». Toutes les espaces sont des
- * espaces fines insecables : la valeur ne passe pas a la ligne (le CSS ne
- * coupe, avec `overflow-wrap: anywhere`, qu'une unite trop longue pour 360 px).
+ * Chiffre cle en deux morceaux : le nombre (« 1 142 », « ≈ 170 ») et l'unite
+ * (« % », « requêtes »). Le nombre ne contient que des espaces fines
+ * insecables et ne passe jamais a la ligne ; l'unite est rendue dans sa
+ * propre boite, qui peut passer sous le nombre quand la cellule est etroite.
  */
-export function formatFigure({
+export function figureParts({
   value,
   unit,
   approximate,
-}: FigureValue): string {
+}: FigureValue): Readonly<{ number: string; unit: string | null }> {
   const number = numbers.format(value);
-  const withUnit = unit ? `${number}${NNBSP}${unit}` : number;
-  return approximate ? `≈${NNBSP}${withUnit}` : withUnit;
+  return {
+    number: approximate ? `≈${NNBSP}${number}` : number,
+    unit: unit ? unit : null,
+  };
 }
+
+/**
+ * Chiffre cle en texte : « 1 142 », « 86,8 % », « ≈ 170 ». Toutes les espaces
+ * sont des espaces fines insecables ; le retour a la ligne entre nombre et
+ * unite est porte par le rendu (`Figures`), pas par le texte.
+ */
+export function formatFigure(figure: FigureValue): string {
+  const { number, unit } = figureParts(figure);
+  return unit ? `${number}${NNBSP}${unit}` : number;
+}
+
+/** Separateur entre le nombre et son unite. */
+export const FIGURE_UNIT_SEPARATOR = NNBSP;
 
 const longDate = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "long",
