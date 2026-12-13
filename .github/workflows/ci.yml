@@ -1,8 +1,10 @@
 # Pipeline CI : chaque job est une gate bloquante. Les noms de jobs ci-dessous
 # sont EXACTEMENT ceux a declarer comme "required status checks" dans la
-# protection de la branche main. Le job deploy arrive au plan 6.
+# protection de la branche main, sauf release : il ne tourne que sur push vers main
+# (images GHCR et release GitHub semver) et n'est pas un check requis.
 #
-# Aucun secret n'est utilise (les PR de forks tournent donc normalement).
+# Aucun secret n'est utilise (les PR de forks tournent donc normalement) : release
+# s'appuie sur le jeton automatique du workflow.
 # Toutes les actions tierces sont epinglees par SHA de commit, version en commentaire.
 name: CI
 
@@ -14,9 +16,11 @@ on:
 permissions:
   contents: read
 
+# Une PR mise a jour annule son run precedent. Sur main, les runs s'enchainent sans
+# s'annuler : chaque fusion va jusqu'a sa release (job release).
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Service postgres des jobs api-* (voir "services"). Valeurs jetables de CI.
@@ -339,3 +343,115 @@ jobs:
       - name: Arreter la stack
         if: ${{ always() }}
         run: docker compose -f compose.yaml -f compose.e2e.yaml down -v
+
+  # Publication : sur push vers main uniquement (saute sur les PR, hors checks requis).
+  # Version suivante calculée par git-cliff (cliff.toml) depuis le dernier tag vX.Y.Z ;
+  # rien n'est publié si seuls des commits non publiables (docs, test, chore, ci...) ont
+  # été fusionnés. Ordre imposé : images d'abord, release ensuite, car le serveur lit
+  # releases/latest et ne doit jamais voir une release dont les images n'existent pas.
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # commitlint est absent : il saute sur push, et un besoin sauté ferait sauter ce job.
+    needs: [api-static, api-tests, api-infection, web-static, web-tests, contract, security, images, e2e]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    # Deux fusions rapprochées ne se disputent jamais le même tag.
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      # Création du tag et de la release.
+      contents: write
+      # Publication des images sur GHCR.
+      packages: write
+    env:
+      GIT_CLIFF_IMAGE: orhunp/git-cliff:2.14.2@sha256:1e696a381a1b0366bb6ccbb6bd4e50e73473fda88eab3a757b95e0d0d66c9531
+      IMAGE_API: ghcr.io/masterkafey/jean-marius.fr-api
+      IMAGE_WEB: ghcr.io/masterkafey/jean-marius.fr-web
+    steps:
+      # Historique complet et tags : git-cliff part du dernier tag v*.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Sans changement publiable, git-cliff renvoie le dernier tag tel quel : le tag
+      # existe déjà, on ne publie rien. Sans aucun tag, il renvoie v0.1.0 ([bump] initial_tag).
+      - name: Version suivante (git-cliff)
+        id: version
+        run: |
+          next="$(docker run --rm -v "$PWD:/app" "$GIT_CLIFF_IMAGE" --bumped-version)"
+          if ! printf '%s' "$next" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version inattendue renvoyée par git-cliff : '$next'"
+            exit 1
+          fi
+          if git rev-parse --quiet --verify "refs/tags/$next" > /dev/null; then
+            echo "::notice::Rien à publier : $next est déjà la dernière version."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "publish=true"
+            echo "tag=$next"
+            echo "version=${next#v}"
+            echo "short_sha=${GITHUB_SHA::7}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Changelog de la version (git-cliff)
+        if: ${{ steps.version.outputs.publish == 'true' }}
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          docker run --rm -v "$PWD:/app" "$GIT_CLIFF_IMAGE" \
+            --unreleased --tag "$TAG" --strip all > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Connexion à GHCR
+        if: ${{ steps.version.outputs.publish == 'true' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # Jeton automatique du workflow, pas un secret du dépôt.
+          password: ${{ github.token }}
+      # Même recette que le job images : contexte api/ ou web/, cible prod. Pas de tag
+      # latest : le déploiement épingle une version.
+      - name: Construire et pousser l'image api
+        if: ${{ steps.version.outputs.publish == 'true' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: api
+          target: prod
+          push: true
+          tags: |
+            ${{ env.IMAGE_API }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE_API }}:sha-${{ steps.version.outputs.short_sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+      - name: Construire et pousser l'image web
+        if: ${{ steps.version.outputs.publish == 'true' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: web
+          target: prod
+          push: true
+          tags: |
+            ${{ env.IMAGE_WEB }}:${{ steps.version.outputs.version }}
+            ${{ env.IMAGE_WEB }}:sha-${{ steps.version.outputs.short_sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+      # gh crée le tag vX.Y.Z sur le commit testé, puis la release qui devient latest.
+      - name: Tag et release GitHub
+        if: ${{ steps.version.outputs.publish == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --latest
