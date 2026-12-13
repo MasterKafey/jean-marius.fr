@@ -6,6 +6,13 @@
   border-top: 1px solid var(--line);
 }
 
+/* En tete de page (seule, ou apres le h1 masque), la section ne double pas le
+   filet de l'en-tete. */
+:global(main) > .section:first-child,
+:global(main) > :global(.visually-hidden):first-child + .section {
+  border-top: 0;
+}
+
 /* Conteneur : 56 px entre sections sur mobile, 80 px sur grand ecran. */
 .inner {
   display: flex;
