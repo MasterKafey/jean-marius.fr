@@ -1,3 +1,4 @@
+import { parseFigureValue } from "@/features/figures/parseFigureValue";
 import { isBlockType } from "./blockLabels";
 import type {
   Block,
@@ -95,9 +96,13 @@ function items<T extends object>(
   return list(tree, key)
     .map((item) => read(typeof item === "object" ? item : {}))
     .filter((item) =>
-      Object.values(item).some((value: unknown) =>
-        typeof value === "string" ? !blank(value) : value !== null,
-      ),
+      Object.values(item).some((value: unknown) => {
+        if (typeof value === "string") {
+          return !blank(value);
+        }
+        // Une case decochee est vide, une case cochee ne l'est pas.
+        return typeof value === "boolean" ? value : value !== null;
+      }),
     );
 }
 
@@ -191,12 +196,17 @@ const READERS: { [T in BlockType]: Reader<T> } = {
     secondary: optLink(tree, "secondary"),
     showAvailability: bool(tree, "showAvailability"),
   }),
-  // Provisoire : la lecture des chiffres clés vient avec leur formulaire.
-  key_figures: () => ({
-    eyebrow: null,
-    title: null,
-    items: [],
-    footnote: null,
+  key_figures: (tree) => ({
+    eyebrow: opt(tree, "eyebrow"),
+    title: opt(tree, "title"),
+    items: items(tree, "items", (item) => ({
+      // Un texte non numerique part tel quel : l'API repond 422 sur ce champ.
+      value: parseFigureValue(str(item, "value")) as number,
+      unit: opt(item, "unit"),
+      label: str(item, "label"),
+      approximate: bool(item, "approximate"),
+    })),
+    footnote: opt(tree, "footnote"),
   }),
 };
 

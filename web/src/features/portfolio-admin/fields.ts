@@ -5,9 +5,12 @@ import {
   type FieldDescriptor,
   type FieldDiff,
 } from "@/features/articles/diffContent";
+import { parseFigureValue } from "@/features/figures/parseFigureValue";
 import type { Role } from "@/features/articles/lifecycle";
 import type { ArticleStatus } from "@/features/articles/statusLabel";
 import type { components } from "@/lib/api/schema";
+
+export { parseFigureValue };
 
 type Schemas = components["schemas"];
 
@@ -127,20 +130,6 @@ export const EMPTY_CASE_STUDY_VALUES: CaseStudyFormValues = {
 /** Nombre affiche dans « Valeur » : virgule decimale, comme a la saisie. */
 export function formatFigureValue(value: number): string {
   return String(value).replace(".", ",");
-}
-
-/** Espaces admises entre les chiffres (« 1 000 », espaces fines insecables comprises). */
-const SPACES = /[\s  ]/g;
-const NUMBER = /^-?\d+(?:\.\d+)?$/;
-
-/**
- * « Valeur » saisie → nombre. La virgule decimale est acceptee (« 86,84 » →
- * 86.84). Ce qui n'est pas un nombre est renvoye tel quel : l'API repond
- * « Valeur invalide. » et la saisie reste visible.
- */
-export function parseFigureValue(raw: string): number | string {
-  const normalised = raw.replace(SPACES, "").replace(",", ".");
-  return NUMBER.test(normalised) ? Number(normalised) : raw;
 }
 
 /** « Stack » : une technologie par ligne, lignes vides ignorees, CRLF compris. */

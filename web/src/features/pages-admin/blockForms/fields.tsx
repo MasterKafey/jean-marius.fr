@@ -73,11 +73,13 @@ export function TextInput({
   defaultValue,
   max,
   multiline = false,
+  inputMode,
 }: Readonly<{
   path: string;
   defaultValue: string | null | undefined;
   max?: number;
   multiline?: boolean;
+  inputMode?: "decimal";
 }>) {
   const field = useField(path);
   const [value, setValue] = useState(defaultValue ?? "");
@@ -113,6 +115,7 @@ export function TextInput({
         <input
           {...shared}
           type="text"
+          inputMode={inputMode}
           className={formStyles.input}
           onChange={(event) => setValue(event.target.value)}
         />

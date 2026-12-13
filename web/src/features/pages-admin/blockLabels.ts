@@ -11,6 +11,7 @@ export const BLOCK_TYPES: readonly BlockType[] = [
   "reviews",
   "faq",
   "cta",
+  "key_figures",
 ];
 
 export const BLOCK_TYPE_LABELS: Record<BlockType, string> = {
@@ -115,7 +116,15 @@ export const FIELD_LABELS: Record<BlockType, Record<string, string>> = {
     "secondary.href": SECONDARY.href,
     showAvailability: "Afficher la disponibilité",
   },
-  key_figures: {},
+  key_figures: {
+    eyebrow: "Sur-titre (optionnel)",
+    title: "Titre (optionnel)",
+    "items.*.value": "Valeur",
+    "items.*.unit": "Unité (optionnelle)",
+    "items.*.label": "Libellé",
+    "items.*.approximate": "Valeur approchée",
+    footnote: "Note (optionnelle)",
+  },
 };
 
 /** Champs Markdown (saisis dans une zone de texte, compares ligne par ligne). */
@@ -143,6 +152,7 @@ export const ITEM_LABELS: Record<string, { item: string; add: string }> = {
   "checklist.items": { item: "Point", add: "Nouveau point" },
   "references.items": { item: "Référence", add: "Nouvelle référence" },
   "faq.items": { item: "Question", add: "Nouvelle question" },
+  "key_figures.items": { item: "Chiffre", add: "Nouveau chiffre" },
 };
 
 /** Chemin de champ generique : les index deviennent `*` (`items.2.title` → `items.*.title`). */
