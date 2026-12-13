@@ -1,0 +1,6 @@
+# Fichiers propres au serveur (si la stack est essayée depuis ce dossier) : jamais dans le dépôt.
+.env
+.env.*
+!.env.example
+backups/
+.deploy.lock

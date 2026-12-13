@@ -344,6 +344,26 @@ jobs:
         if: ${{ always() }}
         run: docker compose -f compose.yaml -f compose.e2e.yaml down -v
 
+  # Stack de production (deploy/) : shellcheck des scripts, puis smoke complet en local (images
+  # prod construites, installation, mise à jour, retour arrière, verrou, refus d'une majeure,
+  # bascule). Projet compose jm-smoke, à côté de la stack e2e d'un autre job.
+  deploy-smoke:
+    name: deploy-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHELLCHECK_IMAGE: koalaman/shellcheck-alpine:v0.10.0@sha256:5921d946dac740cbeec2fb1c898747b6105e585130cc7f0602eec9a10f7ddb63
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: shellcheck (deploy/*.sh, deploy/tests/*.sh)
+        run: >-
+          docker run --rm -v "$PWD:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE"
+          sh -c 'shellcheck deploy/*.sh deploy/tests/*.sh'
+      - name: Smoke du déploiement
+        run: bash deploy/tests/deploy-smoke.sh
+
   # Publication : sur push vers main uniquement (saute sur les PR, hors checks requis).
   # Version suivante calculée par git-cliff (cliff.toml) depuis le dernier tag vX.Y.Z ;
   # rien n'est publié si seuls des commits non publiables (docs, test, chore, ci...) ont
@@ -354,7 +374,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # commitlint est absent : il saute sur push, et un besoin sauté ferait sauter ce job.
-    needs: [api-static, api-tests, api-infection, web-static, web-tests, contract, security, images, e2e]
+    needs: [api-static, api-tests, api-infection, web-static, web-tests, contract, security, images, e2e, deploy-smoke]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     # Deux fusions rapprochées ne se disputent jamais le même tag.
     concurrency:
