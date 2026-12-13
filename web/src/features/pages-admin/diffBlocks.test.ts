@@ -147,4 +147,22 @@ describe("blockFields", () => {
       fields.descriptors.find((field) => field.key === "intro")?.kind,
     ).toBe("markdown");
   });
+
+  it("reports a changed figure value under « Valeur »", () => {
+    const figures = (value: number): Block => ({
+      id: A,
+      type: "key_figures",
+      eyebrow: null,
+      title: null,
+      footnote: null,
+      items: [{ value, unit: "%", label: "Couverture", approximate: false }],
+    });
+    const [change] = diffBlocks([figures(80)], [figures(86.84)]);
+    const field = change?.fields?.find((f) => f.field === "items.0.value");
+    expect(change?.kind).toBe("changed");
+    expect(field).toMatchObject({
+      kind: "changed",
+      label: "Chiffre 1 : Valeur",
+    });
+  });
 });

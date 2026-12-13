@@ -316,4 +316,53 @@ describe("block list operations", () => {
     expect(ids(applyIntent(blocks, "delete:9", "faq", NEW))).toEqual([A, B, C]);
     expect(ids(applyIntent(blocks, "add", "carousel", NEW))).toEqual([A, B, C]);
   });
+
+  it("reads key figures: comma decimals, spaces, raw text, flags, empty items", () => {
+    const content = blockFormData(
+      form({
+        "blocks.0.id": A,
+        "blocks.0.type": "key_figures",
+        "blocks.0.eyebrow": "",
+        "blocks.0.title": "En chiffres",
+        "blocks.0.footnote": "",
+        "blocks.0.items.0.value": "86,84",
+        "blocks.0.items.0.unit": "%",
+        "blocks.0.items.0.label": "Couverture",
+        "blocks.0.items.0.approximate": "on",
+        "blocks.0.items.1.value": "-0,5",
+        "blocks.0.items.1.unit": "",
+        "blocks.0.items.1.label": "Écart",
+        "blocks.0.items.2.value": "1 000",
+        "blocks.0.items.2.unit": "",
+        "blocks.0.items.2.label": "Tests",
+        "blocks.0.items.3.value": "beaucoup",
+        "blocks.0.items.3.unit": "",
+        "blocks.0.items.3.label": "Divers",
+        "blocks.0.items.4.value": "",
+        "blocks.0.items.4.unit": "",
+        "blocks.0.items.4.label": "",
+      }),
+    );
+
+    expect(content.blocks).toEqual([
+      {
+        id: A,
+        type: "key_figures",
+        eyebrow: null,
+        title: "En chiffres",
+        footnote: null,
+        items: [
+          { value: 86.84, unit: "%", label: "Couverture", approximate: true },
+          { value: -0.5, unit: null, label: "Écart", approximate: false },
+          { value: 1000, unit: null, label: "Tests", approximate: false },
+          {
+            value: "beaucoup",
+            unit: null,
+            label: "Divers",
+            approximate: false,
+          },
+        ],
+      },
+    ]);
+  });
 });

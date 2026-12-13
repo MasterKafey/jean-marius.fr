@@ -4,6 +4,7 @@ import { ChecklistForm } from "./ChecklistForm";
 import { CtaForm } from "./CtaForm";
 import { FaqForm } from "./FaqForm";
 import { HeroForm } from "./HeroForm";
+import { KeyFiguresForm } from "./KeyFiguresForm";
 import { ReferencesForm } from "./ReferencesForm";
 import { ReviewsForm } from "./ReviewsForm";
 import { RichTextForm } from "./RichTextForm";
@@ -34,7 +35,6 @@ export function BlockForm({
     case "cta":
       return <CtaForm block={block} />;
     case "key_figures":
-      // Provisoire : le formulaire des chiffres clés vient ensuite.
-      return null;
+      return <KeyFiguresForm block={block} />;
   }
 }

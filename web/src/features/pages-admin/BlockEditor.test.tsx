@@ -489,4 +489,47 @@ describe("Supprimer le bloc", () => {
     expect(sentData().get("intent")).toBe("delete:1");
     expect(sentData().get("asRevision")).toBe("on");
   });
+
+  it("offers Chiffres clés and its empty figure when added", () => {
+    const blocks: Block[] = [newBlock("key_figures", A)];
+    render(editor({ content: { ...content, blocks } }));
+    const select = screen.getByLabelText("Type de bloc");
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toContain("Chiffres clés");
+    expect(
+      screen.getByRole("group", { name: "Nouveau chiffre" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Valeur")).toHaveAttribute(
+      "inputmode",
+      "decimal",
+    );
+  });
+
+  it("shows the 422 of a figure value under its field", async () => {
+    const draft: PageContent = {
+      ...content,
+      blocks: [
+        {
+          ...newBlock("key_figures", A),
+          items: [{ value: 1, unit: null, label: "Tests", approximate: false }],
+        } as Block,
+      ],
+    };
+    resolveWith({
+      formError: "Corrigez les champs signalés.",
+      blockErrors: { [A]: { "items.0.value": "Valeur invalide." } },
+      snapshot: { version: 4, content: draft, saved: false },
+      nonce: "n3",
+    });
+    render(editor({ content: draft }));
+    fireEvent.click(screen.getByRole("button", { name: /^Enregistrer/ }));
+    await screen.findByRole("alert");
+    const [field] = screen.getAllByRole("textbox", { name: "Valeur" });
+    expect(field).toHaveAccessibleDescription(
+      expect.stringContaining("Valeur invalide."),
+    );
+  });
 });
