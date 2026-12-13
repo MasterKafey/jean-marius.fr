@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
-FROM dunglas/frankenphp:1-php8.4 AS base
+# Image de base épinglée par digest (tag dunglas/frankenphp:1-php8.4 du 2026-12-13 : FrankenPHP 1.14.1,
+# PHP 8.4.28, Debian 13). Pas d'apt-get upgrade : on monte le digest pour prendre les correctifs (Trivy).
+FROM dunglas/frankenphp:1-php8.4@sha256:055ee96d7d3dc72e7017bdb0e538bb8f979420e166343528b11af6c53183dd2f AS base
 
 WORKDIR /app
 
@@ -44,29 +46,42 @@ RUN composer install --no-interaction --no-scripts
 
 CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
 
-# --- prod : image autonome ---
+# --- prod : image autonome, utilisateur non root ---
 FROM base AS prod
 
-# Valeurs non secretes (surchargeables). APP_SECRET et DATABASE_URL doivent etre injectes.
+# Valeurs non secretes (surchargeables). APP_SECRET, DATABASE_URL et CONTACT_PROXY_SECRET doivent etre injectes.
 ENV APP_ENV=prod \
     DEFAULT_URI=http://localhost \
     MESSENGER_TRANSPORT_DSN=doctrine://default?auto_setup=0
 
-# Correctifs de securite Debian publies depuis la construction de l'image de base (gate Trivy).
-RUN apt-get update && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/*
+# Utilisateur d'exécution, UID/GID fixes (1000:1000) : propriétaire du volume monté sur var/media.
+RUN groupadd --gid 1000 app \
+    && useradd --uid 1000 --gid app --no-create-home --home-dir /app --shell /usr/sbin/nologin app
 
 COPY composer.json composer.lock symfony.lock ./
 RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader
-
-# Dossier des images (MEDIA_DIR) : à monter sur un volume ; l'utilisateur d'exécution (root dans l'image
-# FrankenPHP) y écrit. Avec un autre utilisateur, il faut lui donner ce dossier.
-RUN mkdir -p var/media
 
 COPY . .
 # .env est exclu de l image (valeurs de dev) ; fichier vide requis par symfony/runtime.
 RUN touch .env
 RUN composer dump-autoload --no-dev --classmap-authoritative \
-    && APP_SECRET=build-time-placeholder DATABASE_URL=postgresql://build:build@localhost:5432/build?serverVersion=17 php bin/console cache:warmup --env=prod
+    && APP_SECRET=build-time-placeholder CONTACT_PROXY_SECRET=build-time-placeholder \
+       DATABASE_URL=postgresql://build:build@localhost:5432/build?serverVersion=17 \
+       php bin/console cache:warmup --env=prod
+
+# Seuls var/ (cache, images envoyées : MEDIA_DIR, verrous) et les dossiers de Caddy (XDG_DATA_HOME=/data,
+# XDG_CONFIG_HOME=/config) sont accessibles en écriture à app ; le code reste à root, en lecture seule.
+# Un volume nommé monté sur var/media reprend à sa création le propriétaire app de ce dossier.
+# L'image de base donne à frankenphp la capacité cap_net_bind_service (ports < 1024) : inutile sur
+# :8080, on la retire pour que le binaire démarre aussi sous cap_drop: [ALL].
+RUN mkdir -p var/cache var/media var/locks var/log var/share \
+    && chown -R app:app var /data /config \
+    && setcap -r /usr/local/bin/frankenphp
+
+USER app
+
+# SERVER_NAME=:8080 (étape base) : port non privilégié, joignable par le front en http://api:8080.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=20s --retries=5 \
+    CMD ["curl", "--fail", "--silent", "--output", "/dev/null", "http://127.0.0.1:8080/api/health"]
 
 CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]

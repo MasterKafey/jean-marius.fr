@@ -4473,7 +4473,7 @@
                 "tags": [
                     "Santé"
                 ],
-                "summary": "Sonde de santé.",
+                "summary": "Sonde de santé : API et base de données.",
                 "operationId": "getHealth",
                 "responses": {
                     "200": {
@@ -4489,6 +4489,27 @@
                                             "type": "string",
                                             "enum": [
                                                 "ok"
+                                            ]
+                                        }
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Base de données injoignable.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "required": [
+                                        "status"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "enum": [
+                                                "degraded"
                                             ]
                                         }
                                     },

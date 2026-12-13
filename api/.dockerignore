@@ -1,7 +1,30 @@
+# Contexte de l'image : seul le code de production y entre (la cible dev monte ./api en volume).
+# Reconstruits dans l'image : dépendances et cache.
 vendor
 var
-.env.local
-.env.*.local
-.phpunit.cache
+public/bundles
+# Valeurs de développement et de test : jamais dans l'image (le Dockerfile crée un .env vide).
 .env
-.env.test
+.env.*
+!.env.example
+# Tests et outillage qualité.
+tests
+bin/phpunit
+bin/prepare-test-db.php
+bin/run-infection.php
+bin/check-coverage.php
+.phpunit.cache
+phpunit.dist.xml
+phpunit.xml
+infection.json5
+phpstan.dist.neon
+rector.php
+deptrac.yaml
+.deptrac.cache
+.php-cs-fixer.dist.php
+.php-cs-fixer.cache
+config/reference.php
+# Fichiers de construction eux-mêmes.
+Dockerfile
+.dockerignore
+.gitignore

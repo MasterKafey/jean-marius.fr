@@ -39,7 +39,7 @@ final class OpenApiTest extends KernelTestCase
     {
         $spec = $this->generate();
 
-        self::assertSame([200], $this->statuses($spec, '/api/health', 'get'));
+        self::assertSame([200, 503], $this->statuses($spec, '/api/health', 'get'));
         self::assertSame([200], $this->statuses($spec, '/api/availability', 'get'));
         self::assertSame([200, 400, 401, 422], $this->statuses($spec, '/api/admin/availability', 'put'));
         self::assertSame([200, 400, 401, 429], $this->statuses($spec, '/api/auth/login', 'post'));
