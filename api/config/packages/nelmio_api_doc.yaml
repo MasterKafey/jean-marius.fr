@@ -64,6 +64,8 @@ when@dev:
                 - { alias: FaqBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\FaqBlockSchema }
                 - { alias: FaqItem, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\FaqItemSchema }
                 - { alias: CtaBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\CtaBlockSchema }
+                - { alias: KeyFiguresBlock, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\KeyFiguresBlockSchema }
+                - { alias: KeyFigureItem, type: App\Pages\Infrastructure\Http\Admin\Schema\Block\KeyFigureItemSchema }
                 - { alias: PublicPageView, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicPageViewSchema }
                 - { alias: PublicBlock, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicBlockSchema }
                 - { alias: PublicHeroBlock, type: App\Pages\Infrastructure\Http\PublicApi\Schema\PublicHeroBlockSchema }

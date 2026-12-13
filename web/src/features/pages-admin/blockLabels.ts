@@ -23,6 +23,7 @@ export const BLOCK_TYPE_LABELS: Record<BlockType, string> = {
   reviews: "Avis",
   faq: "Questions fréquentes",
   cta: "Appel à l'action",
+  key_figures: "Chiffres clés",
 };
 
 export function isBlockType(value: unknown): value is BlockType {
@@ -114,6 +115,7 @@ export const FIELD_LABELS: Record<BlockType, Record<string, string>> = {
     "secondary.href": SECONDARY.href,
     showAvailability: "Afficher la disponibilité",
   },
+  key_figures: {},
 };
 
 /** Champs Markdown (saisis dans une zone de texte, compares ligne par ligne). */
@@ -127,6 +129,7 @@ export const MARKDOWN_FIELDS: Record<BlockType, readonly string[]> = {
   reviews: [],
   faq: ["items.*.answer"],
   cta: ["text"],
+  key_figures: [],
 };
 
 /** Nom d'un element de liste (legende « Étape 2 ») et de l'element vide a ajouter. */

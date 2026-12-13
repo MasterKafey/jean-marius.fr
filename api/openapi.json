@@ -6111,6 +6111,92 @@
                 },
                 "type": "object"
             },
+            "KeyFigureItem": {
+                "description": "Un chiffre clé.",
+                "required": [
+                    "value",
+                    "unit",
+                    "label",
+                    "approximate"
+                ],
+                "properties": {
+                    "value": {
+                        "description": "Nombre (2 décimales au plus, 1e12 au plus en valeur absolue), formaté par le front.",
+                        "type": "number",
+                        "example": 86.8
+                    },
+                    "unit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "example": "%",
+                        "maxLength": 8
+                    },
+                    "label": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "approximate": {
+                        "description": "Valeur approchée : affichée précédée de « ≈ ».",
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            },
+            "KeyFiguresBlock": {
+                "description": "Bande de chiffres clés.",
+                "required": [
+                    "id",
+                    "type",
+                    "eyebrow",
+                    "title",
+                    "items",
+                    "footnote"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "type": {
+                        "type": "string",
+                        "enum": [
+                            "key_figures"
+                        ]
+                    },
+                    "eyebrow": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 40
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 120
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/KeyFigureItem"
+                        },
+                        "maxItems": 6,
+                        "minItems": 2
+                    },
+                    "footnote": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 200
+                    }
+                },
+                "type": "object"
+            },
             "PageContentView": {
                 "description": "Contenu d'une page (en ligne ou révision), dans la forme que \"changes\" accepte telle quelle.",
                 "required": [
@@ -6162,6 +6248,9 @@
                                 },
                                 {
                                     "$ref": "#/components/schemas/CtaBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/KeyFiguresBlock"
                                 }
                             ]
                         },
@@ -6302,6 +6391,9 @@
                                 },
                                 {
                                     "$ref": "#/components/schemas/CtaBlock"
+                                },
+                                {
+                                    "$ref": "#/components/schemas/KeyFiguresBlock"
                                 }
                             ]
                         },
@@ -6816,7 +6908,8 @@
                         "references": "#/components/schemas/PublicReferencesBlock",
                         "reviews": "#/components/schemas/PublicReviewsBlock",
                         "faq": "#/components/schemas/FaqBlock",
-                        "cta": "#/components/schemas/CtaBlock"
+                        "cta": "#/components/schemas/CtaBlock",
+                        "key_figures": "#/components/schemas/KeyFiguresBlock"
                     }
                 },
                 "oneOf": [
@@ -6846,6 +6939,9 @@
                     },
                     {
                         "$ref": "#/components/schemas/CtaBlock"
+                    },
+                    {
+                        "$ref": "#/components/schemas/KeyFiguresBlock"
                     }
                 ]
             },

@@ -7,6 +7,7 @@ namespace App\Pages\Infrastructure\Http\PublicApi\Schema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\ChecklistBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\CtaBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\FaqBlockSchema;
+use App\Pages\Infrastructure\Http\Admin\Schema\Block\KeyFiguresBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\RichTextBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\StepsBlockSchema;
 use Nelmio\ApiDocBundle\Attribute\Model;
@@ -27,6 +28,7 @@ use OpenApi\Attributes as OA;
     'reviews' => '#/components/schemas/PublicReviewsBlock',
     'faq' => '#/components/schemas/FaqBlock',
     'cta' => '#/components/schemas/CtaBlock',
+    'key_figures' => '#/components/schemas/KeyFiguresBlock',
 ]), oneOf: [
     new OA\Schema(ref: new Model(type: PublicHeroBlockSchema::class, name: 'PublicHeroBlock')),
     new OA\Schema(ref: new Model(type: RichTextBlockSchema::class, name: 'RichTextBlock')),
@@ -37,5 +39,6 @@ use OpenApi\Attributes as OA;
     new OA\Schema(ref: new Model(type: PublicReviewsBlockSchema::class, name: 'PublicReviewsBlock')),
     new OA\Schema(ref: new Model(type: FaqBlockSchema::class, name: 'FaqBlock')),
     new OA\Schema(ref: new Model(type: CtaBlockSchema::class, name: 'CtaBlock')),
+    new OA\Schema(ref: new Model(type: KeyFiguresBlockSchema::class, name: 'KeyFiguresBlock')),
 ])]
 final class PublicBlockSchema {}

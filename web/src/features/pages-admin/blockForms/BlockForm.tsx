@@ -33,5 +33,8 @@ export function BlockForm({
       return <FaqForm block={block} />;
     case "cta":
       return <CtaForm block={block} />;
+    case "key_figures":
+      // Provisoire : le formulaire des chiffres clés vient ensuite.
+      return null;
   }
 }

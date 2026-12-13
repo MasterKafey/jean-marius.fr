@@ -9,6 +9,7 @@ use App\Pages\Infrastructure\Http\Admin\Schema\Block\ChecklistBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\CtaBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\FaqBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\HeroBlockSchema;
+use App\Pages\Infrastructure\Http\Admin\Schema\Block\KeyFiguresBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\ReferencesBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\ReviewsBlockSchema;
 use App\Pages\Infrastructure\Http\Admin\Schema\Block\RichTextBlockSchema;
@@ -42,6 +43,7 @@ final class PageContentViewSchema
             new OA\Schema(ref: new Model(type: ReviewsBlockSchema::class, name: 'ReviewsBlock')),
             new OA\Schema(ref: new Model(type: FaqBlockSchema::class, name: 'FaqBlock')),
             new OA\Schema(ref: new Model(type: CtaBlockSchema::class, name: 'CtaBlock')),
+            new OA\Schema(ref: new Model(type: KeyFiguresBlockSchema::class, name: 'KeyFiguresBlock')),
         ]),
         maxItems: 30,
     )]
