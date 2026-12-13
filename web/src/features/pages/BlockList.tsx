@@ -1,4 +1,5 @@
 import type { PublicBlock } from "./getPage";
+import type { Availability } from "./blocks/AvailabilityLine";
 import { CallToAction } from "./blocks/CallToAction";
 import { CaseStudyHighlight } from "./blocks/CaseStudyHighlight";
 import { Checklist } from "./blocks/Checklist";
@@ -13,7 +14,7 @@ import { Steps } from "./blocks/Steps";
 function Block({
   block,
   availability,
-}: Readonly<{ block: PublicBlock; availability: string | null }>) {
+}: Readonly<{ block: PublicBlock; availability: Availability | null }>) {
   switch (block.type) {
     case "hero":
       return <Hero block={block} availability={availability} />;
@@ -54,8 +55,8 @@ export function BlockList({
 }: Readonly<{
   blocks: readonly PublicBlock[];
   label: string;
-  /** Libelle de disponibilite : signature de l'accroche, appel a l'action. */
-  availability?: string | null;
+  /** Disponibilite (libelle et statut) : signature de l'accroche, appel a l'action. */
+  availability?: Availability | null;
 }>) {
   const hasHero = blocks.some((block) => block.type === "hero");
   return (

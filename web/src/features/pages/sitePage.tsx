@@ -2,10 +2,14 @@ import "server-only";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactElement } from "react";
-import { formatAvailability } from "@/features/availability/formatAvailability";
+import {
+  effectiveAvailabilityStatus,
+  formatAvailability,
+} from "@/features/availability/formatAvailability";
 import { getAvailability } from "@/features/availability/getAvailability";
 import { pageMetadata as withCanonical } from "@/features/seo/siteConfig";
 import { BlockList } from "./BlockList";
+import type { Availability } from "./blocks/AvailabilityLine";
 import { getPage, type PageKey, type PublicPage } from "./getPage";
 
 /** Libelles des pages fixes, titres par defaut et h1 masque sans accroche. */
@@ -57,13 +61,13 @@ export async function requirePage(key: PageKey): Promise<PublicPage> {
 }
 
 /**
- * Libelle de disponibilite, lu seulement si un bloc l'affiche : la signature
- * d'une accroche (elle n'existe qu'avec un portrait) ou un appel a l'action
- * qui le demande.
+ * Disponibilite (libelle et statut effectif, au meme instant), lue seulement
+ * si un bloc l'affiche : la signature d'une accroche (elle n'existe qu'avec
+ * un portrait) ou un appel a l'action qui le demande.
  */
 export async function availabilityFor(
   page: PublicPage,
-): Promise<string | null> {
+): Promise<Availability | null> {
   const wanted = page.blocks.some(
     (block) =>
       (block.type === "hero" && block.portrait !== null) ||
@@ -73,7 +77,14 @@ export async function availabilityFor(
     return null;
   }
   const availability = await getAvailability();
-  return availability ? formatAvailability(availability) : null;
+  if (availability === null) {
+    return null;
+  }
+  const now = new Date();
+  return {
+    label: formatAvailability(availability, now),
+    status: effectiveAvailabilityStatus(availability, now),
+  };
 }
 
 /** Contenu principal d'une page en blocs, cible du lien d'evitement. */

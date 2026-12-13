@@ -1,19 +1,19 @@
 import { BlockLink, headingId } from "../BlockLink";
 import type { BlockOf } from "../getPage";
-import { AvailabilityLine } from "./AvailabilityLine";
+import { AvailabilityLine, type Availability } from "./AvailabilityLine";
 import { Prose } from "./Prose";
 import s from "./section.module.css";
 import styles from "./CallToAction.module.css";
 
 /**
  * Appel a l'action sans bandeau : filet au-dessus, titre, texte, puis la
- * disponibilite en texte simple (point vert si « Disponible »). Sans libelle
+ * disponibilite en texte simple (point colore selon le statut). Sans libelle
  * (API en panne), rien n'est affiche.
  */
 export function CallToAction({
   block,
   availability,
-}: Readonly<{ block: BlockOf<"cta">; availability: string | null }>) {
+}: Readonly<{ block: BlockOf<"cta">; availability: Availability | null }>) {
   return (
     <section
       id={block.id}
@@ -27,7 +27,7 @@ export function CallToAction({
           </h2>
           {block.text ? <Prose source={block.text} /> : null}
           {block.showAvailability && availability ? (
-            <AvailabilityLine label={availability} />
+            <AvailabilityLine availability={availability} />
           ) : null}
         </div>
         <div className={s.actions}>
