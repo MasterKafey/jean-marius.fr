@@ -108,12 +108,25 @@ env_set() {
   if [ "$2" = __UNSET__ ]; then log ".env : $1 retirée."; else log ".env : $1=$2."; fi
 }
 
-# Stack du nouveau site ; $1 = 1 pour ajouter compose.live.yaml.
+# Lance une commande sous un environnement vidé, pour que .env fasse foi : l'interpolation de
+# Compose donne la priorité à toute variable de l'environnement (shell) sur --env-file, si bien
+# qu'un SITE_URL exporté remplacerait celui que la bascule vient d'écrire. Restent PATH, HOME
+# (configuration et greffons de docker) et les DOCKER_* de connexion s'ils sont définis.
+docker_clean() {
+  local keep=("PATH=$PATH") v
+  for v in HOME DOCKER_HOST DOCKER_CONFIG DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY; do
+    if [ -n "${!v:-}" ]; then keep+=("$v=${!v}"); fi
+  done
+  env -i "${keep[@]}" "$@"
+}
+
+# Stack du nouveau site, environnement vidé ; $1 = 1 pour ajouter compose.live.yaml.
 compose_new() {
   local files=(-f "$DIR/compose.prod.yaml")
   if [ "$1" = 1 ]; then files+=(-f "$DIR/compose.live.yaml"); fi
   shift
-  docker compose -p "$PROJECT" --project-directory "$DIR" --env-file "$ENV_FILE" "${files[@]}" "$@"
+  docker_clean docker compose -p "$PROJECT" --project-directory "$DIR" --env-file "$ENV_FILE" \
+    "${files[@]}" "$@"
 }
 
 # Remet la copie de .env de façon atomique.

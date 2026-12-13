@@ -133,12 +133,32 @@ state_set_deployed() {
   printf 'deployed=%s\n' "$1" | atomic_write "$STATE_FILE"
 }
 
+# Lance une commande sous un environnement vidé, pour que .env fasse foi : l'interpolation de
+# Compose donne la priorité à toute variable de l'environnement (shell, systemd, cron) sur
+# --env-file, si bien qu'un DATABASE_URL ou un SITE_URL exporté remplacerait celui de .env.
+# Restent PATH, HOME (configuration et greffons de docker), les DOCKER_* de connexion s'ils sont
+# définis, puis les NOM=VALEUR passés en tête, explicitement.
+docker_clean() {
+  local keep=("PATH=$PATH") v
+  for v in HOME DOCKER_HOST DOCKER_CONFIG DOCKER_CONTEXT DOCKER_CERT_PATH DOCKER_TLS_VERIFY; do
+    if [ -n "${!v:-}" ]; then keep+=("$v=${!v}"); fi
+  done
+  env -i "${keep[@]}" "$@"
+}
+
+# docker compose sur la stack, environnement vidé. NOM=VALEUR en tête : variables transmises
+# telles quelles (compose JM_VERSION=1.2.3 pull …).
 compose() {
-  local files=(-f "$DIR/compose.prod.yaml")
+  local vars=() files=(-f "$DIR/compose.prod.yaml")
+  while [[ "${1:-}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
+    vars+=("$1")
+    shift
+  done
   if [ "$(env_get JM_LIVE)" = "1" ]; then
     files+=(-f "$DIR/compose.live.yaml")
   fi
-  docker compose -p "$PROJECT" --project-directory "$DIR" --env-file "$ENV_FILE" "${files[@]}" "$@"
+  docker_clean "${vars[@]}" docker compose -p "$PROJECT" --project-directory "$DIR" \
+    --env-file "$ENV_FILE" "${files[@]}" "$@"
 }
 
 # 0 si $1 > $2 (versions X.Y.Z).
@@ -307,7 +327,7 @@ if [ "${JM_SKIP_PULL:-0}" = 1 ]; then
   log "JM_SKIP_PULL=1 : images locales, pas de pull."
 else
   log "Pull des images $target."
-  JM_VERSION="$target" compose pull --quiet api web || die "pull des images $target impossible."
+  compose JM_VERSION="$target" pull --quiet api web || die "pull des images $target impossible."
 fi
 
 log "Démarrage de la base (sans effet si elle tourne déjà)."
