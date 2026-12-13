@@ -14,8 +14,10 @@
 #   5. deux exécutions simultanées : la seconde sort grâce au verrou ;
 #   6. sans SITE_INDEXABLE, robots.txt contient « Disallow: / » ;
 #   7. un saut de version majeure (2.0.0) est refusé ;
-#   plus : même version (rien d'écrit), --dry-run, sauvegarde quotidienne, switch.sh (--dry-run,
-#   --to-new, --to-wordpress) contre un faux WordPress (projet jm-smoke-wp).
+#   plus : même version (rien d'écrit), --dry-run, .deploy-state, version en échec non retentée
+#   (.deploy-failed, --retry-failed), --allow-major, reprise d'une exécution interrompue, adoption
+#   sans .deploy-state, sauvegarde quotidienne, switch.sh (--dry-run, --to-new, --to-wordpress)
+#   contre un faux WordPress (projet jm-smoke-wp), et -p toujours passé (leurre COMPOSE_PROJECT_NAME).
 #
 # Isolation : projets Compose jm-smoke et jm-smoke-wp, images jm-smoke-*, dossier temporaire. Le
 # réseau traefik est créé s'il manque, et supprimé à la fin seulement dans ce cas. Les stacks de
@@ -39,7 +41,11 @@ BG_PID=""
 STEP="préparation"
 
 # Les scripts testés lisent ces variables ; JM_VERSION ne doit venir que de .env.
-export COMPOSE_PROJECT_NAME="$PROJECT"
+# JM_COMPOSE_PROJECT est la seule façon de changer leur projet : le leurre COMPOSE_PROJECT_NAME
+# ne doit jamais être suivi (vérifié à la fin).
+DECOY=jm-smoke-decoy
+export JM_COMPOSE_PROJECT="$PROJECT"
+export COMPOSE_PROJECT_NAME="$DECOY"
 export JM_RELEASE_URL="file://$RELEASE"
 export JM_SKIP_PULL=1
 export JM_WORDPRESS_DIR="$WP_DIR"
@@ -70,6 +76,9 @@ cleanup() {
   echo "--- Nettoyage"
   if [ -f "$STACK/.env" ]; then
     docker compose -p "$PROJECT" --project-directory "$STACK" --env-file "$STACK/.env" \
+      -f "$STACK/compose.prod.yaml" -f "$STACK/compose.live.yaml" \
+      down -v --remove-orphans > /dev/null 2>&1
+    docker compose -p "$DECOY" --project-directory "$STACK" --env-file "$STACK/.env" \
       -f "$STACK/compose.prod.yaml" -f "$STACK/compose.live.yaml" \
       down -v --remove-orphans > /dev/null 2>&1
   fi
@@ -152,6 +161,12 @@ expect_running() {
   ok "la page d'accueil répond"
 }
 
+expect_deployed() {
+  grep -qx "deployed=$1" "$STACK/.deploy-state" 2> /dev/null \
+    || fail ".deploy-state attendu deployed=$1, lu '$(cat "$STACK/.deploy-state" 2> /dev/null)'."
+  ok ".deploy-state : deployed=$1"
+}
+
 expect_noindex() {
   in_web wget -q -O - http://127.0.0.1:3000/robots.txt | grep -q '^Disallow: /$' \
     || fail "robots.txt sans « Disallow: / »."
@@ -189,7 +204,6 @@ cp "$REPO/deploy/compose.prod.yaml" "$REPO/deploy/compose.live.yaml" "$REPO/depl
   "$REPO/deploy/jean-marius-backup.sh" "$REPO/deploy/switch.sh" "$STACK/"
 chmod +x "$STACK"/*.sh
 cp "$REPO/deploy/.env.example" "$STACK/.env"
-set_env COMPOSE_PROJECT_NAME "$PROJECT"
 set_env JM_IMAGE_API "$API_IMG"
 set_env JM_IMAGE_WEB "$WEB_IMG"
 set_env POSTGRES_PASSWORD smoke-db-not-a-secret
@@ -224,6 +238,7 @@ release 1.0.0
 deploy || fail "le déploiement de 1.0.0 a échoué."
 expect_version 1.0.0
 expect_running 1.0.0
+expect_deployed 1.0.0
 for c in $(compose ps -q); do
   [ -z "$(docker port "$c")" ] || fail "un conteneur publie un port : $(docker port "$c")."
 done
@@ -276,6 +291,7 @@ log "$STEP"
 deploy || fail "le déploiement de 1.0.1 a échoué."
 expect_version 1.0.1
 expect_running 1.0.1
+expect_deployed 1.0.1
 dump="$(find "$STACK/backups" -name 'jm-*-avant-1.0.1.dump' -size +0 | head -n 1)"
 [ -n "$dump" ] || fail "sauvegarde jm-<date>-avant-1.0.1.dump absente."
 ok "sauvegarde : $(basename "$dump")"
@@ -322,6 +338,23 @@ expect_version 1.0.1
 expect_running 1.0.1
 in_web wget -q -O /dev/null "http://127.0.0.1:3000$media_url" || fail "image perdue après le retour."
 ok "image toujours servie"
+expect_deployed 1.0.1
+grep -qx '1.0.2' "$STACK/.deploy-failed" 2> /dev/null || fail ".deploy-failed ne note pas 1.0.2."
+ok ".deploy-failed : 1.0.2"
+
+STEP="4b. version en échec non retentée"
+log "$STEP"
+env_sum="$(cksum < "$STACK/.env")"
+n_backups="$(backups_count)"
+deploy || fail "le passage suivant doit sortir en 0."
+grep -q 'IGNORÉE' "$OUT" || fail "1.0.2 n'est pas ignorée."
+[ "$(cksum < "$STACK/.env")" = "$env_sum" ] || fail ".env modifié : 1.0.2 retentée."
+[ "$(backups_count)" = "$n_backups" ] || fail "nouvelle sauvegarde : 1.0.2 retentée."
+[ "$(image_of api)" = "$API_IMG:1.0.1" ] || fail "api relancée : 1.0.2 retentée."
+ok "1.0.2 ignorée au passage suivant : pas de sauvegarde, .env inchangé"
+deploy --retry-failed --dry-run || fail "--retry-failed --dry-run en échec."
+grep -q '\[dry-run\] tirerait les images 1.0.2' "$OUT" || fail "--retry-failed ne retente pas 1.0.2."
+ok "--retry-failed retenterait 1.0.2"
 
 # --- 7. Version majeure ---------------------------------------------------------------------------
 STEP="7. saut de version majeure"
@@ -335,6 +368,33 @@ grep -q 'REFUS' "$OUT" || fail "refus non journalisé."
 [ "$(backups_count)" = "$n_backups" ] || fail "sauvegarde créée malgré le refus."
 expect_version 1.0.1
 ok "2.0.0 refusée, rien n'a changé"
+deploy --allow-major --dry-run || fail "--allow-major --dry-run en échec."
+grep -q '\[dry-run\] tirerait les images 2.0.0' "$OUT" || fail "--allow-major ne lève pas le refus."
+ok "--allow-major déploierait 2.0.0"
+
+# --- Exécution interrompue : JM_VERSION écrite, santé jamais confirmée ------------------------------
+STEP="reprise d'une exécution interrompue"
+log "$STEP"
+# Comme un passage tué après l'écriture de JM_VERSION et la relance : .env et conteneurs en
+# 1.0.0, .deploy-state toujours en 1.0.1.
+set_env JM_VERSION 1.0.0
+compose up -d --quiet-pull api web > /dev/null 2>&1 || fail "relance en 1.0.0 impossible."
+[ "$(image_of api)" = "$API_IMG:1.0.0" ] || fail "simulation : api devrait tourner en 1.0.0."
+release 1.0.1
+deploy || fail "la reprise a échoué."
+grep -q 'REPRISE : exécution interrompue' "$OUT" || fail "reprise non journalisée."
+grep -q 'Déjà à jour (1.0.1)' "$OUT" || fail "la suite normale n'a pas eu lieu."
+expect_version 1.0.1
+expect_running 1.0.1
+expect_deployed 1.0.1
+
+STEP="adoption sans .deploy-state"
+log "$STEP"
+rm -f "$STACK/.deploy-state"
+deploy || fail "l'adoption a échoué."
+grep -q 'est adoptée' "$OUT" || fail "adoption non journalisée."
+expect_deployed 1.0.1
+expect_version 1.0.1
 
 # --- Sauvegarde quotidienne -----------------------------------------------------------------------
 STEP="sauvegarde quotidienne"
@@ -408,3 +468,10 @@ if printf '%s' "$labels" | grep -q 'routers.jm-web\.'; then fail "le routeur jm-
 if printf '%s' "$labels" | grep -q 'jm-to-apex'; then fail "la redirection vers l'apex est restée."; fi
 ok "web : seul le routeur jm-preprod reste"
 expect_noindex
+
+# --- Projet Compose ------------------------------------------------------------------------------------
+STEP="projet compose explicite"
+log "$STEP"
+[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$DECOY")" ] \
+  || fail "un script a suivi COMPOSE_PROJECT_NAME ($DECOY) au lieu de -p."
+ok "aucun conteneur dans le projet leurre $DECOY : -p est toujours passé"

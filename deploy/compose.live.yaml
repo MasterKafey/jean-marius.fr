@@ -15,6 +15,10 @@ services:
       traefik.http.routers.jm-web.entrypoints: websecure
       traefik.http.routers.jm-web.tls.certresolver: https
       traefik.http.routers.jm-web.service: jm-web
+      # Priorité explicite : sans elle, Traefik départage par la longueur de la règle, à égalité avec
+      # le routeur jean-marius du WordPress (même Host) s'il revenait. jm-www et jm-preprod n'ont
+      # aucun concurrent sur leur hôte : priorité par défaut.
+      traefik.http.routers.jm-web.priority: "1000"
 
       traefik.http.routers.jm-www.rule: Host(`www.jean-marius.fr`)
       traefik.http.routers.jm-www.entrypoints: websecure

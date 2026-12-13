@@ -6,9 +6,11 @@
 #
 # --to-new :
 #   1. docker compose stop sur le WordPress (libère le routeur jean-marius ; volumes intacts) ;
+#      si un de ses conteneurs tourne encore ensuite, le WordPress est relancé et tout s'arrête ;
 #   2. .env : JM_LIVE=1, SITE_URL=https://jean-marius.fr, SITE_INDEXABLE=true ;
 #   3. relance api et web avec compose.live.yaml (routeurs jm-web, jm-www et jm-preprod -> apex).
-#   En cas d'échec : .env restauré, stack remise en préproduction, WordPress redémarré.
+#   En cas d'échec : .env restauré, stack remise en préproduction (web arrêté si elle ne repart
+#   pas, pour retirer jm-web), WordPress redémarré.
 #
 # --to-wordpress (retour arrière) :
 #   1. .env : JM_LIVE=0, SITE_URL de préproduction, SITE_INDEXABLE retirée ;
@@ -16,8 +18,11 @@
 #   3. docker compose start sur le WordPress, en dernier.
 #
 # api est relancée avec web : elle lit aussi SITE_URL (lien vers l'admin dans les e-mails).
-# Dans le dossier du WordPress (JM_WORDPRESS_DIR), seuls « docker compose stop » et
-# « docker compose start » sont lancés : rien n'y est jamais modifié.
+# Dans le dossier du WordPress (JM_WORDPRESS_DIR), seuls « docker compose stop », « start » et
+# « ps » (lecture) sont lancés : rien n'y est jamais modifié.
+#
+# Projet Compose du nouveau site : toujours jean-marius-v2 (-p), quel que soit
+# COMPOSE_PROJECT_NAME. Variable de test : JM_COMPOSE_PROJECT (projet jm-smoke).
 set -euo pipefail
 
 umask 077
@@ -27,6 +32,7 @@ WP_DIR="${JM_WORDPRESS_DIR:-/home/debian/docker/Websites/jean-marius.fr}"
 PREPROD_URL="${JM_PREPROD_URL:-https://preprod.jean-marius.fr}"
 LIVE_URL="https://jean-marius.fr"
 HEALTH_TIMEOUT="${JM_HEALTH_TIMEOUT:-300}"
+PROJECT="${JM_COMPOSE_PROJECT:-jean-marius-v2}"
 DRY_RUN=0
 ACTION=""
 
@@ -107,7 +113,16 @@ compose_new() {
   local files=(-f "$DIR/compose.prod.yaml")
   if [ "$1" = 1 ]; then files+=(-f "$DIR/compose.live.yaml"); fi
   shift
-  docker compose --project-directory "$DIR" --env-file "$ENV_FILE" "${files[@]}" "$@"
+  docker compose -p "$PROJECT" --project-directory "$DIR" --env-file "$ENV_FILE" "${files[@]}" "$@"
+}
+
+# Remet la copie de .env de façon atomique.
+restore_env() {
+  local tmp
+  tmp="$(mktemp "$ENV_FILE.tmp.XXXXXX")"
+  cp -p "$backup" "$tmp"
+  mv -f "$tmp" "$ENV_FILE"
+  log ".env restauré depuis $backup."
 }
 
 run_new() {
@@ -129,10 +144,19 @@ wordpress() {
     return 0
   fi
   log "WordPress : docker compose $1 (dans $WP_DIR)."
-  # Sans les COMPOSE_* hérités (COMPOSE_PROJECT_NAME de notre stack, par exemple) : le projet
-  # visé est bien celui du dossier du WordPress (jean-mariusfr), ou celui que fixe son propre .env.
+  wp_compose "$1"
+}
+
+# Sans les COMPOSE_* hérités (COMPOSE_PROJECT_NAME de notre stack, par exemple) : le projet
+# visé est bien celui du dossier du WordPress (jean-mariusfr), ou celui que fixe son propre .env.
+wp_compose() {
   (cd "$WP_DIR" && env -u COMPOSE_PROJECT_NAME -u COMPOSE_FILE -u COMPOSE_PROFILES \
-    -u COMPOSE_ENV_FILES docker compose "$1")
+    -u COMPOSE_ENV_FILES docker compose "$@")
+}
+
+# Conteneurs du WordPress encore en marche (lecture seule).
+wordpress_running() {
+  wp_compose ps -q --status running
 }
 
 # web healthy (HEALTHCHECK de l'image) ; api healthy est garanti par depends_on.
@@ -167,7 +191,13 @@ fi
 
 if [ "$ACTION" = new ]; then
   log "Bascule vers le nouveau site."
-  wordpress stop || die "arrêt du WordPress impossible : rien d'autre n'a changé."
+  wordpress stop || { wordpress start || true; die "arrêt du WordPress impossible : WordPress relancé, rien d'autre n'a changé."; }
+  # Un conteneur encore en marche (politique de redémarrage, conteneur hors compose…) garderait
+  # le routeur jean-marius sur l'apex, en concurrence avec jm-web.
+  if [ "$DRY_RUN" != 1 ] && [ -n "$(wordpress_running)" ]; then
+    wordpress start || true
+    die "un conteneur du WordPress tourne encore après l'arrêt : bascule annulée, WordPress relancé."
+  fi
   env_set JM_LIVE 1
   env_set SITE_URL "$LIVE_URL"
   env_set SITE_INDEXABLE true
@@ -176,8 +206,12 @@ if [ "$ACTION" = new ]; then
     exit 0
   fi
   log "ÉCHEC de la bascule : retour au WordPress."
-  cp -p "$backup" "$ENV_FILE"
-  compose_new 0 up -d api web || log "Relance de la préproduction en échec : à vérifier."
+  restore_env
+  if ! compose_new 0 up -d api web; then
+    # Le routeur jm-web ne doit pas rester en concurrence avec celui du WordPress.
+    log "Relance en préproduction en échec : arrêt de web pour retirer ses routeurs."
+    compose_new 0 stop web || true
+  fi
   wordpress start || log "Redémarrage du WordPress en échec : intervention manuelle immédiate."
   exit 1
 fi
