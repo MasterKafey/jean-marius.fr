@@ -1,6 +1,7 @@
 /* Mobile first : une colonne, cibles de 44 px, champs en 16 px (pas de zoom
-   iOS). Couleurs des jetons du site : clair et sombre. Les erreurs reprennent
-   les jetons d'avertissement ; le texte porte toujours le sens. */
+   iOS). Champs sur `--raise` avec un filet `--line` (une des rares zones en
+   relief), rayons de 2 px, aucune ombre. Les erreurs reprennent `--warn` ; le
+   texte porte toujours le sens. */
 .contact {
   display: flex;
   flex-direction: column;
@@ -33,19 +34,25 @@
 }
 
 .label {
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--text);
 }
 
 .input {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--control);
-  border-radius: 6px;
+  min-height: 48px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   font: inherit;
   font-size: 1rem;
   color: var(--text);
-  background: var(--surface);
+  background: var(--raise);
+}
+
+.input:hover:not(:disabled) {
+  border-color: var(--muted);
 }
 
 textarea.input {
@@ -65,21 +72,23 @@ textarea.input {
 .error {
   margin: 0;
   font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--warn-text);
+  font-weight: 500;
+  color: var(--warn);
 }
 
+/* Bouton principal du site : fond clair, texte sombre, jamais violet. */
 .button {
   align-self: flex-start;
   min-width: 44px;
   min-height: 48px;
-  padding: 0 24px;
+  padding: 0 22px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   font: inherit;
+  font-size: 0.9375rem;
   font-weight: 600;
-  color: var(--on-accent);
-  background: var(--accent);
+  color: var(--on-text);
+  background: var(--text);
   cursor: pointer;
 }
 
@@ -88,24 +97,21 @@ textarea.input {
   opacity: 0.6;
 }
 
+/* Messages : filet de couleur a gauche, sans fond propre. */
 .alert,
 .note {
   margin: 0;
-  padding: 12px 16px;
-  border-left: 4px solid var(--warn);
-  border-radius: 6px;
-  color: var(--warn-text);
-  background: var(--warn-bg);
+  padding: 4px 0 4px 16px;
+  border-left: 2px solid var(--warn);
+  color: var(--warn);
 }
 
 .sent {
   margin: 0;
-  padding: 16px;
-  border-left: 4px solid var(--ok);
-  border-radius: 6px;
-  font-weight: 600;
-  color: var(--ok-text);
-  background: var(--ok-bg);
+  padding: 4px 0 4px 16px;
+  border-left: 2px solid var(--ok);
+  font-weight: 500;
+  color: var(--text);
 }
 
 .notice {

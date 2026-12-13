@@ -1,44 +1,47 @@
-/* Colonne de lecture sur la grille du site (1120 px, gouttieres de 20 px). */
-.wrap {
+/* Formulaire et colonne laterale (disponibilite, profils) dans le conteneur
+   commun. Une colonne sur mobile ; a partir de 64rem, formulaire a gauche
+   et colonne laterale separee par un filet vertical, comme la maquette. */
+
+/* Apres les blocs saisis par Jean : le filet qui separe les sections. */
+.afterBlocks {
+  border-top: 1px solid var(--line);
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  min-width: 0;
+}
+
+.aside {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 28px;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 32px 20px 48px;
-}
-
-.wrap + .wrap {
-  padding-top: 0;
-}
-
-.title {
-  margin: 0;
-  font-weight: 700;
-  font-size: clamp(2rem, 5.2vw, 3rem);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  gap: 20px;
+  min-width: 0;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
 }
 
 .profiles {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
+  gap: 4px 28px;
 }
 
-.profile {
-  display: inline-flex;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
+@media (min-width: 64rem) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+    align-items: start;
+    column-gap: clamp(40px, 5vw, 72px);
+  }
 
-@media (min-width: 48rem) {
-  .wrap {
-    padding-block: 56px;
+  .aside {
+    padding-top: 0;
+    padding-left: 28px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
   }
 }

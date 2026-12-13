@@ -1,27 +1,9 @@
-.title {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 56px 20px 0;
-  font-family: var(--font-text), system-ui, sans-serif;
-  font-size: clamp(1.75rem, 4vw, 2.5rem);
-  line-height: 1.2;
-}
-
-.list {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 32px 20px 56px;
-}
-
-.empty {
-  margin: 0;
-  color: var(--muted);
-}
-
+/* Liste des etudes de cas dans le conteneur commun : vignettes sans cadre,
+   une colonne a 360 px, deux ou trois selon la largeur. */
 .grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr));
+  gap: 56px 48px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -29,14 +11,4 @@
 
 .grid > li {
   min-width: 0;
-}
-
-@media (min-width: 48rem) {
-  .list {
-    padding-block: 40px 64px;
-  }
-
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }

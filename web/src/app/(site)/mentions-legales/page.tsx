@@ -5,7 +5,7 @@ import {
   renderBlockPage,
   requirePage,
 } from "@/features/pages/sitePage";
-import styles from "./page.module.css";
+import p from "@/features/site/page.module.css";
 
 export function generateMetadata(): Promise<Metadata> {
   return pageMetadata("mentions-legales");
@@ -21,9 +21,13 @@ export default async function LegalNoticePage() {
     return renderBlockPage("mentions-legales", page);
   }
   return (
-    <main id="contenu" className={styles.main}>
-      <h1 className={styles.title}>{PAGE_LABELS["mentions-legales"]}</h1>
-      <p>Les mentions légales sont en cours de rédaction.</p>
+    <main id="contenu" className={p.main}>
+      <div className={p.header}>
+        <h1 className={p.title}>{PAGE_LABELS["mentions-legales"]}</h1>
+        <p className={p.lead}>
+          Les mentions légales sont en cours de rédaction.
+        </p>
+      </div>
     </main>
   );
 }

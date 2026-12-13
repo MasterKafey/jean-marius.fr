@@ -3,6 +3,7 @@ import { CategoryFilter } from "./CategoryFilter";
 import { Pagination } from "./Pagination";
 import type { ArticlePage } from "./getArticles";
 import type { CategoryView } from "./getCategories";
+import p from "@/features/site/page.module.css";
 import styles from "./ArticleList.module.css";
 
 export const UNAVAILABLE_MESSAGE =
@@ -46,15 +47,19 @@ export function ArticleList({
   const pageCount = data ? Math.ceil(data.total / data.pageSize) : 0;
 
   return (
-    <main id="contenu" className={styles.main}>
-      <h1 className={styles.title}>{title}</h1>
+    <main id="contenu" className={p.main}>
+      <div className={p.header}>
+        <h1 className={p.title}>{title}</h1>
+      </div>
       {categories ? (
         <CategoryFilter categories={categories} current={currentCategory} />
       ) : null}
       {data === null ? (
-        <p role="status">{UNAVAILABLE_MESSAGE}</p>
+        <p role="status" className={p.muted}>
+          {UNAVAILABLE_MESSAGE}
+        </p>
       ) : data.items.length === 0 ? (
-        <p>Aucun article pour le moment.</p>
+        <p className={p.muted}>Aucun article pour le moment.</p>
       ) : (
         <>
           <ul className={styles.list}>

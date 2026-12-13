@@ -5,7 +5,8 @@ import { pageMetadata, renderBlockPage } from "@/features/pages/sitePage";
 import { JsonLd } from "@/features/seo/JsonLd";
 import { personLd, professionalServiceLd } from "@/features/seo/structuredData";
 import { CONTACT } from "@/features/site/navigation";
-import styles from "./page.module.css";
+import s from "@/features/pages/blocks/section.module.css";
+import p from "@/features/site/page.module.css";
 
 export function generateMetadata(): Promise<Metadata> {
   return pageMetadata("accueil");
@@ -18,15 +19,17 @@ export function generateMetadata(): Promise<Metadata> {
  */
 function StaticHome() {
   return (
-    <main id="contenu" className={styles.main}>
-      <h1 className={styles.title}>
-        J&apos;installe l&apos;ingénierie assistée par agents dans les équipes
-        produit.
-      </h1>
-      <p className={styles.lead}>Avec une qualité outillée et non promise.</p>
-      <a className={styles.contact} href={CONTACT.href}>
-        Me contacter
-      </a>
+    <main id="contenu" className={p.main}>
+      <div className={p.header}>
+        <h1 className={p.title}>
+          J&apos;installe l&apos;ingénierie assistée par agents dans les équipes
+          produit.
+        </h1>
+        <p className={p.lead}>Avec une qualité outillée et non promise.</p>
+        <a className={s.button} href={CONTACT.href}>
+          Me contacter
+        </a>
+      </div>
     </main>
   );
 }

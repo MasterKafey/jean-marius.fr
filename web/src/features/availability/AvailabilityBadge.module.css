@@ -1,57 +1,47 @@
-/* Pastille de la maquette : fond et texte du statut, point de couleur en
-   pseudo-element (decoratif, le libelle porte le sens). */
+/* Disponibilite en texte simple, jamais une pastille : un point de couleur
+   (decoratif, le libelle porte le sens) puis le libelle. */
 .badge {
-  --badge-bg: var(--neutral-bg);
-  --badge-text: var(--neutral-text);
-  --badge-dot: var(--neutral);
+  --badge-dot: var(--muted);
 
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 4px;
   max-width: 100%;
 }
 
 .variantOk {
-  --badge-bg: var(--ok-bg);
-  --badge-text: var(--ok-text);
   --badge-dot: var(--ok);
 }
 
 .variantWarn {
-  --badge-bg: var(--warn-bg);
-  --badge-text: var(--warn-text);
   --badge-dot: var(--warn);
 }
 
 .variantNeutral {
-  --badge-bg: var(--neutral-bg);
-  --badge-text: var(--neutral-text);
-  --badge-dot: var(--neutral);
+  --badge-dot: var(--muted);
 }
 
 .label {
   display: inline-flex;
-  align-items: center;
-  gap: 10px;
+  align-items: baseline;
+  gap: 8px;
   max-width: 100%;
   margin: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--badge-bg);
-  color: var(--badge-text);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 
 .label::before {
   content: "";
   flex: none;
-  width: 9px;
-  height: 9px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--badge-dot);
+  transform: translateY(-0.1em);
 }
 
 .message {
@@ -62,6 +52,5 @@
 }
 
 .compact .label {
-  padding: 4px 12px;
   font-size: 0.875rem;
 }

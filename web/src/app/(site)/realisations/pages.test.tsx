@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getAvailability } from "@/features/availability/getAvailability";
 import { getPage } from "@/features/pages/getPage";
 import { hero, richText } from "@/features/pages/fixtures";
 import { getCaseStudies } from "@/features/portfolio/getCaseStudies";
@@ -20,6 +21,9 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("@/features/pages/getPage", () => ({ getPage: vi.fn() }));
+vi.mock("@/features/availability/getAvailability", () => ({
+  getAvailability: vi.fn(async () => null),
+}));
 vi.mock("@/features/portfolio/getCaseStudies", () => ({
   getCaseStudies: vi.fn(),
 }));
@@ -90,6 +94,21 @@ describe("realisations list page", () => {
     expect(within(card).getByText("ArchiLAN · 2024 – 2026")).toBeVisible();
     expect(within(card).getByText("Une plateforme complète.")).toBeVisible();
     expect(within(card).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("shows the availability in the signature of a hero with a portrait", async () => {
+    vi.mocked(getPage).mockResolvedValue(pageOf([hero()]) as never);
+    vi.mocked(getCaseStudies).mockResolvedValue([summary]);
+    vi.mocked(getAvailability).mockResolvedValue({
+      status: "available",
+      effectiveStatus: "available",
+      availableFrom: null,
+      message: null,
+      updatedAt: "2026-12-10T10:00:00+00:00",
+    });
+    render(await RealisationsPage());
+    expect(getAvailability).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Disponible")).toBeInTheDocument();
   });
 
   it("cards render only covers served by the site", async () => {
