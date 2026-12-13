@@ -11,12 +11,21 @@ export const HOME = {
     "J'installe l'ingénierie assistée par agents dans les équipes produit.",
   contact: "Parlons de votre équipe",
   message: "Plus de code, sans perdre la main sur la prod",
+  figures: "Quelques repères",
   proof: "archilan.fr : depuis mai 2026, seul, avec des agents",
   how: "Comment on travaille",
   references: "Références",
   reviews: "Ce qu'en disent ceux qui ont travaillé avec moi",
   cta: "Commencez par un audit court",
 } as const;
+
+/** Chiffres cles semes sur l'accueil (bloc 3), tels qu'affiches. */
+export const HOME_FIGURES = [
+  { label: "Modules", value: "12" },
+  { label: "Couverture de tests", value: "86,5 %" },
+  { label: "Tests automatisés", value: "≈ 1 500" },
+  { label: "Contrôles bloquants", value: "7" },
+] as const;
 
 /** Etude de cas publiee par le seed, mise en avant sur l'accueil. */
 export const SEEDED_CASE_STUDY = {
@@ -194,7 +203,7 @@ export function editorStatus(page: Page) {
   return page.locator("form[data-hydrated]").getByRole("status");
 }
 
-/** Le `<details>` d'un bloc, par son resume (« 4. Étapes — Comment on travaille »), ouvert. */
+/** Le `<details>` d'un bloc, par son resume (« 5. Étapes — Comment on travaille »), ouvert. */
 export async function openBlock(page: Page, summary: string) {
   const block = page.locator("details", {
     has: page.locator("summary", { hasText: summary }),

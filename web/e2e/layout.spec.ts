@@ -36,13 +36,11 @@ async function smallestScreen(page: Page, testInfo: TestInfo): Promise<void> {
   }
 }
 
-const BACKGROUNDS = {
-  light: "rgb(246, 247, 251)", // --bg #F6F7FB
-  dark: "rgb(11, 18, 32)", // --bg #0B1220
-} as const;
+// Theme sombre unique : le meme fond quel que soit le reglage du systeme.
+const BACKGROUND = "rgb(13, 21, 38)"; // --bg #0D1526
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`public template, ${colorScheme} theme`, () => {
+  test.describe(`public template, system ${colorScheme}`, () => {
     test.use({ colorScheme });
 
     for (const path of [
@@ -55,7 +53,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       "/contact",
       "/mentions-legales",
     ]) {
-      test(`on ${path}: theme, no horizontal scroll, 44 px targets`, async ({
+      test(`on ${path}: dark background, no horizontal scroll, 44 px targets`, async ({
         page,
       }, testInfo) => {
         await smallestScreen(page, testInfo);
@@ -63,7 +61,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expect(page.locator("html")).toHaveCSS(
           "background-color",
-          BACKGROUNDS[colorScheme],
+          BACKGROUND,
         );
         await page.evaluate(() => document.fonts.ready);
         await expectTouchTargets(page);
