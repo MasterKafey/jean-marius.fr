@@ -72,7 +72,7 @@
 
 ---
 
-### Tâche 1 : sécurité des comptes (reports du plan 1)
+### Task 1: sécurité des comptes (reports du plan 1)
 
 **Fichiers :**
 - Modifier :
@@ -105,7 +105,7 @@
   - Lancer `composer qa` (complet, Infection compris), puis régénérer le contrat si une route change, puis `pnpm qa`.
   - Commit : `feat(auth): ip réelle au login, rehash et purge des jetons`.
 
-### Tâche 2 : images de production durcies et santé
+### Task 2: images de production durcies et santé
 
 **Fichiers :**
 - Modifier :
@@ -139,7 +139,7 @@
   - Lancer `composer qa`, puis `pnpm qa`.
   - Commit : `build: images de production non root avec contrôle de santé`.
 
-### Tâche 3 : publication des images et release semver
+### Task 3: publication des images et release semver
 
 **Fichiers :**
 - Modifier : `.github/workflows/ci.yml`. Ajouter un job `release`, sur `push` vers `main` uniquement, avec `needs:` sur tous les checks requis :
@@ -166,7 +166,7 @@
 
 > La première publication a lieu à la fusion de cette branche. Jean devra alors passer les deux paquets GHCR en public, dans les réglages du paquet ; c'est noté au README en tâche 5.
 
-### Tâche 4 : stack de production, déploiement continu, bascule
+### Task 4: stack de production, déploiement continu, bascule
 
 **Fichiers à créer dans `deploy/` :**
 - `compose.prod.yaml` :
@@ -223,7 +223,7 @@
   - Le smoke se nettoie entièrement à la fin. Il ne doit jamais toucher la stack de dev ni la stack e2e : utiliser le projet `jm-smoke`.
 - [ ] **Étape 4 : committer.** Ajouter le job CI `deploy-smoke` aux checks. Commit : `feat(deploy): stack de production, déploiement continu et bascule`.
 
-### Tâche 5 : README « Production »
+### Task 5: README « Production »
 
 **Fichiers :**
 - Modifier : `README.md`, en ajoutant une section « Production », en français simple et en phrases courtes.
