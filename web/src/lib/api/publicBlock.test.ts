@@ -28,6 +28,8 @@ function summarize(block: PublicBlock): string {
       return block.items.map((item) => item.question).join(", ");
     case "cta":
       return block.button.href;
+    case "key_figures":
+      return block.items.map((item) => item.label).join(", ");
     default: {
       const unknown: never = block;
       return unknown;

@@ -93,6 +93,27 @@ final class AdminPagesTest extends WebTestCase
                 'secondary' => null,
                 'showAvailability' => true,
             ],
+            self::keyFigures(10),
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $items
+     *
+     * @return array<string, mixed>
+     */
+    private static function keyFigures(int $n, ?array $items = null): array
+    {
+        return [
+            'id' => self::blockId($n),
+            'type' => 'key_figures',
+            'eyebrow' => 'En chiffres',
+            'title' => 'Quelques repères',
+            'items' => $items ?? [
+                ['value' => 12, 'unit' => null, 'label' => 'Modules', 'approximate' => false],
+                ['value' => 86.5, 'unit' => '%', 'label' => 'Couverture', 'approximate' => true],
+            ],
+            'footnote' => 'Une note.',
         ];
     }
 
@@ -415,6 +436,15 @@ final class AdminPagesTest extends WebTestCase
         ]);
     }
 
+    public function testKeyFiguresWithASingleItemGets422(): void
+    {
+        $single = [['value' => 12, 'unit' => null, 'label' => 'Modules', 'approximate' => false]];
+
+        $this->call(ActorRole::Owner, 'PUT', '/pages/accueil', ['version' => 1, 'changes' => ['blocks' => [self::hero(), self::keyFigures(2, $single)]]]);
+
+        $this->assertViolations([['field' => 'blocks[1].items', 'message' => 'Au moins 2 éléments.']]);
+    }
+
     public function testHeroNotFirstGets422(): void
     {
         $this->call(ActorRole::Owner, 'PUT', '/pages/accueil', ['version' => 1, 'changes' => ['blocks' => [$this->richText(1), self::hero(2)]]]);
@@ -471,6 +501,7 @@ final class AdminPagesTest extends WebTestCase
         yield 'max en texte' => [['version' => 1, 'changes' => ['blocks' => [['id' => self::blockId(1), 'type' => 'reviews', 'title' => 'Avis', 'max' => '3']]]], 'blocks[0].max'];
         yield 'point de liste en nombre' => [['version' => 1, 'changes' => ['blocks' => [['id' => self::blockId(1), 'type' => 'checklist', 'title' => 'L', 'items' => ['a', 2]]]]], 'blocks[0].items[1]'];
         yield 'liste d\'une étude mise en avant en texte' => [['version' => 1, 'changes' => ['blocks' => [['id' => self::blockId(1), 'type' => 'case_study_highlight', 'caseStudyId' => 'x', 'checklist' => 'non']]]], 'blocks[0].checklist'];
+        yield 'valeur de chiffre clé en texte' => [['version' => 1, 'changes' => ['blocks' => [self::keyFigures(1, [['value' => 'beaucoup', 'unit' => null, 'label' => 'L', 'approximate' => false]])]]], 'blocks[0].items[0].value'];
         yield 'étude de cas d\'une référence en nombre' => [['version' => 1, 'changes' => ['blocks' => [['id' => self::blockId(1), 'type' => 'references', 'title' => 'R', 'items' => [['title' => 'M', 'text' => 'T', 'caseStudyId' => 7]]]]]], 'blocks[0].items[0].caseStudyId'];
     }
 

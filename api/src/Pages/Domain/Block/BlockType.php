@@ -15,4 +15,5 @@ enum BlockType: string
     case Reviews = 'reviews';
     case Faq = 'faq';
     case CallToAction = 'cta';
+    case KeyFigures = 'key_figures';
 }

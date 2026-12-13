@@ -191,6 +191,13 @@ const READERS: { [T in BlockType]: Reader<T> } = {
     secondary: optLink(tree, "secondary"),
     showAvailability: bool(tree, "showAvailability"),
   }),
+  // Provisoire : la lecture des chiffres clés vient avec leur formulaire.
+  key_figures: () => ({
+    eyebrow: null,
+    title: null,
+    items: [],
+    footnote: null,
+  }),
 };
 
 function readBlock(tree: Tree): Block | null {
@@ -264,6 +271,7 @@ const EMPTY: { [T in BlockType]: Omit<BlockOf<T>, "id" | "type"> } = {
     secondary: null,
     showAvailability: false,
   },
+  key_figures: { eyebrow: null, title: null, items: [], footnote: null },
 };
 
 /** Bloc vide d'un type, a remplir dans l'editeur. */

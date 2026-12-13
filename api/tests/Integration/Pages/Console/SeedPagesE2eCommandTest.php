@@ -96,12 +96,13 @@ final class SeedPagesE2eCommandTest extends KernelTestCase
 
         $blocks = $this->page('accueil')->content->blocks;
         self::assertSame(
-            ['hero', 'steps', 'case_study_highlight', 'steps', 'references', 'reviews', 'cta'],
+            ['hero', 'steps', 'key_figures', 'case_study_highlight', 'steps', 'references', 'reviews', 'cta'],
             array_column($blocks, 'type'),
         );
         self::assertSame([
             SeedPagesE2eCommand::HOME_HERO,
             SeedPagesE2eCommand::HOME_MESSAGE,
+            SeedPagesE2eCommand::HOME_FIGURES,
             SeedPagesE2eCommand::HOME_PROOF,
             SeedPagesE2eCommand::HOME_HOW,
             SeedPagesE2eCommand::HOME_REFERENCES,
@@ -111,12 +112,18 @@ final class SeedPagesE2eCommandTest extends KernelTestCase
         self::assertSame(['label' => 'Parlons de votre équipe', 'href' => 'mailto:jean.marius@dyosis.com'], $blocks[0]['primaryCta']);
         self::assertSame(['label' => 'Voir la preuve', 'href' => '#' . SeedPagesE2eCommand::HOME_PROOF], $blocks[0]['secondaryCta']);
         self::assertSame('Plus de code, sans perdre la main sur la prod', $blocks[1]['title']);
-        self::assertSame($caseStudy->id, $blocks[2]['caseStudyId']);
-        $checklist = $blocks[2]['checklist'];
+        $figures = $blocks[2]['items'];
+        self::assertIsArray($figures);
+        self::assertCount(4, $figures);
+        self::assertContains(true, array_column($figures, 'approximate'));
+        self::assertContains('%', array_column($figures, 'unit'));
+        self::assertIsString($blocks[2]['footnote']);
+        self::assertSame($caseStudy->id, $blocks[3]['caseStudyId']);
+        $checklist = $blocks[3]['checklist'];
         self::assertIsArray($checklist);
         self::assertIsArray($checklist['items']);
         self::assertCount(4, $checklist['items']);
-        self::assertSame('Comment on travaille', $blocks[3]['title']);
+        self::assertSame('Comment on travaille', $blocks[4]['title']);
 
         foreach (self::PAGES as $key) {
             self::assertNotSame([], $this->page($key)->content->blocks, $key);

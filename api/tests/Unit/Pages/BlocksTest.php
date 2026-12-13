@@ -250,6 +250,11 @@ final class BlocksTest extends TestCase
         yield 'cta text' => ['cta', ['text'], 'text', 600];
         yield 'cta button label' => ['cta', ['button', 'label'], 'button.label', 40];
         yield 'cta secondary label' => ['cta', ['secondary', 'label'], 'secondary.label', 40];
+        yield 'key_figures eyebrow' => ['key_figures', ['eyebrow'], 'eyebrow', 40];
+        yield 'key_figures title' => ['key_figures', ['title'], 'title', 120];
+        yield 'key_figures unit' => ['key_figures', ['items', 0, 'unit'], 'items[0].unit', 8];
+        yield 'key_figures label' => ['key_figures', ['items', 0, 'label'], 'items[0].label', 80];
+        yield 'key_figures footnote' => ['key_figures', ['footnote'], 'footnote', 200];
     }
 
     /**
@@ -330,6 +335,7 @@ final class BlocksTest extends TestCase
         yield 'cta button href' => ['cta', ['button', 'href'], 'button.href'];
         yield 'cta secondary label' => ['cta', ['secondary', 'label'], 'secondary.label'];
         yield 'cta secondary href' => ['cta', ['secondary', 'href'], 'secondary.href'];
+        yield 'key_figures label' => ['key_figures', ['items', 0, 'label'], 'items[0].label'];
     }
 
     /**
@@ -390,6 +396,10 @@ final class BlocksTest extends TestCase
         yield 'references footnote' => ['references', ['footnote']];
         yield 'cta text' => ['cta', ['text']];
         yield 'cta secondary' => ['cta', ['secondary']];
+        yield 'key_figures eyebrow' => ['key_figures', ['eyebrow']];
+        yield 'key_figures title' => ['key_figures', ['title']];
+        yield 'key_figures footnote' => ['key_figures', ['footnote']];
+        yield 'key_figures unit' => ['key_figures', ['items', 0, 'unit']];
     }
 
     /**
@@ -461,6 +471,7 @@ final class BlocksTest extends TestCase
         yield 'checklist items' => ['checklist', ['items'], 1, 8, 'Point'];
         yield 'references items' => ['references', ['items'], 1, 4, ['period' => null, 'title' => 'Mission', 'text' => 'Texte', 'caseStudyId' => null]];
         yield 'faq items' => ['faq', ['items'], 1, 20, ['question' => 'Quoi ?', 'answer' => 'Ceci.']];
+        yield 'key_figures items' => ['key_figures', ['items'], 2, 6, ['value' => 12, 'unit' => null, 'label' => 'Chiffre', 'approximate' => false]];
     }
 
     /**
@@ -478,10 +489,38 @@ final class BlocksTest extends TestCase
 
         $this->assertViolations([['field' => $field, 'message' => \sprintf('%d éléments maximum.', $max)]], [self::with($block, $path, array_fill(0, $max + 1, $item))]);
 
-        $none = 0 === $min ? [] : [['field' => $field, 'message' => 'Au moins un élément.']];
+        $tooFew = [['field' => $field, 'message' => $min > 1 ? \sprintf('Au moins %d éléments.', $min) : 'Au moins un élément.']];
+        $none = 0 === $min ? [] : $tooFew;
         $this->assertViolations($none, [self::with($block, $path, [])]);
         $this->assertViolations($none, [self::with($block, $path, 'pas une liste')]);
+        if ($min > 1) {
+            $this->assertViolations($tooFew, [self::with($block, $path, array_fill(0, $min - 1, $item))]);
+        }
         $this->assertViolations([], [self::with($block, $path, array_fill(0, max($min, 1), $item))]);
+    }
+
+    public function testKeyFigureValueMustBeANumber(): void
+    {
+        $block = self::fullBlock('key_figures');
+        $field = 'blocks[0].items[0].value';
+
+        foreach (['beaucoup', '12', null, true] as $value) {
+            $this->assertViolations([['field' => $field, 'message' => self::REQUIRED]], [self::with($block, ['items', 0, 'value'], $value)]);
+        }
+        $this->assertViolations([['field' => $field, 'message' => self::REQUIRED]], [self::with($block, ['items', 0, 'value'], null, true)]);
+        $this->assertViolations([['field' => $field, 'message' => '2 décimales maximum.']], [self::with($block, ['items', 0, 'value'], 1.234)]);
+
+        $blocks = Blocks::fromArray([self::with($block, ['items', 0, 'value'], 12.0)]);
+        self::assertSame([], $blocks->violations());
+        self::assertSame(12, self::at($blocks->toArray(), [0, 'items', 0, 'value']));
+    }
+
+    public function testKeyFigureApproximateIsTrueOnlyWhenTrue(): void
+    {
+        foreach ([1, 'true', null] as $value) {
+            $blocks = Blocks::fromArray([self::with(self::fullBlock('key_figures'), ['items', 1, 'approximate'], $value)]);
+            self::assertFalse(self::at($blocks->toArray(), [0, 'items', 1, 'approximate']));
+        }
     }
 
     public function testListsGivenAsObjectsKeepTheirValuesInOrder(): void

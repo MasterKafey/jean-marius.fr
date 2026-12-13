@@ -32,6 +32,9 @@ function Block({
       return <Faq block={block} />;
     case "cta":
       return <CallToAction block={block} availability={availability} />;
+    case "key_figures":
+      // Provisoire : le rendu des chiffres clés vient ensuite.
+      return null;
     default:
       // Type inconnu de ce front (API plus recente) : le bloc est ignore.
       return null;

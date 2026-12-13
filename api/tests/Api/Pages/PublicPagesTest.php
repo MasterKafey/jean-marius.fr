@@ -297,6 +297,17 @@ final class PublicPagesTest extends WebTestCase
             ['id' => $this->blockId(4), 'type' => 'checklist', 'title' => 'Livrables', 'items' => ['Un', 'Deux'], 'footnote' => 'Une note.'],
             ['id' => $this->blockId(5), 'type' => 'faq', 'title' => 'Questions', 'items' => [['question' => 'Quoi ?', 'answer' => 'Ceci.']]],
             ['id' => $this->blockId(6), 'type' => 'cta', 'title' => 'Parlons-en', 'text' => 'Un *texte*.', 'button' => ['label' => 'Écrire', 'href' => 'mailto:jean.marius@dyosis.com'], 'secondary' => null, 'showAvailability' => true],
+            [
+                'id' => $this->blockId(7),
+                'type' => 'key_figures',
+                'eyebrow' => null,
+                'title' => 'Quelques repères',
+                'items' => [
+                    ['value' => 12, 'unit' => null, 'label' => 'Modules', 'approximate' => false],
+                    ['value' => 86.5, 'unit' => '%', 'label' => 'Couverture', 'approximate' => true],
+                ],
+                'footnote' => null,
+            ],
         ];
         $this->livePage($blocks);
 

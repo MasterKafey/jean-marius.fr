@@ -1574,13 +1574,40 @@ export interface components {
             /** @description Affiche la disponibilité de Jean. */
             showAvailability: boolean;
         };
+        /** @description Un chiffre clé. */
+        KeyFigureItem: {
+            /**
+             * @description Nombre (2 décimales au plus, 1e12 au plus en valeur absolue), formaté par le front.
+             * @example 86.8
+             */
+            value: number;
+            /** @example % */
+            unit: string | null;
+            label: string;
+            /** @description Valeur approchée : affichée précédée de « ≈ ». */
+            approximate: boolean;
+        };
+        /** @description Bande de chiffres clés. */
+        KeyFiguresBlock: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "key_figures";
+            eyebrow: string | null;
+            title: string | null;
+            items: components["schemas"]["KeyFigureItem"][];
+            footnote: string | null;
+        };
         /** @description Contenu d'une page (en ligne ou révision), dans la forme que "changes" accepte telle quelle. */
         PageContentView: {
             /** @description Titre pour les moteurs de recherche. */
             seoTitle: string | null;
             description: string;
             /** @description Blocs, dans l'ordre d'affichage (30 au plus, l'accroche en tête). Le champ type distingue les blocs. */
-            blocks: (components["schemas"]["HeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["CaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["ReferencesBlock"] | components["schemas"]["ReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"])[];
+            blocks: (components["schemas"]["HeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["CaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["ReferencesBlock"] | components["schemas"]["ReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"] | components["schemas"]["KeyFiguresBlock"])[];
         };
         /** @description Révision en attente d'une page : seul Jean la valide ou la rejette. */
         PagePendingRevisionView: {
@@ -1637,7 +1664,7 @@ export interface components {
              * @description Remplace toute la liste. Un bloc garde son id d'une version à l'autre ; un champ facultatif accepte null.
              * @default null
              */
-            blocks: (components["schemas"]["HeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["CaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["ReferencesBlock"] | components["schemas"]["ReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"])[];
+            blocks: (components["schemas"]["HeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["CaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["ReferencesBlock"] | components["schemas"]["ReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"] | components["schemas"]["KeyFiguresBlock"])[];
         };
         /** @description Modification d'une page. */
         EditPageRequest: {
@@ -1812,7 +1839,7 @@ export interface components {
             reviews: components["schemas"]["PublicReview"][];
         };
         /** @description Bloc de page publique ; le champ type distingue les blocs. */
-        PublicBlock: components["schemas"]["PublicHeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["PublicCaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["PublicReferencesBlock"] | components["schemas"]["PublicReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"];
+        PublicBlock: components["schemas"]["PublicHeroBlock"] | components["schemas"]["RichTextBlock"] | components["schemas"]["StepsBlock"] | components["schemas"]["PublicCaseStudyHighlightBlock"] | components["schemas"]["ChecklistBlock"] | components["schemas"]["PublicReferencesBlock"] | components["schemas"]["PublicReviewsBlock"] | components["schemas"]["FaqBlock"] | components["schemas"]["CtaBlock"] | components["schemas"]["KeyFiguresBlock"];
         /** @description Page fixe telle que le site l'affiche : contenu en ligne, références résolues à l'instant de la requête. */
         PublicPageView: {
             /** @enum {string} */

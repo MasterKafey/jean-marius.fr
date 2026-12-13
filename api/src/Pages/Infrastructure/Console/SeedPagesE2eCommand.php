@@ -31,9 +31,9 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Contenu de démonstration des pages pour les tests de bout en bout et
- * Lighthouse : l'accueil de la maquette validée (accroche, étapes, étude de
- * cas « archilan.fr » publiée et mise en avant, références, avis, appel à
- * l'action), un contenu court pour Offre, À propos et Réalisations, et deux
+ * Lighthouse : l'accueil de la maquette validée (accroche, étapes, chiffres
+ * clés génériques, étude de cas « archilan.fr » publiée et mise en avant,
+ * références, avis, appel à l'action), un contenu court pour Offre, À propos et Réalisations, et deux
  * avis de source vérifiable dont un seul affiché. Tout passe par les services
  * applicatifs, au nom du compte e2e de Jean : versionné et journalisé comme
  * une écriture de l'API. Refuse de tourner hors APP_ENV=test ; relancée, elle
@@ -60,6 +60,7 @@ final class SeedPagesE2eCommand extends Command
     public const string HOME_REFERENCES = '5eed0000-0000-4000-8000-000000000105';
     public const string HOME_REVIEWS = '5eed0000-0000-4000-8000-000000000106';
     public const string HOME_CTA = '5eed0000-0000-4000-8000-000000000107';
+    public const string HOME_FIGURES = '5eed0000-0000-4000-8000-000000000108';
 
     private const string CONTACT = 'mailto:jean.marius@dyosis.com';
 
@@ -283,6 +284,19 @@ final class SeedPagesE2eCommand extends Command
                         ['label' => '01 · Le problème', 'title' => 'Les assistants produisent beaucoup plus de code', 'text' => 'Et plus personne ne sait ce qui entre en production.'],
                         ['label' => '02 · Ce que j\'installe', 'title' => 'Des garde-fous exécutables', 'text' => 'Et des specs assez découpées pour qu\'un agent les exécute sans dériver.'],
                     ],
+                ],
+                [
+                    'id' => self::HOME_FIGURES,
+                    'type' => 'key_figures',
+                    'eyebrow' => 'En chiffres',
+                    'title' => 'Quelques repères',
+                    'items' => [
+                        ['value' => 12, 'unit' => null, 'label' => 'Modules', 'approximate' => false],
+                        ['value' => 86.5, 'unit' => '%', 'label' => 'Couverture de tests', 'approximate' => false],
+                        ['value' => 1500, 'unit' => null, 'label' => 'Tests automatisés', 'approximate' => true],
+                        ['value' => 7, 'unit' => null, 'label' => 'Contrôles bloquants', 'approximate' => false],
+                    ],
+                    'footnote' => 'Chiffres de démonstration.',
                 ],
                 [
                     'id' => self::HOME_PROOF,

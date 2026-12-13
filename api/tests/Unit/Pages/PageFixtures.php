@@ -70,6 +70,17 @@ trait PageFixtures
                 'secondary' => ['label' => "L'offre", 'href' => '/offre'],
                 'showAvailability' => true,
             ],
+            [
+                'id' => self::id(10),
+                'type' => 'key_figures',
+                'eyebrow' => 'En chiffres',
+                'title' => 'Quelques repères',
+                'items' => [
+                    ['value' => 12, 'unit' => null, 'label' => 'Modules', 'approximate' => false],
+                    ['value' => 86.5, 'unit' => '%', 'label' => 'Couverture', 'approximate' => true],
+                ],
+                'footnote' => 'Une note.',
+            ],
         ];
     }
 

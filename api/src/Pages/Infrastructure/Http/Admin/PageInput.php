@@ -116,6 +116,17 @@ final class PageInput
                 'secondary' => $optionalLink,
                 'showAvailability' => new Leaf(JsonType::Bool),
             ]),
+            'key_figures' => self::blockOf([
+                'eyebrow' => self::nullableText(),
+                'title' => self::nullableText(),
+                'items' => new ListShape(new ObjectShape([
+                    'value' => new Leaf(JsonType::Number),
+                    'unit' => self::nullableText(),
+                    'label' => self::text(),
+                    'approximate' => new Leaf(JsonType::Bool),
+                ])),
+                'footnote' => self::nullableText(),
+            ]),
         ]);
     }
 

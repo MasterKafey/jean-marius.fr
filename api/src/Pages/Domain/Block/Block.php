@@ -43,6 +43,7 @@ abstract readonly class Block
             BlockType::Reviews => ReviewsSelection::fromData($id, $data),
             BlockType::Faq => Faq::fromData($id, $data),
             BlockType::CallToAction => CallToAction::fromData($id, $data),
+            BlockType::KeyFigures => KeyFigures::fromData($id, $data),
             null => throw InvalidPage::because('type', 'Type de bloc inconnu.'),
         };
     }
