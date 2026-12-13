@@ -1,5 +1,5 @@
 import { publicApi } from "@/lib/api/client";
-import { proxyHeaders } from "@/features/contact/proxyHeaders";
+import { proxyHeaders } from "@/lib/proxyHeaders";
 
 /**
  * Relais du defi ALTCHA : `GET /contact/challenge` demande un defi a l'API

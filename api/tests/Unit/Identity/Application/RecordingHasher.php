@@ -6,6 +6,10 @@ namespace App\Tests\Unit\Identity\Application;
 
 use App\Identity\Application\PasswordHasher;
 
+/**
+ * Empreintes lisibles : "hash:<mdp>" (paramètres actuels) ou "legacy:<mdp>"
+ * (anciens paramètres, à rehacher).
+ */
 final class RecordingHasher implements PasswordHasher
 {
     /** @var list<array{string, string}> */
@@ -22,7 +26,13 @@ final class RecordingHasher implements PasswordHasher
     {
         $this->verified[] = [$hash, $plainPassword];
 
-        return $hash === 'hash:' . $plainPassword;
+        return $hash === 'hash:' . $plainPassword || $hash === 'legacy:' . $plainPassword;
+    }
+
+    #[\Override]
+    public function needsRehash(string $hash): bool
+    {
+        return str_starts_with($hash, 'legacy:');
     }
 
     #[\Override]

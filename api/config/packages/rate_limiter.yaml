@@ -7,6 +7,13 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '1 minute'
+        # Tentatives de connexion par IP, tous comptes confondus : 20 par
+        # 15 minutes (une IPv6 compte pour son /64). Vérifiée avant la limite
+        # du couple IP + e-mail (LoginThrottle).
+        login_ip:
+            policy: sliding_window
+            limit: 20
+            interval: '15 minutes'
         # Envois du formulaire de contact : CONTACT_RATE_LIMIT par heure et par IP
         # cliente (App\Contact\Infrastructure\Http\PublicApi\ContactThrottle).
         contact:

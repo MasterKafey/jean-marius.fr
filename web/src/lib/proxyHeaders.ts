@@ -3,9 +3,10 @@ import { headers } from "next/headers";
 import { clientIpFrom } from "./clientIp";
 
 /**
- * En-tetes de confiance pour les limites de debit du contact (envoi et defi
- * ALTCHA) : l'IP du visiteur et le secret partage avec l'API. Sans secret ou
- * sans IP, aucun : l'API compte alors l'IP de la requete (celle du front).
+ * En-tetes de confiance pour les limites de debit de l'API (contact, defi
+ * ALTCHA et connexion) : l'IP du visiteur et le secret partage avec l'API.
+ * Sans secret ou sans IP, aucun : l'API compte alors l'IP de la requete
+ * (celle du front).
  */
 export async function proxyHeaders(): Promise<{
   "X-Client-Ip"?: string;

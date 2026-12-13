@@ -10,6 +10,7 @@ use App\Identity\Domain\AccountRepository;
 final class InMemoryAccounts implements AccountRepository
 {
     public ?Account $account = null;
+    public int $saves = 0;
 
     #[\Override]
     public function ofEmail(string $email): ?Account
@@ -27,5 +28,6 @@ final class InMemoryAccounts implements AccountRepository
     public function save(Account $account): void
     {
         $this->account = $account;
+        ++$this->saves;
     }
 }

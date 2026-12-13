@@ -17,6 +17,13 @@ interface PasswordHasher
     public function verify(string $hash, #[\SensitiveParameter] string $plainPassword): bool;
 
     /**
+     * Vrai si l'empreinte a été produite avec d'autres paramètres (algorithme,
+     * coût) que ceux configurés : elle est à recalculer à la prochaine
+     * connexion réussie.
+     */
+    public function needsRehash(string $hash): bool;
+
+    /**
      * Empreinte factice, de même algorithme et même coût que les vraies, à
      * vérifier quand le compte n'existe pas : la durée de réponse ne révèle
      * alors pas l'existence d'un compte.

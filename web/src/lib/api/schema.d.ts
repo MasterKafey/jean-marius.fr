@@ -3916,7 +3916,12 @@ export interface operations {
     login: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description IP du visiteur, transmise par la Server Action du front. Prise en compte pour les limites de tentatives seulement avec X-Contact-Proxy-Key valide. */
+                "X-Client-Ip"?: string;
+                /** @description Secret partagé (CONTACT_PROXY_SECRET) qui rend X-Client-Ip digne de confiance. */
+                "X-Contact-Proxy-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };

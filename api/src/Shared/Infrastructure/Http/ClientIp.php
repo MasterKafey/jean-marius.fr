@@ -2,17 +2,18 @@
 
 declare(strict_types=1);
 
-namespace App\Contact\Infrastructure\Http\PublicApi;
+namespace App\Shared\Infrastructure\Http;
 
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * IP du visiteur pour la limite de débit. La Server Action du front appelle
- * l'API de serveur à serveur : elle transmet l'IP du visiteur dans
- * X-Client-Ip, avec le secret partagé dans X-Contact-Proxy-Key. Sans ce
- * secret exact (ou s'il n'est pas configuré), ou si la valeur n'est pas une
- * IP, l'en-tête est ignoré et l'IP de la requête fait foi.
+ * IP du visiteur pour les limites de débit (contact et connexion). Les
+ * Server Actions du front appellent l'API de serveur à serveur : elles
+ * transmettent l'IP du visiteur dans X-Client-Ip, avec le secret partagé
+ * (CONTACT_PROXY_SECRET) dans X-Contact-Proxy-Key. Sans ce secret exact (ou
+ * s'il n'est pas configuré), ou si la valeur n'est pas une IP, l'en-tête est
+ * ignoré et l'IP de la requête fait foi.
  */
 final readonly class ClientIp
 {

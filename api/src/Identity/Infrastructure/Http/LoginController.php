@@ -8,6 +8,7 @@ use App\Identity\Application\InvalidCredentials;
 use App\Identity\Application\Login;
 use App\Identity\Infrastructure\Http\Schema\LoginRequestSchema;
 use App\Identity\Infrastructure\Http\Schema\LoginResponseSchema;
+use App\Shared\Infrastructure\Http\ClientIp;
 use App\Shared\Infrastructure\Http\Schema\ErrorSchema;
 use Nelmio\ApiDocBundle\Attribute\Model;
 use OpenApi\Attributes as OA;
@@ -21,10 +22,13 @@ final readonly class LoginController
     public function __construct(
         private Login $login,
         private LoginThrottle $throttle,
+        private ClientIp $clientIp,
     ) {}
 
     #[Route('/api/auth/login', name: 'api_auth_login', methods: ['POST'])]
     #[OA\Post(operationId: 'login', summary: 'Ouvre une session (jeton porteur).', tags: ['Authentification'])]
+    #[OA\Parameter(name: 'X-Client-Ip', description: 'IP du visiteur, transmise par la Server Action du front. Prise en compte pour les limites de tentatives seulement avec X-Contact-Proxy-Key valide.', in: 'header', required: false, schema: new OA\Schema(type: 'string'))]
+    #[OA\Parameter(name: 'X-Contact-Proxy-Key', description: 'Secret partagé (CONTACT_PROXY_SECRET) qui rend X-Client-Ip digne de confiance.', in: 'header', required: false, schema: new OA\Schema(type: 'string'))]
     #[OA\RequestBody(required: true, content: new OA\JsonContent(ref: new Model(type: LoginRequestSchema::class)))]
     #[OA\Response(response: 200, description: 'Jeton émis.', content: new OA\JsonContent(ref: new Model(type: LoginResponseSchema::class)))]
     #[OA\Response(response: 400, description: 'Corps invalide.', content: new OA\JsonContent(ref: new Model(type: ErrorSchema::class)))]
@@ -48,7 +52,7 @@ final readonly class LoginController
             return $this->error('invalid_request', Response::HTTP_BAD_REQUEST);
         }
 
-        $ip = $request->getClientIp();
+        $ip = $this->clientIp->of($request);
         $limit = $this->throttle->consume($ip, $email);
         if (!$limit->isAccepted()) {
             $response = $this->error('too_many_attempts', Response::HTTP_TOO_MANY_REQUESTS);

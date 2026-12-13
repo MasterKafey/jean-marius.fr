@@ -11,6 +11,7 @@ use App\Identity\Domain\ApiToken;
 use App\Identity\Domain\ApiTokenKind;
 use App\Identity\Domain\ApiTokenRepository;
 use App\Shared\Domain\ActorRole;
+use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Clock\MockClock;
@@ -202,6 +203,49 @@ final class IdentityCommandsTest extends KernelTestCase
 
         self::assertSame(Command::FAILURE, $status);
         self::assertStringContainsString('Aucun jeton', $tester->getDisplay());
+    }
+
+    public function testPurgeTokenDeletesExpiredTokensAndKeepsTheOthers(): void
+    {
+        $accountId = $this->createAccount(ActorRole::Agent);
+        $now = $this->clock()->now();
+        [$expired] = ApiToken::issue($accountId, ApiTokenKind::Session, 'session', $now->modify('-13 hours'));
+        [$expiringNow] = ApiToken::issue($accountId, ApiTokenKind::Session, 'session', $now->modify('-12 hours'));
+        [$valid] = ApiToken::issue($accountId, ApiTokenKind::Session, 'session', $now->modify('-11 hours'));
+        [$personal] = ApiToken::issue($accountId, ApiTokenKind::Personal, 'ci', $now->modify('-1 year'));
+        foreach ([$expired, $expiringNow, $valid, $personal] as $token) {
+            $this->tokens()->save($token);
+        }
+        $tester = $this->tester('app:token:purge');
+
+        $status = $tester->execute([]);
+
+        self::assertSame(Command::SUCCESS, $status);
+        self::assertSame("2 jetons supprimés.\n", $tester->getDisplay(true));
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        self::assertNull($this->tokens()->ofId($expired->id()));
+        self::assertNull($this->tokens()->ofId($expiringNow->id()));
+        self::assertInstanceOf(ApiToken::class, $this->tokens()->ofId($valid->id()));
+        self::assertInstanceOf(ApiToken::class, $this->tokens()->ofId($personal->id()));
+    }
+
+    public function testPurgeTokenFollowsTheClock(): void
+    {
+        $accountId = $this->createAccount(ActorRole::Agent);
+        [$token] = ApiToken::issue($accountId, ApiTokenKind::Session, 'session', $this->clock()->now());
+        $this->tokens()->save($token);
+
+        $this->tester('app:token:purge')->execute([]);
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        self::assertInstanceOf(ApiToken::class, $this->tokens()->ofId($token->id()));
+
+        $this->clock()->modify('+12 hours');
+        $tester = $this->tester('app:token:purge');
+        $tester->execute([]);
+
+        self::assertSame("1 jetons supprimés.\n", $tester->getDisplay(true));
+        self::getContainer()->get(EntityManagerInterface::class)->clear();
+        self::assertNull($this->tokens()->ofId($token->id()));
     }
 
     private function createAccount(ActorRole $role = ActorRole::Owner): string

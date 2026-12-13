@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace App\Tests\Unit\Contact;
+namespace App\Tests\Unit\Shared\Infrastructure;
 
-use App\Contact\Infrastructure\Http\PublicApi\ClientIp;
+use App\Shared\Infrastructure\Http\ClientIp;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 
-final class SubmitClientIpTest extends TestCase
+final class ClientIpTest extends TestCase
 {
     private const string REMOTE = '172.18.0.5';
 

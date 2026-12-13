@@ -89,7 +89,9 @@ docker compose build api && docker compose down && docker volume rm <projet>_api
 
 ### Production
 
-L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET` et `DATABASE_URL` **doivent** être injectés en variables d'environnement réelles ; s'ils manquent, l'application refuse de démarrer au lieu d'utiliser des valeurs de développement.
+L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `APP_SECRET` et `DATABASE_URL` **doivent** être injectés en variables d'environnement réelles ; s'ils manquent, ou si `APP_SECRET` vaut encore la valeur de développement de `api/.env`, l'application refuse de démarrer.
+
+La connexion est limitée à 5 tentatives par minute pour un même couple IP + e-mail, et à 20 tentatives par 15 minutes pour une même IP (une IPv6 compte pour son /64). L'IP est celle du visiteur, transmise par le front avec `CONTACT_PROXY_SECRET` (même valeur côté `api` et `web`) ; sans ce secret, l'API ne voit que l'IP du conteneur web. Une connexion réussie remet les deux compteurs à zéro et rehache le mot de passe si les paramètres du hacheur ont changé.
 
 `var/media` (images envoyées) et `var/locks` (verrou du réencodage des images) doivent être inscriptibles par l'utilisateur du serveur ; `var/media` doit en plus survivre aux déploiements.
 
@@ -98,6 +100,8 @@ Les messages de contact ne sont pas gardés plus de 12 mois, les indésirables p
 ```cron
 0 3 * * * cd /chemin/du/projet && docker compose exec -T api php bin/console app:contact:purge
 ```
+
+Les jetons expirés (sessions de 12 h) sont supprimés de la même façon par `app:token:purge`, qui affiche `N jetons supprimés.` et sort avec le code 0 ; les jetons personnels, sans expiration, restent.
 
 Le chemin et la commande compose de production sont fixés au déploiement. Pour vérifier que la purge a tourné, lire la sortie de la commande (nombre de messages supprimés) et son code de retour (0 si tout va bien), par exemple en redirigeant la sortie du cron vers un fichier de log.
 

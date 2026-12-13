@@ -15,4 +15,12 @@ interface ApiTokenRepository
     public function ofId(string $id): ?ApiToken;
 
     public function save(ApiToken $token): void;
+
+    /**
+     * Supprime les jetons expirés à cet instant (date d'expiration passée ou
+     * atteinte, voir ApiToken::isUsable). Les jetons sans expiration restent.
+     *
+     * @return int nombre de jetons supprimés
+     */
+    public function deleteExpired(\DateTimeImmutable $now): int;
 }

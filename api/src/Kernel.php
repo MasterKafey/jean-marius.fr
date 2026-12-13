@@ -13,6 +13,9 @@ class Kernel extends BaseKernel
 
     private const array REQUIRED_PROD_ENV_VARS = ['APP_SECRET', 'DATABASE_URL'];
 
+    /** Valeur de dev committée dans api/.env : publique, donc jamais en prod. */
+    private const string DEV_APP_SECRET = 'change-me-dev-only-not-a-secret';
+
     public function boot(): void
     {
         if ('prod' === $this->environment) {
@@ -20,6 +23,9 @@ class Kernel extends BaseKernel
                 $value = $_SERVER[$name] ?? $_ENV[$name] ?? getenv($name);
                 if (false === $value || '' === $value) {
                     throw new \LogicException(sprintf('The "%s" environment variable must be injected in production.', $name));
+                }
+                if ('APP_SECRET' === $name && self::DEV_APP_SECRET === $value) {
+                    throw new \LogicException('The "APP_SECRET" environment variable still holds the development value.');
                 }
             }
         }
