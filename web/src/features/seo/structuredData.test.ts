@@ -75,7 +75,7 @@ describe("structuredData", () => {
     const ld = professionalServiceLd();
     expect(ld).toMatchObject({
       "@type": "ProfessionalService",
-      name: "Dyosis",
+      name: "Jean Marius",
       url: "https://jean-marius.fr",
       areaServed: "FR",
     });

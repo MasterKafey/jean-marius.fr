@@ -25,7 +25,8 @@ export function professionalServiceLd() {
   return {
     "@context": CONTEXT,
     "@type": "ProfessionalService" as const,
-    name: "Dyosis",
+    // Entrepreneur individuel : l'entreprise porte son nom (Dyosis n'est pas déclaré).
+    name: "Jean Marius",
     founder: personLd(),
     url: siteUrl(),
     areaServed: "FR",
