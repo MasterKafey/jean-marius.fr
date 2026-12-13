@@ -96,6 +96,24 @@ describe("realisations list page", () => {
     expect(within(card).getAllByRole("listitem")).toHaveLength(2);
   });
 
+  it("reads the case studies and the availability in parallel", async () => {
+    vi.mocked(getPage).mockResolvedValue(pageOf([hero()]) as never);
+    let releaseCaseStudies: (value: (typeof summary)[]) => void = () => {};
+    vi.mocked(getCaseStudies).mockReturnValue(
+      new Promise((resolve) => {
+        releaseCaseStudies = resolve;
+      }) as never,
+    );
+    const rendering = RealisationsPage();
+    // Etudes de cas encore attendues : la disponibilite est deja demandee.
+    await vi.waitFor(() => expect(getAvailability).toHaveBeenCalledTimes(1));
+    releaseCaseStudies([summary]);
+    render(await rendering);
+    expect(
+      screen.getByRole("link", { name: /Plateforme ArchiLAN/ }),
+    ).toBeVisible();
+  });
+
   it("shows the availability in the signature of a hero with a portrait", async () => {
     vi.mocked(getPage).mockResolvedValue(pageOf([hero()]) as never);
     vi.mocked(getCaseStudies).mockResolvedValue([summary]);

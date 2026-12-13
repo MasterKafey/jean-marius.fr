@@ -18,7 +18,12 @@ export function generateMetadata(): Promise<Metadata> {
 
 export default async function RealisationsPage() {
   const page = await requirePage("realisations");
-  const caseStudies = await getCaseStudies();
+  // Etudes de cas et disponibilite (signature, appel a l'action) en parallele :
+  // deux lectures independantes, chacune bornee a 2 s.
+  const [caseStudies, availability] = await Promise.all([
+    getCaseStudies(),
+    availabilityFor(page),
+  ]);
   if (caseStudies === null) {
     // Meme principe que les pages en blocs : `(site)/error.tsx` prend le relais.
     throw new Error("Case studies unavailable: the API did not answer.");
@@ -27,8 +32,6 @@ export default async function RealisationsPage() {
   // Sans bloc, la page n'a pas de h1 : le titre visible vient d'ici. Avec des
   // blocs, `BlockList` fournit le h1 (accroche, ou libelle masque).
   const hasBlocks = page.blocks.length > 0;
-  // Meme lecture que les autres pages en blocs : signature, appel a l'action.
-  const availability = await availabilityFor(page);
   return (
     <main id="contenu">
       {hasBlocks ? (
