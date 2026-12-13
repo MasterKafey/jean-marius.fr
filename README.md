@@ -93,7 +93,9 @@ L'image `prod` (`docker build --target prod api`) n'embarque pas `api/.env`. `AP
 
 La connexion est limitée à 5 tentatives par minute pour un même couple IP + e-mail, et à 20 tentatives par 15 minutes pour une même IP (une IPv6 compte pour son /64). L'IP est celle du visiteur, transmise par le front avec `CONTACT_PROXY_SECRET` (même valeur côté `api` et `web`). Sans ce secret, l'API ne verrait que l'IP du conteneur web, et la limite par IP deviendrait un verrou commun à tous : n'importe qui pourrait bloquer la connexion du propriétaire pendant 15 minutes. C'est pourquoi l'API refuse de démarrer en production sans `CONTACT_PROXY_SECRET`. Une connexion réussie remet les deux compteurs à zéro et rehache le mot de passe si les paramètres du hacheur ont changé.
 
-`var/media` (images envoyées) et `var/locks` (verrou du réencodage des images) doivent être inscriptibles par l'utilisateur du serveur ; `var/media` doit en plus survivre aux déploiements.
+L'image `prod` de l'API tourne sous l'utilisateur non root `app` (UID/GID 1000:1000) et écoute sur le port 8080. `var/media` (images envoyées) et `var/locks` (verrou du réencodage des images) lui appartiennent ; `var/media` doit en plus survivre aux déploiements : un volume nommé neuf reprend ce propriétaire, un dossier de l'hôte doit appartenir à 1000:1000. `api/.env.example` liste les variables de production, avec des valeurs fictives.
+
+Les deux images ont un `HEALTHCHECK` (`docker compose ps` affiche `healthy`). L'API interroge `GET /api/health`, qui exécute `SELECT 1` : 200 `{"status":"ok"}`, ou 503 `{"status":"degraded"}` si la base ne répond pas. Le front interroge `/robots.txt`, une route qui ne dépend pas de l'API. Les images de base sont épinglées par digest, sans mise à jour des paquets dans l'image : pour prendre des correctifs, on monte le digest.
 
 Les messages de contact ne sont pas gardés plus de 12 mois, les indésirables pas plus de 30 jours : un cron quotidien de l'hôte les purge (un cron dans le conteneur n'hériterait pas de son environnement) :
 

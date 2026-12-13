@@ -919,7 +919,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sonde de santé. */
+        /** Sonde de santé : API et base de données. */
         get: operations["getHealth"];
         put?: never;
         post?: never;
@@ -5729,6 +5729,18 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         status: "ok";
+                    };
+                };
+            };
+            /** @description Base de données injoignable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "degraded";
                     };
                 };
             };

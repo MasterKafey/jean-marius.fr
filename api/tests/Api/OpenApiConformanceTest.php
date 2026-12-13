@@ -10,6 +10,7 @@ use App\Shared\Domain\ActorRole;
 use App\Tests\Support\AltchaSolver;
 use App\Tests\Support\OpenApiContract;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\Clock\MockClock;
@@ -37,6 +38,19 @@ final class OpenApiConformanceTest extends WebTestCase
         $this->client->request('GET', '/api/health');
 
         $this->assertMatchesContract('/api/health', 'get');
+    }
+
+    public function testDegradedHealthMatchesContract(): void
+    {
+        $this->client->getContainer()->set('doctrine.dbal.default_connection', DriverManager::getConnection([
+            'driver' => 'pdo_pgsql',
+            'host' => '127.0.0.1',
+            'port' => 1,
+            'serverVersion' => '17',
+        ]));
+        $this->client->request('GET', '/api/health');
+
+        $this->assertMatchesContract('/api/health', 'get', 503);
     }
 
     public function testGetAvailabilityMatchesContract(): void

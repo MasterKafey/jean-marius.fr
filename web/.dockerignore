@@ -1,8 +1,16 @@
+# Contexte de l'image : sources et manifestes de dépendances (installées et construites dans l'image).
 node_modules
 .next
+cache
+# Valeurs locales : jamais dans l'image, les variables sont lues à l'exécution.
+.env*
+# Tests, rapports et artefacts.
 coverage
 playwright-report
 test-results
-.env*
+e2e
+.lighthouseci
+tsconfig.tsbuildinfo
+# Fichiers de construction eux-mêmes.
 Dockerfile
 .dockerignore
