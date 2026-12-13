@@ -181,7 +181,12 @@ describe("case study detail page", () => {
       screen.getByText("ArchiLAN · 2024 – 2026 · Architecte"),
     ).toBeInTheDocument();
     expect(screen.getByText("Chiffres au 30 juin 2025.")).toBeInTheDocument();
-    expect(screen.getByText("86,8 %")).toBeInTheDocument();
+    // Nombre et unite dans deux boites : le texte de la valeur reste entier.
+    expect(
+      screen
+        .getAllByRole("definition")
+        .map((d) => d.textContent?.replace(/\s/g, " ")),
+    ).toContain("86,8 %");
     expect(
       screen.getByRole("heading", { level: 2, name: "Contexte" }),
     ).toBeInTheDocument();
