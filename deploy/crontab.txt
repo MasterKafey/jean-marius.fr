@@ -1,7 +1,8 @@
 # Entrées cron de l'hôte pour jean-marius.fr (utilisateur debian) : crontab -e, puis coller.
 # Les sorties vont dans journald : journalctl -t jean-marius-cron
 # exec vise le conteneur en place : inutile d'ajouter compose.live.yaml après la bascule.
+# -p jean-marius-v2 : le projet ne dépend jamais d'un COMPOSE_PROJECT_NAME de l'environnement.
 # m  h  dom mon dow  commande
-10 3 * * * cd /home/debian/docker/Websites/jean-marius.fr-v2 && docker compose -f compose.prod.yaml exec -T api php bin/console app:contact:purge --no-interaction 2>&1 | logger -t jean-marius-cron
-10 3 * * * cd /home/debian/docker/Websites/jean-marius.fr-v2 && docker compose -f compose.prod.yaml exec -T api php bin/console app:token:purge --no-interaction 2>&1 | logger -t jean-marius-cron
+10 3 * * * cd /home/debian/docker/Websites/jean-marius.fr-v2 && docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T api php bin/console app:contact:purge --no-interaction 2>&1 | logger -t jean-marius-cron
+10 3 * * * cd /home/debian/docker/Websites/jean-marius.fr-v2 && docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T api php bin/console app:token:purge --no-interaction 2>&1 | logger -t jean-marius-cron
 30 3 * * * /home/debian/docker/Websites/jean-marius.fr-v2/jean-marius-backup.sh --dir /home/debian/docker/Websites/jean-marius.fr-v2 2>&1 | logger -t jean-marius-cron

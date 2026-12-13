@@ -2,7 +2,8 @@
 # Sauvegarde quotidienne de jean-marius.fr (crontab.txt, 03:30) :
 # - la base, en pg_dump -Fc : backups/jm-<date>-quotidien.dump ;
 # - les images envoyées (volume jm-media) : backups/jm-<date>-media.tar.gz ;
-# - purge des sauvegardes de plus de 14 jours (quotidiennes et « avant-<version> » du déploiement).
+# - purge au-delà de 14 jours : sauvegardes (quotidiennes et « avant-<version> »), restes *.part,
+#   copies .env.bak-avant-* et fichiers temporaires .env.tmp.*.
 #
 #   jean-marius-backup.sh [--dir DOSSIER]
 #
@@ -13,6 +14,8 @@ umask 077
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RETENTION_DAYS="${JM_BACKUP_RETENTION_DAYS:-14}"
+# Toujours jean-marius-v2, quel que soit COMPOSE_PROJECT_NAME ; JM_COMPOSE_PROJECT pour les tests.
+PROJECT="${JM_COMPOSE_PROJECT:-jean-marius-v2}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -31,7 +34,7 @@ log() {
 }
 
 compose() {
-  docker compose --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.prod.yaml" "$@"
+  docker compose -p "$PROJECT" --project-directory "$DIR" --env-file "$DIR/.env" -f "$DIR/compose.prod.yaml" "$@"
 }
 
 BACKUP_DIR="$DIR/backups"
@@ -57,7 +60,14 @@ fi
 mv -f "$media.part" "$media"
 log "Images sauvegardées : $media."
 
-# -mtime +N : modifié il y a plus de N jours pleins. Seuls nos fichiers jm-* sont visés.
-find "$BACKUP_DIR" -maxdepth 1 -type f \( -name 'jm-*.dump' -o -name 'jm-*.tar.gz' \) \
-  -mtime "+$((RETENTION_DAYS - 1))" -print -delete \
-  | while read -r old; do log "Purgé : $old."; done
+# -mtime +N : modifié il y a plus de N jours pleins. Seuls nos fichiers sont visés, motifs exacts,
+# sans descendre dans les sous-dossiers :
+# - backups/ : sauvegardes jm-*.dump et jm-*.tar.gz, et restes jm-*.part d'une sauvegarde tuée ;
+# - dossier de la stack : copies .env.bak-avant-* (déploiements et bascules) et restes .env.tmp.*.
+age="+$((RETENTION_DAYS - 1))"
+{
+  find "$BACKUP_DIR" -maxdepth 1 -type f \
+    \( -name 'jm-*.dump' -o -name 'jm-*.tar.gz' -o -name 'jm-*.part' \) -mtime "$age" -print -delete
+  find "$DIR" -maxdepth 1 -type f \
+    \( -name '.env.bak-avant-*' -o -name '.env.tmp.*' \) -mtime "$age" -print -delete
+} | while read -r old; do log "Purgé : $old."; done
