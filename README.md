@@ -97,15 +97,7 @@ L'image `prod` de l'API tourne sous l'utilisateur non root `app` (UID/GID 1000:1
 
 Les deux images ont un `HEALTHCHECK` (`docker compose ps` affiche `healthy`). L'API interroge `GET /api/health`, qui exécute `SELECT 1` : 200 `{"status":"ok"}`, ou 503 `{"status":"degraded"}` si la base ne répond pas. Le front interroge `/robots.txt`, une route qui ne dépend pas de l'API. Les images de base sont épinglées par digest, sans `apt-get upgrade` général : pour prendre des correctifs, on monte le digest. En attendant un digest corrigé, l'image de l'API met à jour les seuls paquets d'exécution signalés par Trivy et purge les en-têtes de compilation (voir le commentaire daté dans `api/Dockerfile`, à retirer ensuite).
 
-Les messages de contact ne sont pas gardés plus de 12 mois, les indésirables pas plus de 30 jours : un cron quotidien de l'hôte les purge (un cron dans le conteneur n'hériterait pas de son environnement) :
-
-```cron
-0 3 * * * cd /chemin/du/projet && docker compose exec -T api php bin/console app:contact:purge
-```
-
-Les jetons expirés (sessions de 12 h) sont supprimés de la même façon par `app:token:purge`, qui affiche `N jetons supprimés.` et sort avec le code 0 ; les jetons personnels, sans expiration, restent.
-
-Le chemin et la commande compose de production sont fixés au déploiement. Pour vérifier que la purge a tourné, lire la sortie de la commande (nombre de messages supprimés) et son code de retour (0 si tout va bien), par exemple en redirigeant la sortie du cron vers un fichier de log.
+Les messages de contact ne sont pas gardés plus de 12 mois, les indésirables pas plus de 30 jours : `app:contact:purge` les supprime. Les jetons expirés (sessions de 12 h) sont supprimés par `app:token:purge`, qui affiche `N jetons supprimés.` et sort avec le code 0 ; les jetons personnels, sans expiration, restent. Les deux tournent chaque nuit par le cron de l'hôte (un cron dans le conteneur n'hériterait pas de son environnement) : les lignes exactes sont dans `deploy/crontab.txt`, voir « Production ».
 
 ## Production
 
@@ -213,14 +205,13 @@ Puis :
    read -rs PW; printf '%s' "$PW" | docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T api php bin/console app:account:create jean.marius@dyosis.com owner --password-stdin; unset PW
    ```
 
-   Puis le compte de l'agent (mot de passe demandé de façon masquée, 16 caractères minimum) et son jeton, affiché une seule fois :
+   Puis le compte de l'agent (mot de passe demandé de façon masquée, 16 caractères minimum) :
 
    ```bash
    docker compose -p jean-marius-v2 -f compose.prod.yaml exec api php bin/console app:account:create <email-agent> agent
-   docker compose -p jean-marius-v2 -f compose.prod.yaml exec api php bin/console app:token:issue <email-agent> <nom-du-jeton>
    ```
 
-   Le jeton reste sur la machine de l'agent. Il n'est jamais commité. Voir « Piloter le site avec un agent ».
+   Pas de jeton en production : l'API n'est pas exposée, l'agent travaille par l'admin. Un jeton (`app:token:issue`) ne sera émis que si l'accès à l'API est ouvert un jour.
 
 6. Installer le timer de déploiement et le cron (sauvegardes et purges) :
 
@@ -274,6 +265,14 @@ docker ps -a --format '{{.Names}}' | grep -i wordpress   # repérer les conteneu
 docker inspect --format '{{.Name}} {{.HostConfig.RestartPolicy.Name}}' <conteneur>
 ```
 
+Vérifier aussi le projet compose du WordPress, en lecture seule (valeur attendue : `jean-mariusfr`, le nom que Docker Compose v2 tire du dossier `jean-marius.fr`) :
+
+```bash
+docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' <conteneur>
+```
+
+S'il affiche autre chose (par exemple `jeanmariusfr`, le nom que donnait l'ancien `docker-compose` v1), lancer `switch.sh` avec `JM_WORDPRESS_PROJECT=<valeur lue>`. Sinon `docker compose stop` ne viserait aucun conteneur. `switch.sh` le verrait (il cherche aussi les conteneurs par leur dossier d'origine) et annulerait la bascule.
+
 Le routeur du nouveau site (`jm-web`) a la priorité 1000 : si le WordPress redémarre (reboot du serveur, politique `always`), c'est quand même `jm-web` qui répond sur l'apex. Mais il vaut mieux savoir que le WordPress peut revenir. Et `switch.sh` annule la bascule si un conteneur du WordPress tourne encore après l'arrêt.
 
 ```bash
@@ -323,11 +322,13 @@ Les migrations ne sont **pas** annulées automatiquement : un retour arrière du
    docker compose -p jean-marius-v2 -f compose.prod.yaml stop api web
    ```
 
-2. Restaurer la base (le fichier est lu par `pg_restore` à travers le conteneur de la base) :
+2. Restaurer la base sur une base recréée. La base est supprimée puis recréée vide, dans le même `exec`, avant `pg_restore` : un simple `pg_restore --clean` laisserait les tables créées par la migration annulée, et le déploiement suivant échouerait sur leur `CREATE TABLE`. Le fichier est lu par `pg_restore` à travers le conteneur de la base :
 
    ```bash
-   docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T database sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < backups/jm-<date>-<type>.dump
+   docker compose -p jean-marius-v2 -f compose.prod.yaml exec -T database sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB" && pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < backups/jm-<date>-<type>.dump
    ```
+
+   Ne pas restaurer vers 3 h 30 : la sauvegarde quotidienne échoue si api est arrêtée (elle archive les images par le conteneur api).
 
 3. Si besoin, restaurer les images (api doit tourner pour cela). L'extraction écrase les fichiers de l'archive mais ne supprime rien : les images ajoutées après la sauvegarde restent.
 
