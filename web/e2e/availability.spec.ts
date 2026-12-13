@@ -1,5 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { HOME } from "./content";
 import { ACCOUNTS, login, openAvailabilityForm } from "./helpers";
+
+/**
+ * Accueil public : la disponibilite se lit dans l'appel a l'action (dernier
+ * bloc seme), plus dans l'en-tete.
+ */
+async function homeCallToAction(page: Page) {
+  await page.goto("/");
+  const banner = page.getByRole("banner");
+  await expect(banner).toBeVisible();
+  await expect(banner.locator("[data-status]")).toHaveCount(0);
+  for (const label of ["En mission", "Disponible"]) {
+    await expect(banner.getByText(label)).toHaveCount(0);
+  }
+  return page.locator("section", {
+    has: page.getByRole("heading", { level: 2, name: HOME.cta }),
+  });
+}
 
 // La disponibilite est un singleton partage par les deux projets : chaque test
 // pose l'etat qu'il verifie (aucune dependance a l'ordre d'execution).
@@ -17,8 +35,8 @@ test("owner sets on mission and public site shows it", async ({ page }) => {
     "Disponibilité enregistrée.",
   );
 
-  await page.goto("/");
-  await expect(page.getByText("En mission").first()).toBeVisible();
+  const cta = await homeCallToAction(page);
+  await expect(cta.getByText("En mission", { exact: true })).toBeVisible();
 });
 
 test("agent can change availability", async ({ page }) => {
@@ -34,11 +52,9 @@ test("agent can change availability", async ({ page }) => {
     "Disponibilité enregistrée.",
   );
 
-  await page.goto("/");
+  const cta = await homeCallToAction(page);
   await expect(page.getByText("En mission")).toHaveCount(0);
-  await expect(
-    page.getByText("Disponible", { exact: true }).first(),
-  ).toBeVisible();
+  await expect(cta.getByText("Disponible", { exact: true })).toBeVisible();
 });
 
 test("past date shows validation error", async ({ page }) => {

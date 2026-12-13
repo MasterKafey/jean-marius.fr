@@ -2,6 +2,7 @@ import { expect, test } from "./fixtures";
 import {
   editorStatus,
   HOME,
+  HOME_FIGURES,
   IMAGE_REFUSED,
   openBlock,
   openPageEditor,
@@ -22,11 +23,11 @@ test("agent edits a home block and moves it; public home is unchanged until owne
 
   await login(page, "agent");
   await openPageEditor(page, "accueil");
-  const block = await openBlock(page, `4. Étapes — ${HOME.how}`);
+  const block = await openBlock(page, `5. Étapes — ${HOME.how}`);
   await block.getByLabel("Titre", { exact: true }).fill(title);
   // « Monter » envoie toute la page, titre modifie compris.
   await page
-    .getByRole("button", { name: `Monter : 4. Étapes — ${HOME.how}` })
+    .getByRole("button", { name: `Monter : 5. Étapes — ${HOME.how}` })
     .click();
   await expect(editorStatus(page)).toHaveText(
     "Modification enregistrée comme révision : Jean doit la valider.",
@@ -34,7 +35,7 @@ test("agent edits a home block and moves it; public home is unchanged until owne
   );
   // L'agent continue sur sa revision : bloc renomme, un rang plus haut.
   await expect(
-    page.locator("summary", { hasText: `3. Étapes — ${title}` }),
+    page.locator("summary", { hasText: `4. Étapes — ${title}` }),
   ).toBeVisible();
 
   // L'accueil public ne change pas tant que Jean n'a pas valide.
@@ -43,8 +44,9 @@ test("agent edits a home block and moves it; public home is unchanged until owne
     page.getByRole("heading", { level: 2, name: HOME.how, exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: title })).toHaveCount(0);
-  expect((await sectionTitles(page)).slice(0, 3)).toEqual([
+  expect((await sectionTitles(page)).slice(0, 4)).toEqual([
     HOME.message,
+    HOME.figures,
     HOME.proof,
     HOME.how,
   ]);
@@ -67,8 +69,9 @@ test("agent edits a home block and moves it; public home is unchanged until owne
   await expect(
     page.getByRole("heading", { level: 2, name: title }),
   ).toBeVisible();
-  expect((await sectionTitles(page)).slice(0, 3)).toEqual([
+  expect((await sectionTitles(page)).slice(0, 4)).toEqual([
     HOME.message,
+    HOME.figures,
     title,
     HOME.proof,
   ]);
@@ -83,7 +86,7 @@ test("owner edits a page block directly and it appears on /", async ({
 
   await login(page, "owner");
   await openPageEditor(page, "accueil");
-  const block = await openBlock(page, `5. Références — ${HOME.references}`);
+  const block = await openBlock(page, `6. Références — ${HOME.references}`);
   await block.getByLabel("Titre", { exact: true }).fill(title);
   await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(editorStatus(page)).toHaveText(
@@ -136,4 +139,47 @@ test("external image in a rich text block is refused with the French message", a
   await expect(blocks).toHaveCount(before);
   await page.goto("/offre");
   await expect(page.getByRole("img", { name: "Schéma" })).toHaveCount(0);
+});
+
+test("seeded home shows the key figures, value above label", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const section = page.locator("section", {
+    has: page.getByRole("heading", { level: 2, name: HOME.figures }),
+  });
+  await expect(section).toBeVisible();
+  const figures = section.locator("dl > div");
+  await expect(figures).toHaveCount(HOME_FIGURES.length);
+  for (const [index, { label, value }] of HOME_FIGURES.entries()) {
+    const figure = figures.nth(index);
+    await expect(figure.locator("dt")).toHaveText(label);
+    await expect(figure.locator("dd")).toHaveText(value);
+    await expect(figure.locator("dd")).toBeVisible();
+  }
+  await expect(section.getByText("Chiffres de démonstration.")).toBeVisible();
+});
+
+test.describe("no horizontal scroll at 360 px", () => {
+  for (const path of [
+    "/",
+    "/offre",
+    "/realisations",
+    "/articles",
+    "/contact",
+  ]) {
+    test(`on ${path}`, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
+      await page.evaluate(() => document.fonts.ready);
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      expect(scrollWidth, `largeur ${innerWidth}px`).toBeLessThanOrEqual(
+        innerWidth,
+      );
+    });
+  }
 });
