@@ -11,8 +11,8 @@ const css = readFileSync(
 ).replace(/\/\*[\s\S]*?\*\//g, "");
 
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({
-  selector: match[1].trim(),
-  body: match[2],
+  selector: (match[1] ?? "").trim(),
+  body: match[2] ?? "",
 }));
 
 describe("Markdown.module.css", () => {
