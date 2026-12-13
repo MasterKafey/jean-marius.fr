@@ -15,9 +15,11 @@
 #   6. sans SITE_INDEXABLE, robots.txt contient « Disallow: / » ;
 #   7. un saut de version majeure (2.0.0) est refusé ;
 #   plus : même version (rien d'écrit), --dry-run, .deploy-state, version en échec non retentée
-#   (.deploy-failed, --retry-failed), --allow-major, reprise d'une exécution interrompue, adoption
-#   sans .deploy-state, sauvegarde quotidienne, switch.sh (--dry-run, --to-new, --to-wordpress)
-#   contre un faux WordPress (projet jm-smoke-wp), et -p toujours passé (leurre COMPOSE_PROJECT_NAME).
+#   (.deploy-failed, --retry-failed), page d'accueil cassée (1.0.3) détectée, base conservée d'une
+#   version à l'autre, --allow-major, reprise d'une exécution interrompue, adoption sans
+#   .deploy-state, restauration du README sur base recréée, sauvegarde quotidienne, switch.sh
+#   (--dry-run, annulation si le WordPress tourne encore, --to-new, --to-wordpress) contre un faux
+#   WordPress (projet jm-smoke-wp), et -p toujours passé (leurre COMPOSE_PROJECT_NAME).
 #
 # Isolation : projets Compose jm-smoke et jm-smoke-wp, images jm-smoke-*, dossier temporaire. Le
 # réseau traefik est créé s'il manque, et supprimé à la fin seulement dans ce cas. Les stacks de
@@ -85,7 +87,7 @@ cleanup() {
   if [ -f "$WP_DIR/compose.yaml" ]; then
     docker compose -p "$WP_PROJECT" -f "$WP_DIR/compose.yaml" down -v > /dev/null 2>&1
   fi
-  for v in 1.0.0 1.0.1 1.0.2; do
+  for v in 1.0.0 1.0.1 1.0.2 1.0.3; do
     docker image rm "$API_IMG:$v" "$WEB_IMG:$v" > /dev/null 2>&1
   done
   if [ "$CREATED_NET" = 1 ]; then
@@ -161,6 +163,23 @@ expect_running() {
   ok "la page d'accueil répond"
 }
 
+# Même image à chaque appel (dans le /tmp du conteneur api en place).
+make_png() {
+  # shellcheck disable=SC2016 # code PHP.
+  compose exec -T api php -r '$i = imagecreatetruecolor(64, 48); imagefill($i, 0, 0, imagecolorallocate($i, 200, 80, 40)); imagepng($i, "/tmp/smoke.png");'
+}
+
+# La base a survécu : le jeton (table des jetons) est encore valide, et renvoyer la même image
+# répond 200 « média existant » (ligne de la table des médias), et non 201.
+expect_db_survived() {
+  local code
+  make_png
+  code="$(compose exec -T api curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" \
+    -F file=@/tmp/smoke.png http://127.0.0.1:8080/api/admin/media)"
+  [ "$code" = 200 ] || fail "base perdue : renvoi de l'image en $code (attendu 200, média existant)."
+  ok "base conservée : jeton valide et média de 1.0.0 retrouvé (200)"
+}
+
 expect_deployed() {
   grep -qx "deployed=$1" "$STACK/.deploy-state" 2> /dev/null \
     || fail ".deploy-state attendu deployed=$1, lu '$(cat "$STACK/.deploy-state" 2> /dev/null)'."
@@ -196,6 +215,27 @@ printf 'FROM %s:1.0.1\nHEALTHCHECK --interval=2s --timeout=2s --start-period=1s 
   "$API_IMG" > "$WORK/broken/Dockerfile"
 docker build --quiet --tag "$API_IMG:1.0.2" "$WORK/broken" > /dev/null
 docker tag "$WEB_IMG:1.0.1" "$WEB_IMG:1.0.2"
+# 1.0.3 : front dont la page d'accueil répond 500, alors que /robots.txt (son HEALTHCHECK) et le
+# relais vers l'API restent sains. Seule la vérification de la page d'accueil la détecte.
+mkdir -p "$WORK/broken-home"
+cat > "$WORK/broken-home/broken-home.cjs" <<'JS'
+const http = require("http");
+const emit = http.Server.prototype.emit;
+http.Server.prototype.emit = function (event, req, res) {
+  if (event === "request" && req.url === "/") {
+    res.statusCode = 500;
+    res.end("panne simulée de la page d'accueil");
+    return true;
+  }
+  return emit.apply(this, arguments);
+};
+require("./server.js");
+JS
+# .cjs : le package.json de l'image est en "type": "module".
+printf 'FROM %s:1.0.1\nCOPY broken-home.cjs /app/broken-home.cjs\nCMD ["node", "/app/broken-home.cjs"]\n' \
+  "$WEB_IMG" > "$WORK/broken-home/Dockerfile"
+docker build --quiet --tag "$WEB_IMG:1.0.3" "$WORK/broken-home" > /dev/null
+docker tag "$API_IMG:1.0.1" "$API_IMG:1.0.3"
 ok "images construites"
 
 # Installation comme sur le serveur : fichiers de deploy/ copiés, .env tiré de .env.example.
@@ -255,8 +295,7 @@ printf '%s' 'smoke-password-not-a-secret' \
   | compose exec -T api php bin/console app:account:create agent@example.test agent --password-stdin > /dev/null
 token="$(compose exec -T api php bin/console app:token:issue agent@example.test smoke | tail -n 1 | tr -d '\r')"
 [ -n "$token" ] || fail "jeton non émis."
-# shellcheck disable=SC2016 # code PHP.
-compose exec -T api php -r '$i = imagecreatetruecolor(64, 48); imagefill($i, 0, 0, imagecolorallocate($i, 200, 80, 40)); imagepng($i, "/tmp/smoke.png");'
+make_png
 upload="$(compose exec -T api curl -fsS -H "Authorization: Bearer $token" \
   -F file=@/tmp/smoke.png http://127.0.0.1:8080/api/admin/media)" || fail "envoi de l'image refusé."
 media_url="$(printf '%s' "$upload" | sed -n 's/.*"url":"\([^"]*\)".*/\1/p' | sed 's#\\/#/#g')"
@@ -304,6 +343,7 @@ STEP="3. image de 1.0.0 servie en 1.0.1"
 log "$STEP"
 in_web wget -q -O /dev/null "http://127.0.0.1:3000$media_url" || fail "image perdue après la mise à jour."
 ok "image servie : $media_url"
+expect_db_survived
 
 # --- 4 et 5. 1.0.2 cassée, avec une seconde exécution pendant la première ----------------------
 STEP="5. deux exécutions simultanées"
@@ -356,6 +396,21 @@ deploy --retry-failed --dry-run || fail "--retry-failed --dry-run en échec."
 grep -q '\[dry-run\] tirerait les images 1.0.2' "$OUT" || fail "--retry-failed ne retente pas 1.0.2."
 ok "--retry-failed retenterait 1.0.2"
 
+STEP="4c. page d'accueil cassée (1.0.3)"
+log "$STEP"
+release 1.0.3
+first_rc=0
+JM_HEALTH_TIMEOUT=30 "$STACK/jean-marius-deploy.sh" > "$OUT" 2>&1 || first_rc=$?
+sed 's/^/    | /' "$OUT"
+[ "$first_rc" -ne 0 ] || fail "1.0.3, page d'accueil cassée, sort en succès."
+grep -q "api healthy, web healthy, /api/health OK, page d'accueil KO" "$OUT" \
+  || fail "l'échec ne vient pas de la seule page d'accueil."
+ok "1.0.3 : robots.txt et /api/health sains, page d'accueil KO -> retour arrière ($first_rc)"
+grep -qx '1.0.3' "$STACK/.deploy-failed" || fail ".deploy-failed ne note pas 1.0.3."
+expect_version 1.0.1
+expect_running 1.0.1
+expect_deployed 1.0.1
+
 # --- 7. Version majeure ---------------------------------------------------------------------------
 STEP="7. saut de version majeure"
 log "$STEP"
@@ -396,6 +451,33 @@ grep -q 'est adoptée' "$OUT" || fail "adoption non journalisée."
 expect_deployed 1.0.1
 expect_version 1.0.1
 
+# --- Restauration (procédure du README) --------------------------------------------------------------
+STEP="restauration sur base recréée"
+log "$STEP"
+db_sql() {
+  # shellcheck disable=SC2016 # variables lues dans le conteneur de la base.
+  compose exec -T database sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -tAc "$0"' "$1"
+}
+# Table laissée par une « migration annulée » : elle doit disparaître avec la base recréée.
+db_sql 'CREATE TABLE jm_smoke_migration (id int)' > /dev/null
+compose stop api web > /dev/null 2>&1
+# Même commande que README, « Production > Restaurer une sauvegarde », étape 2.
+# shellcheck disable=SC2016 # variables lues dans le conteneur de la base.
+compose exec -T database sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB" && pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < "$dump" \
+  || fail "restauration de $(basename "$dump") en échec."
+[ -z "$(db_sql "SELECT to_regclass('public.jm_smoke_migration')")" ] || fail "la table de la migration annulée est restée."
+ok "base recréée puis restaurée depuis $(basename "$dump") : table de la migration annulée disparue"
+compose start api web > /dev/null 2>&1
+for _ in $(seq 1 60); do
+  [ "$(health api)" = healthy ] && [ "$(health web)" = healthy ] && break
+  sleep 2
+done
+expect_running 1.0.1
+expect_db_survived
+deploy || fail "passage du timer après la restauration en échec."
+grep -q 'Déjà à jour (1.0.1)' "$OUT" || fail "le timer ne voit pas la stack à jour après la restauration."
+ok "le timer suivant ne change rien"
+
 # --- Sauvegarde quotidienne -----------------------------------------------------------------------
 STEP="sauvegarde quotidienne"
 log "$STEP"
@@ -424,6 +506,19 @@ grep -q '\[dry-run\] .env : SITE_INDEXABLE=true' "$OUT" || fail "SITE_INDEXABLE 
 [ "$(cksum < "$STACK/.env")" = "$env_sum" ] || fail "--dry-run a modifié .env."
 [ "$(wp_state)" = running ] || fail "--dry-run a arrêté le WordPress."
 ok "--dry-run : arrêt du WordPress et .env annoncés, rien n'a changé"
+
+STEP="bascule : projet du WordPress mal nommé"
+log "$STEP"
+# docker compose stop vise un projet sans conteneur : le WordPress tourne encore. switch.sh doit
+# le voir par le dossier d'origine et annuler la bascule.
+rc=0
+JM_WORDPRESS_PROJECT=jm-smoke-wp-mauvais-nom "$STACK/switch.sh" --to-new > "$OUT" 2>&1 || rc=$?
+sed 's/^/    | /' "$OUT"
+[ "$rc" -ne 0 ] || fail "bascule menée alors que le WordPress tourne encore."
+grep -q 'tourne encore après l.arrêt' "$OUT" || fail "cause de l'annulation non journalisée."
+[ "$(wp_state)" = running ] || fail "le WordPress devrait toujours tourner."
+[ "$(cksum < "$STACK/.env")" = "$env_sum" ] || fail ".env modifié malgré l'annulation."
+ok "WordPress encore en marche après l'arrêt : bascule annulée, .env intact"
 
 STEP="bascule : --to-new"
 log "$STEP"

@@ -120,7 +120,8 @@ compose_new() {
 restore_env() {
   local tmp
   tmp="$(mktemp "$ENV_FILE.tmp.XXXXXX")"
-  cp -p "$backup" "$tmp"
+  cp "$backup" "$tmp"
+  chmod 600 "$tmp"
   mv -f "$tmp" "$ENV_FILE"
   log ".env restauré depuis $backup."
 }
@@ -148,15 +149,29 @@ wordpress() {
 }
 
 # Sans les COMPOSE_* hérités (COMPOSE_PROJECT_NAME de notre stack, par exemple) : le projet
-# visé est bien celui du dossier du WordPress (jean-mariusfr), ou celui que fixe son propre .env.
+# visé est celui du dossier du WordPress (jean-mariusfr pour Compose v2), celui que fixe son
+# propre .env, ou JM_WORDPRESS_PROJECT s'il est donné (par exemple jeanmariusfr, nom d'un projet
+# créé par l'ancien docker-compose v1 : voir le README, vérifications avant la bascule).
 wp_compose() {
+  local project=()
+  if [ -n "${JM_WORDPRESS_PROJECT:-}" ]; then project=(-p "$JM_WORDPRESS_PROJECT"); fi
   (cd "$WP_DIR" && env -u COMPOSE_PROJECT_NAME -u COMPOSE_FILE -u COMPOSE_PROFILES \
-    -u COMPOSE_ENV_FILES docker compose "$@")
+    -u COMPOSE_ENV_FILES docker compose "${project[@]}" "$@")
 }
 
-# Conteneurs du WordPress encore en marche (lecture seule).
+# Conteneurs du WordPress en marche ou en redémarrage (lecture seule), cherchés de deux façons :
+# par son projet compose, et par le dossier d'origine (label posé par Compose v1 comme v2), qui
+# les retrouve même si le nom du projet n'est pas celui qu'on croit. Code non nul si la lecture
+# échoue : l'appelant ne doit pas conclure « rien ne tourne ».
 wordpress_running() {
-  wp_compose ps -q --status running
+  local by_project by_dir status
+  by_project="$(wp_compose ps -q --status running --status restarting)" || return 1
+  by_dir=""
+  for status in running restarting; do
+    by_dir+="$(docker ps -q --filter "label=com.docker.compose.project.working_dir=$WP_DIR" \
+      --filter "status=$status")" || return 1
+  done
+  printf '%s%s' "$by_project" "$by_dir"
 }
 
 # web healthy (HEALTHCHECK de l'image) ; api healthy est garanti par depends_on.
@@ -185,7 +200,9 @@ backup="$DIR/.env.bak-avant-switch-$(date '+%Y%m%d-%H%M%S')"
 if [ "$DRY_RUN" = 1 ]; then
   log "[dry-run] copierait .env en $backup"
 else
-  cp -p "$ENV_FILE" "$backup"
+  # Sans -p : la copie prend la date du jour, sinon la purge à 14 jours la supprimerait trop tôt.
+  cp "$ENV_FILE" "$backup"
+  chmod 600 "$backup"
   log "Copie de .env : $backup."
 fi
 
@@ -194,9 +211,15 @@ if [ "$ACTION" = new ]; then
   wordpress stop || { wordpress start || true; die "arrêt du WordPress impossible : WordPress relancé, rien d'autre n'a changé."; }
   # Un conteneur encore en marche (politique de redémarrage, conteneur hors compose…) garderait
   # le routeur jean-marius sur l'apex, en concurrence avec jm-web.
-  if [ "$DRY_RUN" != 1 ] && [ -n "$(wordpress_running)" ]; then
-    wordpress start || true
-    die "un conteneur du WordPress tourne encore après l'arrêt : bascule annulée, WordPress relancé."
+  if [ "$DRY_RUN" != 1 ]; then
+    if ! still_running="$(wordpress_running)"; then
+      wordpress start || true
+      die "état du WordPress illisible après l'arrêt : bascule annulée, WordPress relancé."
+    fi
+    if [ -n "$still_running" ]; then
+      wordpress start || true
+      die "un conteneur du WordPress tourne encore après l'arrêt : bascule annulée, WordPress relancé."
+    fi
   fi
   env_set JM_LIVE 1
   env_set SITE_URL "$LIVE_URL"
