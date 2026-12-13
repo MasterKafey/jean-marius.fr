@@ -1,86 +1,32 @@
-.main {
-  width: 100%;
-  max-width: 48rem;
-  margin: 0 auto;
-  padding: 1rem;
-  overflow-wrap: anywhere;
+/* Etude de cas : en-tete et sections du gabarit commun
+   (features/site/page.module.css). Ici, seulement ce qui lui est propre. */
+
+/* Date des chiffres : legende de source en mono. */
+.asOf {
+  margin: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--muted);
 }
 
-.header {
-  margin-bottom: 1.5rem;
-}
-
-.title {
-  margin: 0 0 0.5rem;
-  font-size: 2rem;
-  line-height: 1.2;
-}
-
-.meta {
-  margin: 0 0 0.75rem;
+/* Technologies en mono, separees par l'espace : pas de pastille. */
+.stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.875rem;
-  color: var(--muted);
+  color: var(--body);
 }
 
-.summary {
-  margin: 0 0 1rem;
-  max-width: 70ch;
-  font-size: 1.125rem;
-  color: var(--muted);
-}
-
-.cover {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 0.5rem;
-  background: var(--neutral-bg);
-}
-
-.figures {
-  margin-bottom: 1.5rem;
-}
-
-.sectionTitle {
-  margin: 0 0 0.75rem;
-  font-size: 1.375rem;
-  line-height: 1.3;
-}
-
-.asOf {
-  margin: 0.5rem 0 0;
-  font-size: 0.875rem;
-  color: var(--muted);
-}
-
-.stack,
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
-  margin: 0 0 1.5rem;
+  gap: 4px 28px;
+  margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.stack li {
-  padding: 0.125rem 0.75rem;
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 0.875rem;
-  color: var(--neutral-text);
-  background: var(--neutral-bg);
-  border-radius: 999px;
-}
-
-.link {
-  display: inline-flex;
-  align-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  font-weight: 600;
-  color: var(--accent);
-  text-underline-offset: 4px;
 }

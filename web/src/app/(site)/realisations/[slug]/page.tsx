@@ -11,6 +11,7 @@ import { creativeWorkLd } from "@/features/seo/structuredData";
 import { pageMetadata } from "@/features/seo/siteConfig";
 import { getCaseStudy } from "@/features/portfolio/getCaseStudy";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
+import p from "@/features/site/page.module.css";
 import styles from "./page.module.css";
 
 type Props = Readonly<{ params: Promise<{ slug: string }> }>;
@@ -61,26 +62,22 @@ export default async function CaseStudyPage({ params }: Props) {
     .at(0);
 
   return (
-    <main id="contenu" className={styles.main}>
+    <main id="contenu" className={p.main}>
       <JsonLd data={creativeWorkLd(caseStudy)} />
-      <article>
-        <header className={styles.header}>
-          <h1 className={styles.title}>{caseStudy.title}</h1>
-          {meta ? <p className={styles.meta}>{meta}</p> : null}
-          <p className={styles.summary}>{caseStudy.summary}</p>
+      <article className={p.article}>
+        <header className={p.header}>
+          {meta ? <p className={p.meta}>{meta}</p> : null}
+          <h1 className={`${p.title} ${p.titleWide}`}>{caseStudy.title}</h1>
+          <p className={p.lead}>{caseStudy.summary}</p>
           {cover ? (
             // eslint-disable-next-line @next/next/no-img-element -- relais /media deja optimise
-            <img
-              className={styles.cover}
-              src={cover}
-              alt={caseStudy.cover?.alt}
-            />
+            <img className={p.cover} src={cover} alt={caseStudy.cover?.alt} />
           ) : null}
         </header>
 
         {caseStudy.figures.length > 0 ? (
-          <section className={styles.figures} aria-labelledby="chiffres">
-            <h2 id="chiffres" className={styles.sectionTitle}>
+          <section className={p.section} aria-labelledby="chiffres">
+            <h2 id="chiffres" className={p.sectionTitle}>
               Chiffres clés
             </h2>
             <Figures figures={caseStudy.figures} withSources />
@@ -92,11 +89,13 @@ export default async function CaseStudyPage({ params }: Props) {
           </section>
         ) : null}
 
-        <Markdown source={caseStudy.body} />
+        <div className={p.section}>
+          <Markdown source={caseStudy.body} />
+        </div>
 
         {caseStudy.stack.length > 0 ? (
-          <section aria-labelledby="stack">
-            <h2 id="stack" className={styles.sectionTitle}>
+          <section className={p.section} aria-labelledby="stack">
+            <h2 id="stack" className={p.sectionTitle}>
               Technologies
             </h2>
             <ul className={styles.stack}>
@@ -111,7 +110,7 @@ export default async function CaseStudyPage({ params }: Props) {
           <ul className={styles.links}>
             {caseStudy.links.map((link, index) => (
               <li key={index}>
-                <BlockLink href={link.href} className={styles.link}>
+                <BlockLink href={link.href} className={p.link}>
                   {link.label}
                   <span aria-hidden="true">&nbsp;→</span>
                 </BlockLink>

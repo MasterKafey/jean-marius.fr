@@ -7,7 +7,7 @@ import {
 import { getAvailability } from "./getAvailability";
 import styles from "./AvailabilityBadge.module.css";
 
-// Jetons par statut : `--ok*`, `--warn*`, `--neutral*`. Le libelle porte
+// Point colore par statut : `--ok`, `--warn`, `--muted`. Le libelle porte
 // toujours le sens, la couleur ne fait que l'appuyer.
 const VARIANTS: Record<
   AvailabilityView["effectiveStatus"],

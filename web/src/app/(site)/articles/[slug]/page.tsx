@@ -10,7 +10,7 @@ import { blogPostingLd } from "@/features/seo/structuredData";
 import { pageMetadata } from "@/features/seo/siteConfig";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
-import styles from "./page.module.css";
+import p from "@/features/site/page.module.css";
 
 type Props = Readonly<{ params: Promise<{ slug: string }> }>;
 
@@ -55,13 +55,13 @@ export default async function ArticlePage({ params }: Props) {
   const cover = article.cover ? safeImageUrl(article.cover.url) : "";
 
   return (
-    <main id="contenu" className={styles.main}>
+    <main id="contenu" className={p.main}>
       <JsonLd data={blogPostingLd(article)} />
-      <article>
-        <header className={styles.header}>
-          <p className={styles.meta}>
+      <article className={p.article}>
+        <header className={p.header}>
+          <p className={p.meta}>
             <Link
-              className={styles.category}
+              className={p.metaLink}
               href={`/articles/categorie/${article.category.slug}`}
             >
               {article.category.name}
@@ -70,15 +70,11 @@ export default async function ArticlePage({ params }: Props) {
               {formatFrenchDate(article.publishedAt)}
             </time>
           </p>
-          <h1 className={styles.title}>{article.title}</h1>
-          <p className={styles.description}>{article.description}</p>
+          <h1 className={`${p.title} ${p.titleWide}`}>{article.title}</h1>
+          <p className={p.lead}>{article.description}</p>
           {cover ? (
             // eslint-disable-next-line @next/next/no-img-element -- relais /media deja optimise
-            <img
-              className={styles.cover}
-              src={cover}
-              alt={article.cover?.alt}
-            />
+            <img className={p.cover} src={cover} alt={article.cover?.alt} />
           ) : null}
         </header>
         <Markdown source={article.body} />

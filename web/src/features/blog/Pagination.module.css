@@ -1,11 +1,15 @@
+/* Pagination : numeros en mono, la page courante soulignee de violet.
+   Aucun fond, aucune bordure de bouton. */
 .nav {
-  margin-top: 2rem;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 
 .list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -17,16 +21,21 @@
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 0.75rem;
+  padding: 0 4px;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.9375rem;
   color: var(--accent);
-  border: 1px solid var(--control);
-  border-radius: 0.5rem;
   text-decoration: none;
 }
 
+.link:hover {
+  text-decoration: underline;
+}
+
 .link[aria-current="page"] {
-  color: var(--on-accent);
-  background: var(--accent);
-  border-color: var(--accent);
-  font-weight: 700;
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 6px;
 }

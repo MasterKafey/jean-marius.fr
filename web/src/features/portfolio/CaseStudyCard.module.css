@@ -1,21 +1,22 @@
+/* Vignette d'etude de cas sans cadre : filet au-dessus, image puis texte.
+   Technologies en mono, sans pastille. */
 .card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
 }
 
+/* Ratio reserve : pas de decalage au chargement. */
 .cover {
   display: block;
   width: 100%;
+  height: auto;
   aspect-ratio: 16 / 9;
   object-fit: cover;
-  border-radius: 6px;
-  background: var(--neutral-bg);
+  border-radius: var(--radius);
 }
 
 .body {
@@ -35,38 +36,39 @@
 
 .title {
   margin: 0;
-  font-family: var(--font-text), system-ui, sans-serif;
-  font-size: 1.25rem;
-  line-height: 1.3;
+  font-size: clamp(1.3125rem, 1.2rem + 0.4vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
 .title a {
   display: inline-flex;
   align-items: center;
+  min-width: 44px;
   min-height: 44px;
-  color: inherit;
-  text-underline-offset: 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.title a:hover {
+  text-decoration: underline;
 }
 
 .summary {
+  max-width: 60ch;
   margin: 0;
-  color: var(--muted);
+  color: var(--body);
 }
 
 .stack {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
+  gap: 2px 16px;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
-}
-
-.stack li {
-  padding: 2px 10px;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 0.8125rem;
-  color: var(--neutral-text);
-  background: var(--neutral-bg);
-  border-radius: 999px;
+  color: var(--muted);
 }
