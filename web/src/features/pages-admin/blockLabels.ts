@@ -60,7 +60,7 @@ export const FIELD_LABELS: Record<BlockType, Record<string, string>> = {
     "secondaryCta.href": SECONDARY.href,
     "portrait.mediaId": "Portrait (optionnel)",
     "portrait.alt": "Texte alternatif du portrait",
-    bio: "Bio (Markdown, optionnelle)",
+    bio: "Bio (Markdown, optionnelle, affichée avec le portrait)",
   },
   rich_text: {
     title: "Titre (optionnel)",
