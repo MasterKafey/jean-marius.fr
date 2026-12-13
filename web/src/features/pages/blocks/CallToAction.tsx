@@ -1,13 +1,14 @@
 import { BlockLink, headingId } from "../BlockLink";
 import type { BlockOf } from "../getPage";
+import { AvailabilityLine } from "./AvailabilityLine";
 import { Prose } from "./Prose";
 import s from "./section.module.css";
 import styles from "./CallToAction.module.css";
 
 /**
- * Bandeau d'appel a l'action (`--band*`), qui redefinit `--focus`. La
- * disponibilite y est une simple ligne de texte, jamais un badge : le badge
- * reste dans l'en-tete. Sans libelle (API en panne), rien n'est affiche.
+ * Appel a l'action sans bandeau : filet au-dessus, titre, texte, puis la
+ * disponibilite en texte simple (point vert si « Disponible »). Sans libelle
+ * (API en panne), rien n'est affiche.
  */
 export function CallToAction({
   block,
@@ -16,23 +17,21 @@ export function CallToAction({
   return (
     <section
       id={block.id}
-      className={styles.band}
+      className={s.section}
       aria-labelledby={headingId(block.id)}
     >
-      <div className={styles.inner}>
+      <div className={s.inner}>
         <div className={styles.copy}>
-          <h2 id={headingId(block.id)} className={styles.title}>
+          <h2 id={headingId(block.id)} className={`${s.title} ${styles.title}`}>
             {block.title}
           </h2>
-          {block.text ? (
-            <Prose source={block.text} className={styles.text} />
-          ) : null}
+          {block.text ? <Prose source={block.text} /> : null}
           {block.showAvailability && availability ? (
-            <p className={styles.availability}>{availability}</p>
+            <AvailabilityLine label={availability} />
           ) : null}
         </div>
-        <div className={styles.actions}>
-          <BlockLink href={block.button.href} className={styles.button}>
+        <div className={s.actions}>
+          <BlockLink href={block.button.href} className={s.button}>
             {block.button.label}
           </BlockLink>
           {block.secondary ? (

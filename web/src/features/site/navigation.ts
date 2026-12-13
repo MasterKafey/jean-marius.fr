@@ -1,5 +1,8 @@
 export type NavItem = { href: string; label: string };
 
+/** Nom du proprietaire du site : logo de l'en-tete et signature de l'accroche. */
+export const SITE_OWNER = "Jean Marius";
+
 export const PRIMARY_NAV: readonly NavItem[] = [
   { href: "/offre", label: "Offre" },
   { href: "/realisations", label: "Réalisations" },

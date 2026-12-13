@@ -1,5 +1,6 @@
 /* Briques communes des blocs (refonte visuelle) : un seul fond, sections
-   separees par un filet, conteneur de 1520 px, rayons de 2 px, pas d'ombre. */
+   separees par un filet, conteneur de 1520 px, rayons de 2 px, pas d'ombre,
+   pas de carte. Mobile first : a 360 px tout tient sur une colonne. */
 
 .section {
   border-top: 1px solid var(--line);
@@ -15,14 +16,42 @@
   padding: clamp(56px, 6vw, 80px) var(--gutter);
 }
 
+/* Sur-titre et titre d'un bloc. */
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* Colonne de droite d'un bloc en deux colonnes. */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* Titre a gauche (5/12), contenu a droite (7/12) a partir de 64rem. */
+@media (min-width: 64rem) {
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    column-gap: clamp(40px, 5vw, 72px);
+  }
+}
+
 /* h2 ≈ 34 px sur grand ecran, 27 px a 360 px. */
 .title {
+  max-width: 22ch;
   margin: 0;
   font-size: clamp(1.6875rem, 1.35rem + 1.1vw, 2.125rem);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.015em;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 /* Sur-titre : mono, casse normale (pas de capitales espacees). */
@@ -43,6 +72,16 @@
   color: var(--muted);
 }
 
+/* Note ou legende de source : mono, discrete. */
+.note {
+  max-width: 80ch;
+  margin: 0;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
 /* Texte courant d'un bloc : longueur de ligne limitee. */
 .muted {
   max-width: 60ch;
@@ -50,11 +89,54 @@
   color: var(--body);
 }
 
-/* Grilles fluides : une colonne a 360 px, jamais de defilement horizontal. */
+/* Titre d'element (h3). */
+.itemTitle {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+/* Lignes separees par des filets, numerotees en mono (checklist, etapes). */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.rows > li {
+  display: flex;
+  gap: 16px;
+  padding-block: 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--body);
+  overflow-wrap: anywhere;
+}
+
+.rowContent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.number {
+  flex: 0 0 2.25rem;
+  padding-top: 0.15em;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Grilles fluides sans cadre : une colonne a 360 px. */
 .grid2,
 .grid3 {
   display: grid;
-  gap: 20px;
+  gap: 40px 48px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -68,23 +150,16 @@
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
 }
 
-/* Cartes remplacees par des filets en Task 6. */
-.card {
+/* Element d'une grille : un filet au-dessus, pas de carte. */
+.entry {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
   margin: 0;
-  padding: 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
-}
-
-.cardTitle {
-  margin: 0;
-  font-size: 1.3125rem;
-  line-height: 1.3;
 }
 
 .actions {
@@ -123,6 +198,25 @@
   text-underline-offset: 4px;
 }
 
+/* Disponibilite en texte simple ; le point vert est decoratif (::before),
+   seulement quand le libelle commence par « Disponible ». */
+.availability {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--body);
+}
+
+.available::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: 0.1em;
+  background: var(--ok);
+}
+
 /* Lien dans une ligne de texte : zone tactile de 44 px sans decaler la ligne. */
 .inlineLink,
 .prose a {
@@ -132,7 +226,14 @@
   margin: -10px -4px;
   text-align: center;
   color: var(--accent);
+  text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+/* Prose sur fond nu, largeur de lecture limitee. */
+.prose {
+  max-width: 64ch;
+  color: var(--body);
 }
 
 .prose p:last-child {

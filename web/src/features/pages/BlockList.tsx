@@ -4,6 +4,7 @@ import { CaseStudyHighlight } from "./blocks/CaseStudyHighlight";
 import { Checklist } from "./blocks/Checklist";
 import { Faq } from "./blocks/Faq";
 import { Hero } from "./blocks/Hero";
+import { KeyFigures } from "./blocks/KeyFigures";
 import { References } from "./blocks/References";
 import { Reviews } from "./blocks/Reviews";
 import { RichText } from "./blocks/RichText";
@@ -15,7 +16,7 @@ function Block({
 }: Readonly<{ block: PublicBlock; availability: string | null }>) {
   switch (block.type) {
     case "hero":
-      return <Hero block={block} />;
+      return <Hero block={block} availability={availability} />;
     case "rich_text":
       return <RichText block={block} />;
     case "steps":
@@ -33,8 +34,7 @@ function Block({
     case "cta":
       return <CallToAction block={block} availability={availability} />;
     case "key_figures":
-      // Provisoire : le rendu des chiffres clés vient ensuite.
-      return null;
+      return <KeyFigures block={block} />;
     default:
       // Type inconnu de ce front (API plus recente) : le bloc est ignore.
       return null;
@@ -54,7 +54,7 @@ export function BlockList({
 }: Readonly<{
   blocks: readonly PublicBlock[];
   label: string;
-  /** Libelle de disponibilite pour un appel a l'action qui l'affiche. */
+  /** Libelle de disponibilite : signature de l'accroche, appel a l'action. */
   availability?: string | null;
 }>) {
   const hasHero = blocks.some((block) => block.type === "hero");
