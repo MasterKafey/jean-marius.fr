@@ -1,0 +1,63 @@
+# Configuration de git-cliff : version suivante et changelog des releases.
+#
+# Le job « release » de la CI (.github/workflows/ci.yml) s'en sert pour :
+# - calculer la version suivante (`--bumped-version`) depuis le dernier tag `v*` ;
+# - produire le corps de la release GitHub (`--unreleased --tag vX.Y.Z --strip all`).
+# Aucun CHANGELOG.md n'est committé : la release GitHub tient lieu de changelog.
+#
+# Commits publiables : feat, fix, perf, build (il change les images publiées, par exemple
+# une correction de sécurité de l'image de base) et tout changement incompatible.
+# Les autres types (docs, test, chore, ci, refactor, style, revert) sont ignorés : s'il n'y
+# a qu'eux depuis le dernier tag, la version ne bouge pas et rien n'est publié.
+
+[changelog]
+header = ""
+# Les groupes portent un préfixe <!-- n --> pour fixer leur ordre ; striptags le retire.
+body = """
+{% if version %}\
+## {{ version }} ({{ timestamp | date(format="%Y-%m-%d") }})
+{% else %}\
+## Non publié
+{% endif %}\
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim }}
+
+{% for commit in commits %}\
+- {% if commit.scope %}**{{ commit.scope }}** : {% endif %}\
+{% if commit.breaking %}[incompatible] {% endif %}\
+{{ commit.message | split(pat="\n") | first | trim }} ({{ commit.id | truncate(length=7, end="") }})
+{% endfor %}\
+{% endfor %}
+"""
+footer = ""
+trim = true
+
+[git]
+conventional_commits = true
+# Les commits qui ne respectent pas le format sont écartés (commitlint les refuse déjà en PR).
+filter_unconventional = true
+split_commits = false
+commit_parsers = [
+  { message = "^feat", group = "<!-- 0 -->Fonctionnalités" },
+  { message = "^fix", group = "<!-- 1 -->Corrections" },
+  { message = "^perf", group = "<!-- 2 -->Performances" },
+  { message = "^build", group = "<!-- 3 -->Construction et images" },
+  # Un changement incompatible est toujours publié, quel que soit son type.
+  { field = "breaking", pattern = "true", group = "<!-- 4 -->Changements incompatibles" },
+  { message = ".*", skip = true },
+]
+protect_breaking_commits = true
+filter_commits = true
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+topo_order = false
+sort_commits = "oldest"
+
+[bump]
+# Sans aucun tag, la première version est v0.1.0.
+initial_tag = "v0.1.0"
+# Tant que la version majeure vaut 0, un feat monte la mineure (0.1.0 -> 0.2.0)
+# et un fix ou un build la corrective (0.1.0 -> 0.1.1).
+features_always_bump_minor = true
+# Un changement incompatible monte la majeure, même en 0.x : le déploiement continu
+# refuse alors la nouvelle version tant que Jean ne l'a pas validée à la main.
+breaking_always_bump_major = true
