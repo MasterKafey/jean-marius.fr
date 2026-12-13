@@ -53,6 +53,15 @@
   margin: 0;
 }
 
+/* Texte de 14 px : le padding de `.prose a` ne suffit pas, la cible est
+   portee a 44 px de haut (les marges negatives gardent la ligne). */
+.signature .bio a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+
 .signature .availability {
   font-size: inherit;
 }
