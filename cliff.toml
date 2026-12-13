@@ -6,8 +6,9 @@
 # Aucun CHANGELOG.md n'est committé : la release GitHub tient lieu de changelog.
 #
 # Commits publiables : feat, fix, perf, build (il change les images publiées, par exemple
-# une correction de sécurité de l'image de base) et tout changement incompatible.
-# Les autres types (docs, test, chore, ci, refactor, style, revert) sont ignorés : s'il n'y
+# une correction de sécurité de l'image de base), revert (il change le code livré) et tout
+# changement incompatible. build et revert montent la version corrective.
+# Les autres types (docs, test, chore, ci, refactor, style) sont ignorés : s'il n'y
 # a qu'eux depuis le dernier tag, la version ne bouge pas et rien n'est publié.
 
 [changelog]
@@ -42,8 +43,9 @@ commit_parsers = [
   { message = "^fix", group = "<!-- 1 -->Corrections" },
   { message = "^perf", group = "<!-- 2 -->Performances" },
   { message = "^build", group = "<!-- 3 -->Construction et images" },
+  { message = "^revert", group = "<!-- 4 -->Retours arrière" },
   # Un changement incompatible est toujours publié, quel que soit son type.
-  { field = "breaking", pattern = "true", group = "<!-- 4 -->Changements incompatibles" },
+  { field = "breaking", pattern = "true", group = "<!-- 5 -->Changements incompatibles" },
   { message = ".*", skip = true },
 ]
 protect_breaking_commits = true
@@ -56,7 +58,7 @@ sort_commits = "oldest"
 # Sans aucun tag, la première version est v0.1.0.
 initial_tag = "v0.1.0"
 # Tant que la version majeure vaut 0, un feat monte la mineure (0.1.0 -> 0.2.0)
-# et un fix ou un build la corrective (0.1.0 -> 0.1.1).
+# et un fix, un build ou un revert la corrective (0.1.0 -> 0.1.1).
 features_always_bump_minor = true
 # Un changement incompatible monte la majeure, même en 0.x : le déploiement continu
 # refuse alors la nouvelle version tant que Jean ne l'a pas validée à la main.

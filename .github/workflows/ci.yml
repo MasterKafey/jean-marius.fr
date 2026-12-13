@@ -377,8 +377,14 @@ jobs:
           persist-credentials: false
       # Sans changement publiable, git-cliff renvoie le dernier tag tel quel : le tag
       # existe déjà, on ne publie rien. Sans aucun tag, il renvoie v0.1.0 ([bump] initial_tag).
+      # Garde-fous contre une rétrogradation (relance d'un vieux run après une release
+      # plus récente) : la version doit dépasser strictement tous les tags v*, et le commit
+      # doit encore être la tête de main.
       - name: Version suivante (git-cliff)
         id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           next="$(docker run --rm -v "$PWD:/app" "$GIT_CLIFF_IMAGE" --bumped-version)"
           if ! printf '%s' "$next" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
@@ -387,6 +393,19 @@ jobs:
           fi
           if git rev-parse --quiet --verify "refs/tags/$next" > /dev/null; then
             echo "::notice::Rien à publier : $next est déjà la dernière version."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          highest="$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
+          if [ -n "$highest" ] \
+            && [ "$(printf '%s\n%s\n' "$highest" "$next" | sort -V | tail -1)" != "$next" ]; then
+            echo "::notice::Rien à publier : $next n'est pas au-dessus de $highest."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tip="$(gh api "repos/$GH_REPO/commits/main" --jq .sha)"
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::notice::Rien à publier : $GITHUB_SHA n'est plus la tête de main ($tip)."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
