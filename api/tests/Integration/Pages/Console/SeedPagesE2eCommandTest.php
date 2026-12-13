@@ -124,6 +124,22 @@ final class SeedPagesE2eCommandTest extends KernelTestCase
         self::assertIsArray($checklist['items']);
         self::assertCount(4, $checklist['items']);
         self::assertSame('Comment on travaille', $blocks[4]['title']);
+        // Signature : la bio reste courte et ne répète pas le nom affiché à côté.
+        self::assertIsString($blocks[0]['bio']);
+        self::assertLessThanOrEqual(60, mb_strlen($blocks[0]['bio']));
+        self::assertStringNotContainsString('Jean Marius', $blocks[0]['bio']);
+
+        // Réalisations : six chiffres aux unités de huit caractères (cas le plus large à 360 px).
+        $portfolio = $this->page('realisations')->content->blocks;
+        self::assertSame(['rich_text', 'key_figures'], array_column($portfolio, 'type'));
+        self::assertSame(SeedPagesE2eCommand::PORTFOLIO_FIGURES, $portfolio[1]['id']);
+        $portfolioFigures = $portfolio[1]['items'];
+        self::assertIsArray($portfolioFigures);
+        self::assertCount(6, $portfolioFigures);
+        foreach (array_column($portfolioFigures, 'unit') as $unit) {
+            self::assertIsString($unit);
+            self::assertSame(8, mb_strlen($unit), $unit);
+        }
 
         foreach (self::PAGES as $key) {
             self::assertNotSame([], $this->page($key)->content->blocks, $key);

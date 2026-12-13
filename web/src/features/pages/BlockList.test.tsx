@@ -175,6 +175,31 @@ describe("BlockList", () => {
     ).toBeInTheDocument();
   });
 
+  it("key figures keep the number whole and let the unit wrap on its own", () => {
+    renderBlocks([
+      hero(),
+      keyFigures({
+        items: [
+          { value: 290000, unit: "requêtes", label: "a", approximate: true },
+          { value: 12, unit: null, label: "b", approximate: false },
+        ],
+      }),
+    ]);
+    const [withUnit, bare] = screen.getAllByRole("definition");
+    // Meme texte accessible qu'avant, mais nombre et unite dans deux boites.
+    expect(withUnit!.textContent).toBe(
+      `≈${NNBSP}290${NNBSP}000${NNBSP}requêtes`,
+    );
+    expect(Array.from(withUnit!.children).map((c) => c.textContent)).toEqual([
+      `≈${NNBSP}290${NNBSP}000${NNBSP}`,
+      "requêtes",
+    ]);
+    expect(bare!.textContent).toBe("12");
+    expect(Array.from(bare!.children).map((c) => c.textContent)).toEqual([
+      "12",
+    ]);
+  });
+
   it("key figures without title or eyebrow still render the figures", () => {
     renderBlocks([
       hero(),
