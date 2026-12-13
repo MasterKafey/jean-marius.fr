@@ -13,6 +13,7 @@ use App\Contact\Infrastructure\Http\PublicApi\Schema\ContactFormTokenSchema;
 use App\Contact\Infrastructure\Http\PublicApi\Schema\ContactRateLimitedSchema;
 use App\Contact\Infrastructure\Http\PublicApi\Schema\ContactReceivedSchema;
 use App\Contact\Infrastructure\Http\PublicApi\Schema\ContactSubmissionSchema;
+use App\Shared\Infrastructure\Http\ClientIp;
 use App\Shared\Infrastructure\Http\JsonBody;
 use App\Shared\Infrastructure\Http\JsonResponses;
 use App\Shared\Infrastructure\Http\Schema\ErrorSchema;

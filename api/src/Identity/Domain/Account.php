@@ -9,14 +9,14 @@ use App\Shared\Domain\ActorRole;
 use App\Shared\Domain\EmailAddress;
 use App\Shared\Domain\UuidV7;
 
-final readonly class Account
+final class Account
 {
     private function __construct(
-        private string $id,
-        private string $email,
+        private readonly string $id,
+        private readonly string $email,
         private string $passwordHash,
-        private ActorRole $role,
-        private \DateTimeImmutable $createdAt,
+        private readonly ActorRole $role,
+        private readonly \DateTimeImmutable $createdAt,
     ) {}
 
     /**
@@ -35,6 +35,15 @@ final readonly class Account
     public static function normalizeEmail(string $email): string
     {
         return mb_strtolower(trim($email));
+    }
+
+    /**
+     * Remplace l'empreinte par une autre du même mot de passe, calculée avec
+     * les paramètres actuels du hacheur (rehachage à la connexion).
+     */
+    public function rehashPassword(string $passwordHash): void
+    {
+        $this->passwordHash = $passwordHash;
     }
 
     public function actor(): Actor

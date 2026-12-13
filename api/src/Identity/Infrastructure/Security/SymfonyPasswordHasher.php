@@ -40,13 +40,34 @@ final readonly class SymfonyPasswordHasher implements PasswordHasher
         return $this->hasher->verify($hash, $plainPassword);
     }
 
+    #[\Override]
+    public function needsRehash(string $hash): bool
+    {
+        return $this->hasher->needsRehash($hash);
+    }
+
     /**
      * Calculée une seule fois puis mise en cache : vérifier contre elle coûte
      * autant que vérifier un vrai mot de passe, sans payer un hachage de plus.
+     *
+     * Le cache survit aux déploiements : si l'algorithme ou le coût changent,
+     * l'empreinte en cache n'a plus le coût des vraies, et la durée de réponse
+     * trahirait l'existence d'un compte. Elle est alors recalculée.
      */
     #[\Override]
     public function dummyHash(): string
     {
-        return $this->cache->get(self::DUMMY_HASH_CACHE_KEY, fn(): string => $this->hasher->hash(bin2hex(random_bytes(32))));
+        $hash = $this->cache->get(self::DUMMY_HASH_CACHE_KEY, $this->freshDummyHash(...));
+        if (!$this->hasher->needsRehash($hash)) {
+            return $hash;
+        }
+        $this->cache->delete(self::DUMMY_HASH_CACHE_KEY);
+
+        return $this->cache->get(self::DUMMY_HASH_CACHE_KEY, $this->freshDummyHash(...));
+    }
+
+    private function freshDummyHash(): string
+    {
+        return $this->hasher->hash(bin2hex(random_bytes(32)));
     }
 }

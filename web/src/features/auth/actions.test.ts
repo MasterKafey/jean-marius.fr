@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { login, logout } from "./actions";
 
-vi.mock("next/headers", () => ({ cookies: vi.fn() }));
+vi.mock("next/headers", () => ({ cookies: vi.fn(), headers: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => {
     throw new Error(`NEXT_REDIRECT ${url}`);
@@ -18,10 +18,10 @@ function form(fields: Record<string, string>): FormData {
   return data;
 }
 
-function json(status: number, body: unknown, headers = {}): Response {
+function json(status: number, body: unknown, extra = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", ...extra },
   });
 }
 
@@ -40,6 +40,9 @@ beforeEach(() => {
     delete: vi.fn(),
   };
   vi.mocked(cookies).mockResolvedValue(jar as never);
+  vi.mocked(headers).mockResolvedValue(
+    new Headers({ "x-forwarded-for": "10.0.0.1, 203.0.113.7" }) as never,
+  );
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
 });
@@ -80,6 +83,31 @@ describe("login", () => {
       login(prev, form({ ...credentials, next: "//evil.com" })),
     ).rejects.toThrow("NEXT_REDIRECT /admin");
     expect(redirect).toHaveBeenCalledWith("/admin");
+  });
+
+  it("sends the visitor IP with the proxy secret", async () => {
+    vi.stubEnv("CONTACT_PROXY_SECRET", "test-proxy-secret");
+    fetchMock.mockResolvedValue(json(401, { error: "invalid_credentials" }));
+
+    await login(prev, form(credentials));
+
+    const request = fetchMock.mock.calls[0]?.[0] as Request;
+    expect(request.url).toBe("http://api.test:8080/api/auth/login");
+    expect(request.headers.get("X-Client-Ip")).toBe("203.0.113.7");
+    expect(request.headers.get("X-Contact-Proxy-Key")).toBe(
+      "test-proxy-secret",
+    );
+  });
+
+  it("sends no forwarded IP without the proxy secret", async () => {
+    vi.stubEnv("CONTACT_PROXY_SECRET", "");
+    fetchMock.mockResolvedValue(json(401, { error: "invalid_credentials" }));
+
+    await login(prev, form(credentials));
+
+    const request = fetchMock.mock.calls[0]?.[0] as Request;
+    expect(request.headers.get("X-Client-Ip")).toBeNull();
+    expect(request.headers.get("X-Contact-Proxy-Key")).toBeNull();
   });
 
   it("shows 'Identifiants invalides.' on 401 and keeps the e-mail only", async () => {

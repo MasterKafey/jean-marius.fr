@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { adminApi, publicApi } from "@/lib/api/client";
+import { proxyHeaders } from "@/lib/proxyHeaders";
 import {
   clearSessionCookie,
   LOGIN_PATH,
@@ -26,7 +27,9 @@ export async function login(
 
   let result;
   try {
+    // L'IP du visiteur, sinon l'API limiterait les tentatives sur celle du front.
     result = await publicApi.POST("/api/auth/login", {
+      params: { header: await proxyHeaders() },
       body: { email, password },
     });
   } catch {

@@ -6,6 +6,7 @@ namespace App\Identity\Infrastructure\Doctrine;
 
 use App\Identity\Domain\ApiToken;
 use App\Identity\Domain\ApiTokenRepository;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -34,5 +35,18 @@ final readonly class DoctrineApiTokenRepository implements ApiTokenRepository
     {
         $this->entityManager->persist($token);
         $this->entityManager->flush();
+    }
+
+    #[\Override]
+    public function deleteExpired(\DateTimeImmutable $now): int
+    {
+        $deleted = $this->entityManager->createQueryBuilder()
+            ->delete(ApiToken::class, 't')
+            ->where('t.expiresAt <= :now')
+            ->setParameter('now', $now, Types::DATETIMETZ_IMMUTABLE)
+            ->getQuery()
+            ->execute();
+
+        return \is_int($deleted) ? $deleted : 0;
     }
 }

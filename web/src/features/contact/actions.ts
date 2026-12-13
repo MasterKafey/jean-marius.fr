@@ -1,7 +1,7 @@
 "use server";
 
 import { publicApi } from "@/lib/api/client";
-import { proxyHeaders } from "./proxyHeaders";
+import { proxyHeaders } from "@/lib/proxyHeaders";
 import {
   getFormToken,
   isStaleToken,

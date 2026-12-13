@@ -30,6 +30,19 @@ final class AccountTest extends TestCase
         self::assertEquals($this->now, $account->createdAt());
     }
 
+    public function testRehashReplacesOnlyThePasswordHash(): void
+    {
+        $account = Account::register('jean@example.test', 'old-hash', ActorRole::Owner, $this->now);
+        $id = $account->id();
+
+        $account->rehashPassword('new-hash');
+
+        self::assertSame('new-hash', $account->passwordHash());
+        self::assertSame($id, $account->id());
+        self::assertSame('jean@example.test', $account->email());
+        self::assertSame(ActorRole::Owner, $account->role());
+    }
+
     public function testActorCarriesIdAndRole(): void
     {
         $account = Account::register('agent@example.test', 'hash', ActorRole::Agent, $this->now);

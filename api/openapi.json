@@ -2022,6 +2022,26 @@
                 ],
                 "summary": "Ouvre une session (jeton porteur).",
                 "operationId": "login",
+                "parameters": [
+                    {
+                        "name": "X-Client-Ip",
+                        "in": "header",
+                        "description": "IP du visiteur, transmise par la Server Action du front. Prise en compte pour les limites de tentatives seulement avec X-Contact-Proxy-Key valide.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-Contact-Proxy-Key",
+                        "in": "header",
+                        "description": "Secret partagé (CONTACT_PROXY_SECRET) qui rend X-Client-Ip digne de confiance.",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
                 "requestBody": {
                     "required": true,
                     "content": {

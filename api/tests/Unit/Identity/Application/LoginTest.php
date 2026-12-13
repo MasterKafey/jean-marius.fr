@@ -65,5 +65,31 @@ final class LoginTest extends TestCase
         self::assertSame(ApiToken::hashOf($issued->token), $this->tokens->saved[0]->tokenHash());
         self::assertSame(ActorRole::Agent, $issued->role);
         self::assertSame('2026-12-11T00:00:00+00:00', $issued->expiresAt?->format(\DATE_ATOM));
+        self::assertSame(0, $this->accounts->saves, 'a current hash is not rehashed');
+    }
+
+    public function testValidCredentialsRehashAnOutdatedHash(): void
+    {
+        $this->accounts->account = Account::register('jean@example.test', 'legacy:right', ActorRole::Owner, new \DateTimeImmutable());
+
+        ($this->login)('jean@example.test', 'right');
+
+        self::assertSame(1, $this->accounts->saves);
+        self::assertSame('hash:right', $this->accounts->account->passwordHash());
+        self::assertCount(1, $this->tokens->saved);
+    }
+
+    public function testWrongPasswordNeverRehashes(): void
+    {
+        $this->accounts->account = Account::register('jean@example.test', 'legacy:right', ActorRole::Owner, new \DateTimeImmutable());
+
+        try {
+            ($this->login)('jean@example.test', 'wrong');
+            self::fail('InvalidCredentials expected');
+        } catch (InvalidCredentials) {
+        }
+
+        self::assertSame(0, $this->accounts->saves);
+        self::assertSame('legacy:right', $this->accounts->account->passwordHash());
     }
 }

@@ -6,7 +6,6 @@ namespace App\Tests\Api;
 
 use App\Identity\Application\CreateAccount;
 use App\Identity\Application\Login;
-use App\Identity\Infrastructure\Http\LoginThrottle;
 use App\Shared\Domain\ActorRole;
 use App\Tests\Support\AltchaSolver;
 use App\Tests\Support\OpenApiContract;
@@ -25,14 +24,12 @@ final class OpenApiConformanceTest extends WebTestCase
 
     private KernelBrowser $client;
     private string $email;
+    private ?string $loginIp = null;
 
     protected function setUp(): void
     {
         $this->client = self::createClient();
         $this->email = \sprintf('contract-%s@example.test', bin2hex(random_bytes(6)));
-        $throttle = self::getContainer()->get(LoginThrottle::class);
-        $throttle->reset('127.0.0.1', $this->email);
-        $throttle->reset('127.0.0.1', 'unknown-' . $this->email);
     }
 
     public function testHealthMatchesContract(): void
@@ -731,9 +728,20 @@ final class OpenApiConformanceTest extends WebTestCase
         return $data;
     }
 
+    /**
+     * Une IP neuve par appel (X-Client-Ip avec la clé du proxy) : les limiteurs
+     * de connexion, dont le cache est partagé entre workers, ne débordent pas
+     * d'un test à l'autre. Les tentatives d'un même test gardent la même IP.
+     */
     private function login(string $email, string $password): void
     {
-        $this->client->request('POST', '/api/auth/login', content: json_encode(['email' => $email, 'password' => $password], \JSON_THROW_ON_ERROR));
+        $this->loginIp ??= \sprintf('2001:db8:%x:%x::1', random_int(0, 0xFFFF), random_int(0, 0xFFFF));
+        $this->client->request(
+            'POST',
+            '/api/auth/login',
+            server: ['HTTP_X_CLIENT_IP' => $this->loginIp, 'HTTP_X_CONTACT_PROXY_KEY' => 'dev-only-secret'],
+            content: json_encode(['email' => $email, 'password' => $password], \JSON_THROW_ON_ERROR),
+        );
     }
 
     private function putSettings(string $raw, ?string $token): void
