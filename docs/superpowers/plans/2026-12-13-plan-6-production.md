@@ -234,8 +234,8 @@
    1. créer le dossier ;
    2. copier `deploy/` ;
    3. créer `.env` depuis l'exemple. Générer `APP_SECRET`, le mot de passe postgres et `CONTACT_PROXY_SECRET` avec `openssl rand -hex 32`. Jean saisit lui-même le mot de passe SMTP, encodé en URL ;
-   4. faire un premier `up` en préproduction ;
-   5. créer les comptes : `app:account:create jean.marius@dyosis.com owner --password-stdin` tapé par Jean, puis le compte agent et son jeton ;
+   4. faire la première installation en préproduction avec `jean-marius-deploy.sh` ;
+   5. créer les comptes : `app:account:create jean.marius@dyosis.com owner --password-stdin` tapé par Jean, puis le compte agent (sans jeton : il travaille par l'admin) ;
    6. installer le timer et le cron.
 3. **Variables.** Un tableau de toutes les variables : le service concerné, le rôle, et si la valeur est secrète.
 4. **Déploiement continu.** Le fonctionnement, le dry-run, les journaux (`journalctl -u jean-marius-deploy`), et la version majeure qui demande une intervention manuelle.
@@ -261,10 +261,9 @@ Ces étapes ont lieu **après la fusion** de la branche. Il faut que la premièr
 - [ ] Avec l'accord de Jean :
   1. créer le dossier et y copier `deploy/` ;
   2. générer les secrets dans `.env`. Jean saisit le mot de passe SMTP ;
-  3. lancer `docker compose up -d` ;
-  4. jouer les migrations.
+  3. lancer `./jean-marius-deploy.sh --dry-run`, puis `./jean-marius-deploy.sh` (README, « Installation initiale ») : le script tire les images, démarre la base, la sauvegarde, joue les migrations et attend que tout soit sain.
 - [ ] Vérifier que `https://preprod.jean-marius.fr` répond avec un certificat valide, que `robots.txt` contient `Disallow: /`, et que `/api/health` passe par le conteneur web.
-- [ ] Créer les comptes. Jean tape son mot de passe. Le compte agent reçoit un jeton, qui reste sur la machine de l'agent et n'est jamais commité.
+- [ ] Créer les comptes. Jean tape son mot de passe. Le compte agent travaille par l'admin : pas de jeton en production, l'API n'étant pas exposée. Un jeton ne sera émis que si l'accès à l'API est ouvert un jour.
 - [ ] Avec l'accord de Jean : installer le timer et le cron. Vérifier un passage à vide en `--dry-run`.
 - [ ] Faire un envoi de test du formulaire de contact. Jean confirme qu'il a reçu l'e-mail sur `jean.marius@dyosis.com`.
 
