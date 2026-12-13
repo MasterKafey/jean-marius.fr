@@ -273,7 +273,8 @@ final class SeedPagesE2eCommand extends Command
                     'primaryCta' => ['label' => 'Parlons de votre équipe', 'href' => self::CONTACT],
                     'secondaryCta' => ['label' => 'Voir la preuve', 'href' => '#' . self::HOME_PROOF],
                     'portrait' => null,
-                    'bio' => '**Jean Marius** · tech lead et architecte d\'une plateforme média à 6 millions de visites par mois, après Montelux (fintech) comme Principal Engineer. [À propos](/a-propos)',
+                    // La signature affiche deja le nom : la bio ne le repete pas.
+                    'bio' => 'Architecte et techlead · Clermont-Ferrand',
                 ],
                 [
                     'id' => self::HOME_MESSAGE,
