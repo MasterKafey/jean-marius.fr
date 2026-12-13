@@ -1,0 +1,126 @@
+# Stack de production de jean-marius.fr, sur le serveur partagé (archilan.fr), derrière le Traefik
+# existant. Elle sert d'abord la préproduction (preprod.jean-marius.fr) ; après la bascule,
+# compose.live.yaml s'y ajoute (voir switch.sh).
+#
+#   docker compose -f compose.prod.yaml up -d                          # préproduction
+#   docker compose -f compose.prod.yaml -f compose.live.yaml up -d     # production (JM_LIVE=1)
+#
+# Production partagée : aucun port publié sur l'hôte, aucun container_name. Les réseaux et volumes
+# prennent le préfixe du projet (jean-marius-v2_jm-internal, jean-marius-v2_jm-pgdata…) : aucune
+# collision avec les autres projets du serveur. Seul web rejoint le réseau externe traefik.
+#
+# Les variables viennent de .env (modèle : .env.example), jamais du dépôt.
+name: jean-marius-v2
+
+# Journaux bornés : le disque du serveur est partagé.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-jeanmarius}
+      POSTGRES_USER: ${POSTGRES_USER:-jeanmarius}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquante dans .env}
+    volumes:
+      - jm-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    networks:
+      - jm-internal
+
+  api:
+    # JM_VERSION (X.Y.Z) est écrite par jean-marius-deploy.sh. Pas de « :? » : vide à la première
+    # installation, le script doit pouvoir démarrer la base avant de connaître la version.
+    image: ${JM_IMAGE_API:-ghcr.io/masterkafey/jean-marius.fr-api}:${JM_VERSION}
+    restart: unless-stopped
+    environment:
+      APP_SECRET: ${APP_SECRET:?APP_SECRET manquante dans .env}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL manquante dans .env}
+      MAILER_DSN: ${MAILER_DSN:?MAILER_DSN manquante dans .env}
+      CONTACT_NOTIFY_FROM: ${CONTACT_NOTIFY_FROM:?CONTACT_NOTIFY_FROM manquante dans .env}
+      CONTACT_NOTIFY_TO: ${CONTACT_NOTIFY_TO:?CONTACT_NOTIFY_TO manquante dans .env}
+      CONTACT_PROXY_SECRET: ${CONTACT_PROXY_SECRET:?CONTACT_PROXY_SECRET manquante dans .env}
+      CONTACT_RATE_LIMIT: ${CONTACT_RATE_LIMIT:-5}
+      CONTACT_DAILY_LIMIT: ${CONTACT_DAILY_LIMIT:-20}
+      CONTACT_ALTCHA_MAX_NUMBER: ${CONTACT_ALTCHA_MAX_NUMBER:-50000}
+      # Lien vers l'admin dans l'e-mail de notification, et URL des commandes console.
+      SITE_URL: ${SITE_URL:?SITE_URL manquante dans .env}
+      DEFAULT_URI: ${SITE_URL}
+      MEDIA_DIR: /app/var/media
+      # Le front (seul client de l'API) arrive par jm-internal : son adresse est dans ce sous-réseau.
+      # Même variable que le sous-réseau ci-dessous, donc toujours cohérents.
+      SYMFONY_TRUSTED_PROXIES: ${JM_SUBNET:-172.31.250.0/24}
+    # Images envoyées. Un volume neuf reprend le propriétaire app (1000:1000) du dossier de l'image ;
+    # un volume existant créé autrement demande un chown 1000:1000 (voir le README).
+    volumes:
+      - jm-media:/app/var/media
+    depends_on:
+      database:
+        condition: service_healthy
+    # Santé : HEALTHCHECK de l'image (/api/health, base comprise).
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    networks:
+      - jm-internal
+
+  web:
+    image: ${JM_IMAGE_WEB:-ghcr.io/masterkafey/jean-marius.fr-web}:${JM_VERSION}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      CONTACT_PROXY_SECRET: ${CONTACT_PROXY_SECRET:?CONTACT_PROXY_SECRET manquante dans .env}
+      SITE_URL: ${SITE_URL:?SITE_URL manquante dans .env}
+      # Vide (préproduction) : robots.txt « Disallow: / » et noindex. "true" après la bascule seulement.
+      SITE_INDEXABLE: ${SITE_INDEXABLE:-}
+    depends_on:
+      api:
+        condition: service_healthy
+    # Santé : HEALTHCHECK de l'image (/robots.txt, sans dépendre de l'API).
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging: *logging
+    networks:
+      - jm-internal
+      - traefik
+    # Préproduction. Noms préfixés jm- : le routeur du WordPress s'appelle jean-marius.
+    # compose.live.yaml remplace ces clés (même nom de routeur) et ajoute jm-web et jm-www.
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik
+      traefik.http.services.jm-web.loadbalancer.server.port: "3000"
+      traefik.http.routers.jm-preprod.rule: Host(`preprod.jean-marius.fr`)
+      traefik.http.routers.jm-preprod.entrypoints: websecure
+      traefik.http.routers.jm-preprod.tls.certresolver: https
+      traefik.http.routers.jm-preprod.service: jm-web
+
+networks:
+  # Sous-réseau fixe : SYMFONY_TRUSTED_PROXIES en dépend. À vérifier libre sur le serveur avant
+  # l'installation (README) ; JM_SUBNET le change, pour les deux à la fois.
+  jm-internal:
+    ipam:
+      config:
+        - subnet: ${JM_SUBNET:-172.31.250.0/24}
+  traefik:
+    external: true
+    name: traefik
+
+volumes:
+  jm-pgdata:
+  jm-media:

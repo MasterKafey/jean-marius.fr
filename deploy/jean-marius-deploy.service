@@ -1,0 +1,15 @@
+# Déploiement continu de jean-marius.fr : copié dans /etc/systemd/system/ à l'installation (README).
+# Déclenché par jean-marius-deploy.timer ; journal : journalctl -u jean-marius-deploy.service
+[Unit]
+Description=Déploiement continu de jean-marius.fr (dernière release GitHub)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=debian
+WorkingDirectory=/home/debian/docker/Websites/jean-marius.fr-v2
+ExecStart=/home/debian/docker/Websites/jean-marius.fr-v2/jean-marius-deploy.sh --dir /home/debian/docker/Websites/jean-marius.fr-v2
+# Pull, sauvegarde, migrations et 5 min de contrôle de santé au plus, avec de la marge.
+TimeoutStartSec=20min

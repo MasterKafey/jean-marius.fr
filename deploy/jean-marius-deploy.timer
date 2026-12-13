@@ -1,0 +1,14 @@
+# Créneau d'ArchiLAN : toutes les 15 min de 9 h à 21 h 45, puis 22 h.
+# Installation : systemctl enable --now jean-marius-deploy.timer (README).
+[Unit]
+Description=Déploiement continu de jean-marius.fr, toutes les 15 min de 9 h à 22 h
+
+[Timer]
+OnCalendar=*-*-* 09..21:00/15:00
+OnCalendar=*-*-* 22:00:00
+# Une exécution manquée (serveur éteint) n'est pas rattrapée : le passage suivant suffit.
+Persistent=false
+Unit=jean-marius-deploy.service
+
+[Install]
+WantedBy=timers.target

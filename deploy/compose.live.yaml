@@ -1,0 +1,30 @@
+# Surcharge de production, appliquée après la bascule (JM_LIVE=1 dans .env, voir switch.sh) :
+#
+#   docker compose -f compose.prod.yaml -f compose.live.yaml up -d web
+#
+# - jm-web sert l'apex jean-marius.fr (le routeur jean-marius du WordPress doit être arrêté avant) ;
+# - jm-www et jm-preprod redirigent en 301 vers l'apex, chemin et requête conservés.
+#
+# Les clés jm-preprod portent le même nom que dans compose.prod.yaml : Compose fusionne les labels
+# clé par clé, la règle et les middlewares de ce routeur sont donc remplacés, sans second routeur.
+# Dans les valeurs, « $$ » est un « $ » littéral pour Traefik (échappement de Compose).
+services:
+  web:
+    labels:
+      traefik.http.routers.jm-web.rule: Host(`jean-marius.fr`)
+      traefik.http.routers.jm-web.entrypoints: websecure
+      traefik.http.routers.jm-web.tls.certresolver: https
+      traefik.http.routers.jm-web.service: jm-web
+
+      traefik.http.routers.jm-www.rule: Host(`www.jean-marius.fr`)
+      traefik.http.routers.jm-www.entrypoints: websecure
+      traefik.http.routers.jm-www.tls.certresolver: https
+      traefik.http.routers.jm-www.middlewares: jm-to-apex
+      traefik.http.routers.jm-www.service: jm-web
+
+      traefik.http.routers.jm-preprod.rule: Host(`preprod.jean-marius.fr`)
+      traefik.http.routers.jm-preprod.middlewares: jm-to-apex
+
+      traefik.http.middlewares.jm-to-apex.redirectregex.regex: ^https?://(?:www|preprod)\.jean-marius\.fr(.*)
+      traefik.http.middlewares.jm-to-apex.redirectregex.replacement: https://jean-marius.fr$${1}
+      traefik.http.middlewares.jm-to-apex.redirectregex.permanent: "true"
