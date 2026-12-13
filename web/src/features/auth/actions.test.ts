@@ -129,7 +129,7 @@ describe("login", () => {
     );
 
     await expect(login(prev, form(credentials))).resolves.toMatchObject({
-      error: "Trop de tentatives, réessayez dans une minute.",
+      error: "Trop de tentatives. Réessayez dans quelques minutes.",
     });
   });
 

@@ -17,6 +17,7 @@ $environment = [
     'APP_ENV' => 'prod',
     'APP_DEBUG' => '0',
     'APP_SECRET' => 'prod-boot-check',
+    'CONTACT_PROXY_SECRET' => 'prod-boot-check',
     'DATABASE_URL' => 'postgresql://x:x@127.0.0.1:1/x?serverVersion=17',
     'DEFAULT_URI' => 'http://localhost',
     'MESSENGER_TRANSPORT_DSN' => 'doctrine://default?auto_setup=0',

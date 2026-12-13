@@ -64,4 +64,32 @@ final class KernelTest extends TestCase
 
         $kernel->boot();
     }
+
+    public function testProdRefusesToBootWithoutTheProxySecret(): void
+    {
+        $_SERVER['APP_SECRET'] = 'an-injected-secret';
+        $_SERVER['CONTACT_PROXY_SECRET'] = '';
+        $kernel = new Kernel('prod', false);
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessageIsOrContains('The "CONTACT_PROXY_SECRET" environment variable must be injected in production.');
+
+        $kernel->boot();
+    }
+
+    /**
+     * Hors prod, le garde-fou ne s'applique pas : le noyau de test démarre
+     * avec des secrets vides ou de dev.
+     */
+    public function testTheGuardOnlyAppliesToProd(): void
+    {
+        $_SERVER['APP_SECRET'] = 'change-me-dev-only-not-a-secret';
+        $_SERVER['CONTACT_PROXY_SECRET'] = '';
+        $kernel = new Kernel('test', true);
+
+        $kernel->boot();
+
+        self::assertSame('test', $kernel->getContainer()->getParameter('kernel.environment'));
+        $kernel->shutdown();
+    }
 }
