@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { ImageResponse } from "next/og";
 
 export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 };
@@ -5,19 +6,24 @@ export const SHARE_IMAGE_TYPE = "image/png";
 export const POSITIONING =
   "J'installe l'ingénierie assistée par agents dans les équipes produit, avec une qualité outillée et non promise.";
 
-// Identite « Signature », theme clair (valeurs de styles/tokens.css).
-const BACKGROUND = "#f6f7fb";
-const TEXT = "#12162b";
-const MUTED = "#4b5470";
-const ACCENT = "#4b36c9";
+// Theme sombre du site (valeurs de styles/tokens.css). Le violet ne sert
+// qu'au trait de signature : jamais en fond, aucun degrade.
+const BACKGROUND = "#0d1526";
+const TEXT = "#e6e9ef";
+const MUTED = "#7d889c";
+const LINE = "#243250";
+const ACCENT = "#a79af0";
 
-/** Space Grotesk Bold, committee (licence OFL) : aucun appel reseau. */
-async function loadFont(): Promise<ArrayBuffer | null> {
+/**
+ * IBM Plex Sans SemiBold, committee (licence OFL) : aucun appel reseau. Le
+ * bundler copie le fichier et reecrit l'URL ; il est lu sur le disque
+ * (`fetch` de Node ne sait pas lire une URL `file:`).
+ */
+async function loadFont(): Promise<Buffer | null> {
   try {
-    const response = await fetch(
-      new URL("./fonts/SpaceGrotesk-Bold.ttf", import.meta.url),
+    return await readFile(
+      new URL("./fonts/IBMPlexSans-SemiBold.ttf", import.meta.url),
     );
-    return await response.arrayBuffer();
   } catch {
     return null;
   }
@@ -44,17 +50,16 @@ export async function shareImage(title: string): Promise<ImageResponse> {
         background: BACKGROUND,
         color: TEXT,
         padding: "72px 80px",
-        borderLeft: `16px solid ${ACCENT}`,
-        fontFamily: font ? "Space Grotesk" : "sans-serif",
-        fontWeight: 700,
+        fontFamily: font ? "IBM Plex Sans" : "sans-serif",
+        fontWeight: 600,
       }}
     >
       <div
         style={{
           display: "flex",
           fontSize: titleSize(title),
-          lineHeight: 1.15,
-          letterSpacing: "-0.02em",
+          lineHeight: 1.12,
+          letterSpacing: "-0.015em",
         }}
       >
         {title}
@@ -63,15 +68,17 @@ export async function shareImage(title: string): Promise<ImageResponse> {
         style={{
           display: "flex",
           alignItems: "center",
-          fontSize: 34,
+          paddingTop: 32,
+          borderTop: `2px solid ${LINE}`,
+          fontSize: 32,
           color: MUTED,
         }}
       >
         <div
           style={{
             display: "flex",
-            width: 40,
-            height: 8,
+            width: 32,
+            height: 3,
             background: ACCENT,
             marginRight: 20,
           }}
@@ -82,7 +89,7 @@ export async function shareImage(title: string): Promise<ImageResponse> {
     {
       ...SHARE_IMAGE_SIZE,
       fonts: font
-        ? [{ name: "Space Grotesk", data: font, weight: 700, style: "normal" }]
+        ? [{ name: "IBM Plex Sans", data: font, weight: 600, style: "normal" }]
         : undefined,
     },
   );
