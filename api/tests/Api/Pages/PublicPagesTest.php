@@ -184,8 +184,23 @@ final class PublicPagesTest extends WebTestCase
                     ['value' => 1142, 'unit' => null, 'approximate' => true, 'label' => 'Tests', 'asOf' => '2024-01-15', 'sourceUrl' => null],
                 ],
                 'asOf' => '2024-01-15',
+                'cover' => null,
             ],
         ], $blocks[1]);
+    }
+
+    public function testHighlightExposesCaseStudyCover(): void
+    {
+        $mediaId = $this->mediaId();
+        $caseStudy = $this->caseStudy('Avec couverture', '2026-12-01T10:00:00+01:00', ['coverMediaId' => $mediaId, 'coverAlt' => 'Capture de la plateforme']);
+        $this->livePage([$this->highlight(1, $this->id($caseStudy))]);
+
+        $this->publicGet('/api/pages/accueil', self::NOW);
+
+        self::assertSame(
+            ['url' => '/media/' . substr(hash('sha256', $mediaId), 0, 32) . '.png', 'alt' => 'Capture de la plateforme'],
+            $this->at($this->blocks(), 0, 'caseStudy', 'cover'),
+        );
     }
 
     public function testHighlightOfCaseStudyWithoutFiguresHasNullAsOf(): void

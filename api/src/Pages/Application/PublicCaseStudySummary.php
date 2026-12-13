@@ -13,12 +13,14 @@ namespace App\Pages\Application;
 final readonly class PublicCaseStudySummary
 {
     /**
-     * @param list<PublicFigure> $figures
+     * @param list<PublicFigure>                   $figures
+     * @param array{url: string, alt: string}|null $cover
      */
     public function __construct(
         public string $slug,
         public string $title,
         public string $summary,
         public array $figures,
+        public ?array $cover,
     ) {}
 }

@@ -1760,6 +1760,8 @@ export interface components {
              * @example 2025-06-30
              */
             asOf: string | null;
+            /** @description Image de couverture, ou null sans couverture. */
+            cover: components["schemas"]["PublicCaseStudyCover"] | null;
         };
         /** @description Étude de cas mise en avant, avec son résumé public. Sans titre ni introduction, le site reprend le titre et le résumé de l'étude. */
         PublicCaseStudyHighlightBlock: {
