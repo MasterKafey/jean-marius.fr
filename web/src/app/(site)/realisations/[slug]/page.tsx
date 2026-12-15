@@ -8,7 +8,7 @@ import { formatLongDate } from "@/features/pages/formatFigure";
 import { Markdown } from "@/features/blog/Markdown";
 import { JsonLd } from "@/features/seo/JsonLd";
 import { creativeWorkLd } from "@/features/seo/structuredData";
-import { pageMetadata } from "@/features/seo/siteConfig";
+import { pageMetadata, seoTitleOr } from "@/features/seo/siteConfig";
 import { getCaseStudy } from "@/features/portfolio/getCaseStudy";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
 import p from "@/features/site/page.module.css";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   // Le slug courant, meme si la requete utilisait un ancien slug.
   return pageMetadata(`/realisations/${encodeURIComponent(caseStudy.slug)}`, {
-    title: caseStudy.seoTitle ?? caseStudy.title,
+    title: seoTitleOr(caseStudy.seoTitle, caseStudy.title),
     description: caseStudy.description,
   });
 }

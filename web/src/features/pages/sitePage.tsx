@@ -7,7 +7,11 @@ import {
   formatAvailability,
 } from "@/features/availability/formatAvailability";
 import { getAvailability } from "@/features/availability/getAvailability";
-import { pageMetadata as withCanonical } from "@/features/seo/siteConfig";
+import {
+  pageMetadata as withCanonical,
+  SITE_TITLE,
+  seoTitleOr,
+} from "@/features/seo/siteConfig";
 import { BlockList } from "./BlockList";
 import type { Availability } from "./blocks/AvailabilityLine";
 import { getPage, type PageKey, type PublicPage } from "./getPage";
@@ -33,14 +37,20 @@ export const PAGE_PATHS: Record<PageKey, string> = {
 };
 
 /**
- * Titre `seoTitle`, sinon le libelle de la page ; description saisie si elle
+ * Titre `seoTitle` tel quel, sinon le titre du site pour l'accueil et le
+ * libelle suivi du nom pour les autres ; description saisie si elle
  * n'est pas vide (sinon celle du site) ; URL canonique de la page. Ne leve
  * jamais a cause de l'API : sans elle, le libelle.
  */
 export async function pageMetadata(key: PageKey): Promise<Metadata> {
   await connection();
   const page = await getPage(key);
-  const metadata: Metadata = { title: page?.seoTitle ?? PAGE_LABELS[key] };
+  const metadata: Metadata = {
+    title:
+      key === "accueil" && !page?.seoTitle
+        ? { absolute: SITE_TITLE }
+        : seoTitleOr(page?.seoTitle, PAGE_LABELS[key]),
+  };
   if (page?.description) {
     metadata.description = page.description;
   }

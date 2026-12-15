@@ -7,7 +7,7 @@ import { getArticle } from "@/features/blog/getArticle";
 import { Markdown } from "@/features/blog/Markdown";
 import { JsonLd } from "@/features/seo/JsonLd";
 import { blogPostingLd } from "@/features/seo/structuredData";
-import { pageMetadata } from "@/features/seo/siteConfig";
+import { pageMetadata, seoTitleOr } from "@/features/seo/siteConfig";
 import { formatFrenchDate } from "@/lib/formatFrenchDate";
 import { safeImageUrl } from "@/features/blog/markdownUrls";
 import p from "@/features/site/page.module.css";
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   // Le slug courant, meme si la requete utilisait un ancien slug.
   return pageMetadata(`/articles/${encodeURIComponent(article.slug)}`, {
-    title: article.seoTitle ?? article.title,
+    title: seoTitleOr(article.seoTitle, article.title),
     description: article.description,
   });
 }
