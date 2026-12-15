@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { connection } from "next/server";
-import { isIndexable, siteUrl } from "@/features/seo/siteConfig";
+import {
+  isIndexable,
+  SITE_TITLE,
+  siteUrl,
+  TITLE_TEMPLATE,
+} from "@/features/seo/siteConfig";
 import { fontVariables } from "@/features/site/fonts";
 import "@/styles/tokens.css";
 import "./globals.css";
@@ -16,8 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   await connection();
   const metadata: Metadata = {
     metadataBase: new URL(siteUrl()),
-    title:
-      "Jean Marius — Architecte et techlead, ingénierie assistée par agents IA",
+    title: { default: SITE_TITLE, template: TITLE_TEMPLATE },
     description:
       "Jean Marius, architecte et techlead : j'installe l'ingénierie assistée par agents dans les équipes produit, avec une qualité outillée et non promise.",
     openGraph: { siteName: "Jean Marius", locale: "fr_FR", type: "website" },

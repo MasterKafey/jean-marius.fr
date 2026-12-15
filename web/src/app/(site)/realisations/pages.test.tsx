@@ -279,7 +279,7 @@ describe("case study detail page", () => {
     await expect(CaseStudyPage(props("x"))).rejects.toThrow();
   });
 
-  it("metadata uses seoTitle ?? title and the description", async () => {
+  it("metadata uses the seoTitle as is, else the title, and the description", async () => {
     vi.mocked(getCaseStudy).mockResolvedValue({
       ...detail,
       slug: "x",
@@ -292,7 +292,7 @@ describe("case study detail page", () => {
     });
     vi.mocked(getCaseStudy).mockResolvedValue({ ...detail, seoTitle: "SEO" });
     await expect(detailMetadata(props("x"))).resolves.toMatchObject({
-      title: "SEO",
+      title: { absolute: "SEO" },
     });
     vi.mocked(getCaseStudy).mockResolvedValue("not_found");
     await expect(detailMetadata(props("x"))).resolves.toEqual({

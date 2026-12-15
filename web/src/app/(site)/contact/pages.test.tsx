@@ -116,7 +116,7 @@ describe("contact page", () => {
   it("metadata use the page, or the label when the API is down", async () => {
     vi.mocked(getPage).mockResolvedValue(page({ seoTitle: "Écrire à Jean" }));
     await expect(contactMetadata()).resolves.toEqual({
-      title: "Écrire à Jean",
+      title: { absolute: "Écrire à Jean" },
       alternates: { canonical: "https://jean-marius.fr/contact" },
     });
     vi.mocked(getPage).mockResolvedValue(null);

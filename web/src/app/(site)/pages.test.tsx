@@ -91,19 +91,22 @@ describe("home page", () => {
     expect(screen.getByRole("link", { name: "Me contacter" })).toBeVisible();
   });
 
-  it("uses the SEO title and the description", async () => {
+  it("uses the SEO title as is, and the description", async () => {
     vi.mocked(getPage).mockResolvedValue(page({ seoTitle: "Titre SEO" }));
     await expect(homeMetadata()).resolves.toEqual({
-      title: "Titre SEO",
+      title: { absolute: "Titre SEO" },
       description: "Une description.",
       alternates: { canonical: "https://jean-marius.fr/" },
     });
   });
 
-  it("uses the page label when there is no SEO title, even with the API down", async () => {
+  it("uses the full site title for the home when there is no SEO title, even with the API down", async () => {
     vi.mocked(getPage).mockResolvedValue(null);
     await expect(homeMetadata()).resolves.toEqual({
-      title: "Accueil",
+      title: {
+        absolute:
+          "Jean Marius — Architecte et techlead, ingénierie assistée par agents IA",
+      },
       alternates: { canonical: "https://jean-marius.fr/" },
     });
   });

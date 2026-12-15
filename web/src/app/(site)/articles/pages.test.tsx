@@ -282,13 +282,13 @@ describe("article page", () => {
     ).rejects.toThrow("Articles API unavailable");
   });
 
-  it("uses seoTitle ?? title and the description in metadata", async () => {
+  it("uses the seoTitle as is, else the title, and the description in metadata", async () => {
     vi.mocked(getArticle).mockResolvedValue({
       ...article,
       seoTitle: "Titre SEO",
     });
     await expect(articleMetadata({ params: params("a") })).resolves.toEqual({
-      title: "Titre SEO",
+      title: { absolute: "Titre SEO" },
       description: "Une description.",
       alternates: { canonical: "https://jean-marius.fr/articles/mon-article" },
     });

@@ -41,6 +41,24 @@ export function canonical(path: string): string {
   return `${siteUrl()}${trimmed === "" ? "/" : trimmed}`;
 }
 
+/** Titre de l'accueil, et des pages qui n'en donnent pas. */
+export const SITE_TITLE =
+  "Jean Marius — Architecte et techlead, ingénierie assistée par agents IA";
+
+/** Les autres titres sont suivis du nom : « Contact — Jean Marius ». */
+export const TITLE_TEMPLATE = "%s — Jean Marius";
+
+/**
+ * Un titre SEO saisi dans l'admin est complet : il est repris tel quel, sans le
+ * nom. Sinon, le libelle passe par le modele du site.
+ */
+export function seoTitleOr(
+  seoTitle: string | null | undefined,
+  label: string,
+): NonNullable<Metadata["title"]> {
+  return seoTitle ? { absolute: seoTitle } : label;
+}
+
 /** Ajoute `alternates.canonical` aux metadonnees d'une page. */
 export function pageMetadata(path: string, meta: Metadata): Metadata {
   return {
