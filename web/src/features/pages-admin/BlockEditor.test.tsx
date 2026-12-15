@@ -483,6 +483,15 @@ describe("Supprimer le bloc", () => {
     expect(sentData().get("intent")).toBe("delete:1");
   });
 
+  it("warns that the block buttons save the whole page", () => {
+    render(editor());
+    expect(
+      screen.getByText(
+        "Ajouter, monter, descendre ou supprimer un bloc enregistre aussitôt toute la page, avec les modifications en cours.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("removes at once for the agent: the change becomes a revision", async () => {
     render(editor({ role: "agent" }));
     fireEvent.click(remove());
