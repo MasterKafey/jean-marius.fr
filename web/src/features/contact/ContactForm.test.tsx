@@ -309,11 +309,16 @@ describe("ContactForm", () => {
     }
 
     async function widget(): Promise<HTMLElement> {
-      return waitFor(() => {
-        const element = document.querySelector<HTMLElement>("altcha-widget");
-        if (element === null) throw new Error("widget not loaded yet");
-        return element;
+      const element = await waitFor(() => {
+        const found = document.querySelector<HTMLElement>("altcha-widget");
+        if (found === null) throw new Error("widget not loaded yet");
+        return found;
       });
+      // L'ecoute de `statechange` se pose dans un effet, apres l'affichage du
+      // widget : on vide les effets en attente avant d'emettre un etat, sinon
+      // l'evenement peut partir avant l'ecoute (test instable en CI).
+      await act(async () => {});
+      return element;
     }
 
     it("loads an invisible widget, served by the site, solving on load", async () => {
