@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import SiteNotFound from "./(site)/not-found";
-import NotFound from "./not-found";
+import SiteNotFound, {
+  metadata as siteNotFoundMetadata,
+} from "./(site)/not-found";
+import NotFound, { metadata as notFoundMetadata } from "./not-found";
 
 vi.mock("next/navigation", () => ({ usePathname: vi.fn(() => "/inconnue") }));
 vi.mock("@/features/availability/AvailabilityBadge", () => ({
@@ -24,6 +26,12 @@ describe("not-found pages", () => {
     expect(
       screen.getByRole("link", { name: "Revenir à l'accueil" }),
     ).toHaveAttribute("href", "/");
+  });
+
+  it("leaves the name to the root title template", () => {
+    // Le modele « %s — Jean Marius » du gabarit racine ajoute le nom.
+    expect(notFoundMetadata.title).toBe("Page introuvable");
+    expect(siteNotFoundMetadata.title).toBe("Page introuvable");
   });
 
   it("notFound() inside the site renders the content only, the site layout wraps it", () => {
