@@ -264,12 +264,15 @@ export function LinkFields({
 export function ItemList<T>({
   path,
   items,
+  min = 1,
   max,
   empty,
   children,
 }: Readonly<{
   path: string;
   items: readonly T[];
+  /** Minimum exige par l'API : assez de lignes vides pour l'atteindre. */
+  min?: number;
   max: number;
   /** Valeur de l'element vide a ajouter. */
   empty: T;
@@ -280,7 +283,8 @@ export function ItemList<T>({
     item: "Élément",
     add: "Nouvel élément",
   };
-  const shown = items.length < max ? [...items, empty] : items;
+  const blanks = Math.min(Math.max(1, min - items.length), max - items.length);
+  const shown = [...items, ...Array.from({ length: blanks }, () => empty)];
   return (
     <div className={styles.items}>
       {shown.map((item, index) => (

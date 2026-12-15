@@ -17,6 +17,7 @@ export function KeyFiguresForm({
       <ItemList
         path="items"
         items={rows}
+        min={2}
         max={6}
         empty={{ value: null, unit: null, label: "", approximate: false }}
       >

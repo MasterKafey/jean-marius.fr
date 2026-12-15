@@ -499,7 +499,7 @@ describe("Supprimer le bloc", () => {
     expect(sentData().get("asRevision")).toBe("on");
   });
 
-  it("offers Chiffres clés and its empty figure when added", () => {
+  it("offers Chiffres clés with the two empty figures it needs", () => {
     const blocks: Block[] = [newBlock("key_figures", A)];
     render(editor({ content: { ...content, blocks } }));
     const select = screen.getByLabelText("Type de bloc");
@@ -509,12 +509,25 @@ describe("Supprimer le bloc", () => {
         .map((option) => option.textContent),
     ).toContain("Chiffres clés");
     expect(
-      screen.getByRole("group", { name: "Nouveau chiffre" }),
-    ).toBeInTheDocument();
-    expect(screen.getByLabelText("Valeur")).toHaveAttribute(
-      "inputmode",
-      "decimal",
-    );
+      screen.getAllByRole("group", { name: "Nouveau chiffre" }),
+    ).toHaveLength(2);
+    for (const value of screen.getAllByLabelText("Valeur")) {
+      expect(value).toHaveAttribute("inputmode", "decimal");
+    }
+  });
+
+  it("offers one more empty figure once the minimum is reached", () => {
+    const block = {
+      ...newBlock("key_figures", A),
+      items: [
+        { value: 12, unit: null, label: "Modules", approximate: false },
+        { value: 7, unit: null, label: "Contrôles", approximate: false },
+      ],
+    } as Block;
+    render(editor({ content: { ...content, blocks: [block] } }));
+    expect(
+      screen.getAllByRole("group", { name: "Nouveau chiffre" }),
+    ).toHaveLength(1);
   });
 
   it("shows the 422 of a figure value under its field", async () => {
