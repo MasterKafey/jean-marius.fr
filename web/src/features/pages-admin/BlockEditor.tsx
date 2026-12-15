@@ -296,6 +296,10 @@ function EditorForm({
       <h2 id={BLOCKS_HEADING_ID} tabIndex={-1} className={styles.heading}>
         Blocs
       </h2>
+      <p className={formStyles.hint}>
+        Ajouter, monter, descendre ou supprimer un bloc enregistre aussitôt
+        toute la page, avec les modifications en cours.
+      </p>
       {content.blocks.length === 0 ? (
         <p>Aucun bloc.</p>
       ) : (
