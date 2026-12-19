@@ -1,6 +1,6 @@
-# Image de base épinglée par digest (tag node:24-alpine du 2026-12-13), même digest pour base et prod.
-# Pas de mise à jour des paquets dans l'image : on monte le digest pour prendre les correctifs (Trivy).
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS base
+# Image de base épinglée par digest (tag node:24-alpine du 2026-12-20, Node 24.24.0), même digest pour base et prod.
+# Pas d'apk upgrade général : on monte le digest pour prendre les correctifs (Trivy).
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 RUN corepack enable
@@ -27,7 +27,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 
 # ---- prod : image standalone, utilisateur non root ----
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS prod
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS prod
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -37,6 +37,11 @@ ENV NODE_ENV=production \
 # on les retire pour ne pas embarquer leurs dependances (node-tar, etc.).
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
     /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-*
+# Paquets signalés par Trivy (HIGH corrigeable) sur le digest épinglé, au 2026-12-20 : busybox
+# (CVE-2026-124747), dont dépendent wget du healthcheck et le shell. Mise à jour ciblée de ces seuls
+# paquets, pas d'apk upgrade général. À retirer dès que le digest épinglé embarque busybox
+# 1.38.0-r12 (vérifier avec Trivy après chaque montée de digest).
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 RUN addgroup -S nodeapp && adduser -S nodeapp -G nodeapp
 COPY --from=build --chown=nodeapp:nodeapp /app/.next/standalone ./
 COPY --from=build --chown=nodeapp:nodeapp /app/.next/static ./.next/static
